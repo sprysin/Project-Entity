@@ -2,13 +2,11 @@ import { IEffect, CardType } from '../../../types';
 import { CardModule } from '../../CardRegistry';
 import { buildEffect, buildCondition } from '../../engine/Builder';
 import { Condition } from '../../engine/Requirements';
-import { Cost } from '../../engine/Costs';
 import { Effect } from '../../engine/Effects';
 
 const effect: IEffect = {
     onActivate: buildEffect([
-        Cost.SelectDiscardRecovery((c) => c.type === CardType.PAWN && c.level <= 3),
-        Effect.RecoverFromDiscardToHand(),
+        Effect.RecoverFromDiscardToHand((c) => c.type === CardType.PAWN && c.level <= 3),
         Effect.RestoreLP((_state, context) => context.playerIndex, 20)
     ]),
     canActivate: buildCondition([

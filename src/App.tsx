@@ -45,7 +45,7 @@ const App: React.FC = () => {
 
   return (
     <div className="game-viewport">
-      <div className="game-surface overflow-hidden bg-slate-950 text-slate-100 flex flex-col" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
+      <div className="game-surface overflow-hidden bg-ui-background text-ui-text flex flex-col" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
       {currentView === 'HOME' && <Home
         onSingleplayer={() => setCurrentView('SINGLEPLAYER')}
         onTraining={() => setCurrentView('PLAYTEST_SETUP')}

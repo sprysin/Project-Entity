@@ -1,18 +1,34 @@
 @import '@fontsource/orbitron/latin-400.css';
 @import '@fontsource/orbitron/latin-700.css';
 @import '@fortawesome/fontawesome-free/css/fontawesome.min.css';
-@import '@fortawesome/fontawesome-free/css/solid.min.css';
 @import './game.css';
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+:root, :host {
+  --fa-style-family-classic: "Font Awesome 6 Free";
+  --fa-font-solid: normal 900 1em/1 "Font Awesome 6 Free";
+}
+
+@font-face {
+  font-family: "Font Awesome 6 Free";
+  font-style: normal;
+  font-weight: 900;
+  font-display: block;
+  src: url('@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2') format('woff2');
+}
+
+.fa-solid, .fas {
+  font-weight: 900;
+}
+
 .game-viewport {
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: #06080c;
+  background: var(--ui-background);
 }
 
 .game-surface {
@@ -25,11 +41,20 @@
 }
 
 :root {
+  /* Official interface palette. Card types, rarity, and duel state colors have their own roles. */
+  --ui-background: #0d1014;
+  --ui-gold: #e4b94f;
+  --ui-silver: #85888a;
+  --ui-text: #e4e1da;
+  --ui-panel: #111111;
+  --ui-gold-highlight: color-mix(in srgb, var(--ui-gold) 60%, var(--ui-text));
+  --ui-gold-border: color-mix(in srgb, var(--ui-gold) 70%, var(--ui-background));
+  --ui-gold-fill: color-mix(in srgb, var(--ui-gold) 45%, var(--ui-background));
   --font-card-text: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --increased-stat-color: #52caff;
-  --scrollbar-track: #06080c;
-  --scrollbar-thumb: #8a8a8a;
-  --scrollbar-thumb-hover: #eab308;
+  --scrollbar-track: var(--ui-background);
+  --scrollbar-thumb: var(--ui-silver);
+  --scrollbar-thumb-hover: var(--ui-gold);
 }
 
 * {
@@ -52,30 +77,24 @@
 
   *::-webkit-scrollbar-track {
     background: var(--scrollbar-track);
-    box-shadow: inset 0 0 0 1px #ffffff14;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-silver) 25%, transparent);
   }
 
   *::-webkit-scrollbar-thumb {
     min-width: 36px;
     min-height: 36px;
-    border: 3px solid var(--scrollbar-track);
+    border: 2px solid transparent;
     border-radius: 0;
-    background: linear-gradient(90deg, #626262, #c6c6c6 48%, var(--scrollbar-thumb));
+    background-color: var(--scrollbar-thumb);
     background-clip: padding-box;
-  }
-
-  *::-webkit-scrollbar-thumb:horizontal {
-    background-image: linear-gradient(0deg, #626262, #c6c6c6 48%, var(--scrollbar-thumb));
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background: var(--scrollbar-thumb-hover);
-    background-clip: padding-box;
+    background-color: var(--scrollbar-thumb-hover);
   }
 
   *::-webkit-scrollbar-thumb:active {
-    background: #f7d47e;
-    background-clip: padding-box;
+    background-color: var(--ui-gold-highlight);
   }
 
   *::-webkit-scrollbar-button {

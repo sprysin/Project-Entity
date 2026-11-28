@@ -119,13 +119,13 @@
   border-block: 1px solid #ffe04ba1;
   border-left: 1px solid #ffe04ba1;
   background: linear-gradient(90deg, #171c21, #080b0f 52%, #171c21);
-  box-shadow: 0 8px 22px #0009, 0 0 12px #facc1515, inset 0 1px #ffe04b21;
+  box-shadow: 0 8px 22px #0009, 0 0 12px color-mix(in srgb, var(--ui-gold) 8.24%, transparent), inset 0 1px #ffe04b21;
   pointer-events: none;
 }
 .duel-screen .phase-track__step { height: 32px; color: #e8e4d8; background: #c4a333; }
 .duel-screen .phase-track__step::before { background: #171c22; }
-.duel-screen .phase-track__step.is-current { color: #fff; background: #ffe04b; text-shadow: 0 0 10px #facc1590; }
-.duel-screen .phase-track__step.is-current::before { background: linear-gradient(110deg, #332b0a, #17170e, #332b0a); box-shadow: inset 0 0 14px #facc1533; }
+.duel-screen .phase-track__step.is-current { color: #fff; background: #ffe04b; text-shadow: 0 0 10px color-mix(in srgb, var(--ui-gold) 56.47%, transparent); }
+.duel-screen .phase-track__step.is-current::before { background: linear-gradient(110deg, #332b0a, #17170e, #332b0a); box-shadow: inset 0 0 14px color-mix(in srgb, var(--ui-gold) 20%, transparent); }
 .duel-screen--light .phase-track::before { border-color: #8d6b37; background: #d7d6cc; }
 
 .duel-screen .history-pile { border-radius: 0; border-color: #b89b686e; background: #0d131aeb; }
@@ -134,7 +134,7 @@
 .duel-screen .game-data-sidebar { border-left-color: #d0a5598a; background: linear-gradient(180deg, #181d22f5, #080b0ff5); }
 .duel-screen .game-data-sidebar > button { border-color: #efc56a; border-radius: 0; background: #c99832; }
 .duel-screen .health-hud__rule { background: linear-gradient(90deg, #866325, #ffe29b 45%, #8b682b); }
-.duel-screen .health-hud__plate { box-shadow: inset 0 0 25px #d4af3740, 0 12px 28px #0008; }
+.duel-screen .health-hud__plate { box-shadow: inset 0 0 25px color-mix(in srgb, var(--ui-gold) 25.1%, transparent), 0 12px 28px #0008; }
 .duel-opponent-hand::before,
 .duel-active-hand::before { content: ''; position: absolute; right: 12%; left: 12%; pointer-events: none; }
 .duel-opponent-hand::before { top: 0; height: 45px; border-bottom: 1px solid #d3a65575; background: linear-gradient(#0a0e12e8, #0a0e1200); }
@@ -166,7 +166,7 @@
 .vassal-ritual__shockwave { transform-origin: 80px 80px; opacity: 0; animation: ritual-impact 520ms ease-out var(--ritual-impact) both; }
 .card-travel.card-travel--ritual { animation-name: vassal-card-travel; transform-origin: center; filter: none; }
 .card-travel--ritual .card-travel-face { animation: none; transform: rotate(var(--to-rotation)); }
-.level-diamonds { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; padding: 5px; color: var(--duel-accent, #facc15); }
+.level-diamonds { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; padding: 5px; color: var(--duel-accent, var(--ui-gold)); }
 .level-diamonds > span {
   position: relative;
   width: 20px;
@@ -175,7 +175,7 @@
   border: 1px solid #fff2bb;
   transform: rotate(45deg);
   background: repeating-conic-gradient(#1b1a13 0% 25%, #090b0c 0% 50%) center / 4px 4px;
-  box-shadow: 0 0 0 1px currentColor, 1px 1px 0 2px #916400, 0 0 7px #facc154d;
+  box-shadow: 0 0 0 1px currentColor, 1px 1px 0 2px #916400, 0 0 7px color-mix(in srgb, var(--ui-gold) 30.2%, transparent);
 }
 .level-diamonds > span::before { content: ''; position: absolute; inset: 2px; border: 1px solid currentColor; pointer-events: none; }
 .level-diamonds > span::after {
@@ -272,11 +272,11 @@
   border-radius: 0;
   clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 30px 100%, 0 calc(100% - 30px));
   background: radial-gradient(circle at 50% 35%, #34311d, transparent 57%), linear-gradient(135deg, #1c242d, #080c11 72%);
-  box-shadow: 0 0 0 8px #d4a95112, 0 25px 70px #000d, 0 0 45px #eab30835;
+  box-shadow: 0 0 0 8px #d4a95112, 0 25px 70px #000d, 0 0 45px color-mix(in srgb, var(--ui-gold) 20.78%, transparent);
 }
 .duel-screen .opening-coin .duel-prompt__title { margin-top: 8px; color: #fff; font-size: 23px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
-.opening-coin__winner { color: #facc15; }
-.duel-screen .opening-coin__orbit { border-color: #e5b76381; box-shadow: 0 0 0 16px #eab3080a, 0 0 28px #eab30836; }
+.opening-coin__winner { color: var(--ui-gold); }
+.duel-screen .opening-coin__orbit { border-color: #e5b76381; box-shadow: 0 0 0 16px color-mix(in srgb, var(--ui-gold) 3.92%, transparent), 0 0 28px color-mix(in srgb, var(--ui-gold) 21.18%, transparent); }
 .duel-screen .opening-coin__face { border-color: #cba356; box-shadow: inset 0 0 0 2px #ffe7aa80, inset 0 0 0 7px #0002, 0 4px 18px #0005; }
 .duel-screen .opening-coin__face--black { background: radial-gradient(circle at 30% 20%, #414753, #080a0f 70%); }
 .duel-screen .opening-coin__face--white { background: radial-gradient(circle at 30% 20%, #fffdf6, #c9c7bc 75%); }
@@ -284,12 +284,12 @@
 .duel-screen .opening-coin__side.is-winner { border-color: #f2c76e; background: #54401455; color: #ffe194; }
 .duel-screen .opening-coin .duel-prompt__actions button { min-height: 52px; clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 13px 100%, 0 calc(100% - 13px)); }
 .duel-screen .opening-coin .duel-prompt__primary { background: linear-gradient(110deg, #f8d984, #dba92f); color: #12120e; }
-.duel-screen .opening-coin .duel-prompt__secondary { border-color: #d6b367; background: #202a32; color: #ffe2a0; }
+.duel-screen .opening-coin .duel-prompt__secondary { border-color: #d6b367; background: #202a32; color: var(--ui-gold-highlight); }
 .duel-screen .opening-coin--ai-choosing .duel-prompt__actions button:disabled {
   --choice-rest: #f8d984;
   --choice-away: #202a32;
   --choice-text: #12120e;
-  --choice-away-text: #ffe2a0;
+  --choice-away-text: var(--ui-gold-highlight);
   border-color: #d6b367 !important;
   background: var(--choice-rest);
   color: var(--choice-text);
@@ -299,7 +299,7 @@
 .duel-screen .opening-coin--ai-choosing .duel-prompt__actions .duel-prompt__secondary:disabled {
   --choice-rest: #202a32;
   --choice-away: #f8d984;
-  --choice-text: #ffe2a0;
+  --choice-text: var(--ui-gold-highlight);
   --choice-away-text: #12120e;
 }
 @keyframes opening-ai-choice {
@@ -341,8 +341,8 @@
 .duel-screen--light .field-zone--land.field-zone--empty > .field-zone-placeholder :is(svg, span) { color: #476353; }
 /* Neutral foundation; card-type accents stay subdued until a zone is actionable. */
 .duel-screen--neon-punk {
-  color: #f8fafc;
-  background: radial-gradient(ellipse at 50% 45%, #242118 0, #111111 34%, #06080c 75%);
+  color: var(--ui-text);
+  background: radial-gradient(ellipse at 50% 45%, #242118 0, #111111 34%, var(--ui-background) 75%);
 }
 .duel-screen--neon-punk .game-field-surface { --field-surface: #121212; --field-line: #b8b4a54d; }
 .duel-screen--neon-punk .field-zone--pawn { --zone-accent: #eebb4f; }

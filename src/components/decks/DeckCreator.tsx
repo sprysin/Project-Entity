@@ -166,7 +166,7 @@ export default function DeckCreator({ onBack, draft }: { onBack: () => void; dra
                 <div className="deck-editor-topbar__actions"><span>BUILD / {total(deck)} CARDS</span><button data-sound="cancellation" type="button" className="page-back-button" onClick={leave}><i className="fa-solid fa-arrow-left" aria-hidden="true" /> {draft ? 'Back to standby' : 'Back to decks'}</button></div>
             </header>}
             <aside className="deck-preview" aria-label="Card viewer">
-                <div className="deck-preview-nav"><span>CARD VIEWER</span><i className="fa-solid fa-chess-pawn text-yellow-500" aria-hidden="true" /></div>
+                <div className="deck-preview-nav"><span>CARD VIEWER</span><i className="fa-solid fa-chess-pawn text-ui-gold" aria-hidden="true" /></div>
                 {selected && <button type="button" data-sound="select-small" className="deck-preview-face" aria-label={`Inspect ${selected.name}`} aria-haspopup="dialog" onClick={() => setInspected(selected)}>{face(selected)}</button>}
                 {selected && <div className="deck-preview-controls">
                     <button data-sound="toggle" type="button" className="deck-quantity-button" aria-label={`Remove ${selected.name}`} onClick={() => changeQuantity(selected, -1)} disabled={!quantity(selected)}>Remove card <span aria-hidden="true">−</span></button>

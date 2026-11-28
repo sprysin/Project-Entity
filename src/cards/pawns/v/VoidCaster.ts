@@ -2,13 +2,11 @@ import { IEffect, CardType, Attribute, PawnType } from '../../../types';
 import { CardModule } from '../../CardRegistry';
 import { buildEffect, buildCondition } from '../../engine/Builder';
 import { Condition } from '../../engine/Requirements';
-import { Cost } from '../../engine/Costs';
 import { Effect } from '../../engine/Effects';
 
 const effect: IEffect = {
     onSummon: buildEffect([
-        Cost.SelectDiscardRecovery((c) => c.id === 'A_Void_Blast'),
-        Effect.RecoverFromDiscardToHand()
+        Effect.RecoverFromDiscardToHand((c) => c.id === 'A_Void_Blast')
     ]),
     canActivate: buildCondition([
         Condition.DiscardMatchesFilter('active', (c) => c.id === 'A_Void_Blast')

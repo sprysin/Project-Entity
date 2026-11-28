@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { cardRegistry } from '../../cards/CardRegistry';
 import { rarityColor } from '../../cards/rarity';
 import { createGame } from '../../game/engine';
@@ -30,27 +30,13 @@ import '../decks/DeckCreator.css';
 import '../game/GameView.css';
 import './StyleGuide.css';
 
-const sections = ['Style guide breakdown', 'Typography', 'Colors', 'Buttons', 'Controls', 'Modals', 'Cards', 'Game UI', 'Duel Report', 'Test UI'] as const;
-const interfacePalette = [
-  { label: 'Black', color: '#06080c', use: 'Use for backgrounds. Separate panels with charcoal rather than a new accent color.' },
-  { label: 'Gold', color: '#eab308', use: 'Use for primary actions and emphasis. Keep secondary controls less prominent.' },
-  { label: 'Silver', color: '#8a8a8a', use: 'Use for metallic framing. Build the finish with neutral gray-to-white highlights.' },
-  { label: 'White', color: '#f8fafc', use: 'Use for readable text and strong contrast, including light checkerboard squares.' },
+const sections = ['Style guide breakdown', 'Typography', 'Colors', 'Buttons', 'Controls', 'Modals', 'Cards', 'Beta Cards', 'Game UI', 'Duel Report', 'Test UI'] as const;
+const interfaceSwatches = [
+  { label: 'Black', token: '--ui-background', use: 'Use for backgrounds. Separate panels with charcoal rather than a new accent color.' },
+  { label: 'Gold', token: '--ui-gold', use: 'Use for primary actions and emphasis. Keep secondary controls less prominent.' },
+  { label: 'Silver', token: '--ui-silver', use: 'Use for metallic framing. Build the finish with neutral gray-to-white highlights.' },
+  { label: 'White', token: '--ui-text', use: 'Use for readable text and strong contrast, including light checkerboard squares.' },
 ] as const;
-// Edit these hex values to update the shared preview palette and its displayed swatches.
-// Gold also sets the card sample numbers in Color Test.
-const testInterfaceColors = {
-  Black: '#0D1014',
-  Gold: '#E4B94F',
-  Silver: '#85888a',
-  White: '#E4E1DA',
-};
-const testInterfaceStyle = {
-  '--test-black': testInterfaceColors.Black,
-  '--test-gold': testInterfaceColors.Gold,
-  '--test-silver': testInterfaceColors.Silver,
-  '--test-ink': testInterfaceColors.White,
-} as CSSProperties;
 const cardAccentPalette = [
   { label: 'Main Deck Pawn', color: '#eebb4f' },
   { label: 'Action', color: '#20965b' },
@@ -60,6 +46,10 @@ const frames = ['card-pawn', 'card-vassal', 'card-merge', 'card-action', 'card-c
 const cards: Card[] = frames.flatMap(frame => {
   const definition = cardRegistry.getAllCards().find(card => cardFrameClass(card) === frame);
   return definition ? [{ ...definition, instanceId: `style-guide-${frame}`, ownerId: 'guide' }] : [];
+});
+const betaCards: Card[] = ['P_Zombie_Necromancer', 'P_United_Army_Of_Soldiers', 'A_Demonic_Recipe', 'C_Signal_Routing'].flatMap(id => {
+  const definition = cardRegistry.getCard(id);
+  return definition ? [{ ...definition, instanceId: `beta-${id}`, ownerId: 'guide' }] : [];
 });
 const sampleGame = createGame([
   { id: 'guide', name: 'Sample player', deck: cards },
@@ -113,8 +103,14 @@ function GuideSection({ title, description, active, children }: { title: string;
 }
 
 export default function StyleGuide({ onBack }: { onBack: () => void }) {
-  const [previewMode, setPreviewMode] = useState<'full' | 'color' | null>(null);
-  const testPalette = previewMode !== null;
+  const [interfacePalette] = useState(() => {
+    const theme = getComputedStyle(document.documentElement);
+    return interfaceSwatches.map(swatch => ({
+      ...swatch,
+      color: theme.getPropertyValue(swatch.token).trim().toUpperCase(),
+    }));
+  });
+  const [testPalette, setTestPalette] = useState(false);
   const [testFeedback, setTestFeedback] = useState('');
   const [activeSection, setActiveSection] = useState<typeof sections[number]>('Style guide breakdown');
   const [preview, setPreview] = useState<Preview>(null);
@@ -169,17 +165,14 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
   };
 
   return <>
-    <main className="style-guide entity-page flex-1 min-h-0 font-mono" data-test-palette={testPalette} data-preview-mode={previewMode ?? undefined} style={testPalette ? testInterfaceStyle : undefined} inert={preview !== null}>
+    <main className="style-guide entity-page flex-1 min-h-0 font-mono" data-test-palette={testPalette} inert={preview !== null}>
       <div className="entity-topbar"><PageBrand section="SETTINGS / UI STYLE GUIDE" /><BackToHubButton label="Back to settings" onClick={onBack} /></div>
       <div className="style-guide__body">
         <header className="settings-header">
           <div className="settings-heading"><h1>UI <em>STYLE GUIDE</em></h1></div>
           <div className="style-guide__test-toggles">
-            <button type="button" className="deck-secondary style-guide__test-toggle" aria-pressed={previewMode === 'full'} onClick={() => setPreviewMode(current => current === 'full' ? null : 'full')}>
-              Test UI <span aria-hidden="true">{previewMode === 'full' ? 'On' : 'Off'}</span>
-            </button>
-            <button type="button" className="deck-secondary style-guide__test-toggle" aria-pressed={previewMode === 'color'} onClick={() => setPreviewMode(current => current === 'color' ? null : 'color')}>
-              Color Test <span aria-hidden="true">{previewMode === 'color' ? 'On' : 'Off'}</span>
+            <button type="button" className="deck-secondary style-guide__test-toggle" aria-pressed={testPalette} onClick={() => setTestPalette(current => !current)}>
+              Test UI <span aria-hidden="true">{testPalette ? 'On' : 'Off'}</span>
             </button>
           </div>
         </header>
@@ -207,12 +200,9 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
                 <p>Give new UI a sense of strategy and confidence. Chess motifs and metallic details are ways to express that style, with room to vary the composition for each feature. Keep the player's choices easy to read.</p>
               </div>
               <h3>Main interface palette</h3>
-              <div className="style-guide__swatches style-guide__palette">{interfacePalette.map(({ label, color, use }) => {
-                const swatch = testPalette ? testInterfaceColors[label] : color;
-                return <figure key={label}>
-                  <span style={{ background: swatch }} /><figcaption>{label}<code>{swatch}</code><p>{use}</p></figcaption>
-                </figure>;
-              })}</div>
+              <div className="style-guide__swatches style-guide__palette">{interfacePalette.map(({ label, token, color, use }) => <figure key={label}>
+                <span style={{ background: `var(${token})` }} /><figcaption>{label}<code>{color}</code><p>{use}</p></figcaption>
+              </figure>)}</div>
               <h3>Card accents</h3>
               <div className="style-guide__swatches">{cardAccentPalette.map(({ label, color }) => <figure key={label}>
                 <span style={{ background: color }} /><figcaption>{label}<code>{color}</code></figcaption>
@@ -329,7 +319,7 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
                   <div>{interfacePalette.map(({ label, color }) => <span key={label}><i style={{ background: color }} aria-hidden="true" />{label}</span>)}</div>
                 </div>
               </div>
-              <div className="style-guide__feedback"><p className="settings-error">Error example: Settings could not be saved. Please try again.</p><p className="text-yellow-300">Success example: Settings saved.</p></div>
+              <div className="style-guide__feedback"><p className="settings-error">Error example: Settings could not be saved. Please try again.</p><p className="text-ui-gold-highlight">Success example: Settings saved.</p></div>
               <p className="style-guide__source">settings/Settings.css · catalog/CatalogFilters.tsx · catalog/CatalogPagination.tsx</p>
             </GuideSection>
 
@@ -344,6 +334,10 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
             <GuideSection title="Cards" active={activeSection === 'Cards'} description="Current card frames and typography, rendered with CardDetail. Select a card to open its inspection dialog.">
               <div className="style-guide__cards">{cards.map(card => <button key={card.id} aria-label={`Inspect ${card.name}`} onClick={() => setInspected(card)}><CardDetail card={card} className="w-full aspect-[2/3]" /><span>{cardFrameClass(card) === 'card-token' ? 'Token/Bomb' : cardFrameClass(card).replace('card-', '')}</span></button>)}</div>
               <p className="style-guide__source">cards/CardDetail.tsx · cards/CardPreview.tsx · styles/game.css. Use Card color test in Settings to experiment with frame colors.</p>
+            </GuideSection>
+
+            <GuideSection title="Beta Cards" active={activeSection === 'Beta Cards'}>
+              <div className="style-guide__cards style-guide__cards--beta">{betaCards.map(card => <button key={card.id} aria-label={`Inspect ${card.name}`} onClick={() => setInspected(card)}><CardDetail card={card} className="w-full aspect-[2/3]" betaLayout /><span>{cardFrameClass(card).replace('card-', '')}</span></button>)}</div>
             </GuideSection>
 
             <GuideSection title="Game UI" active={activeSection === 'Game UI'} description="Player identity, life points, tribute progress, context actions, and the app’s icon vocabulary.">
@@ -372,7 +366,7 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
         </div>
       </div>
     </main>
-    {inspected && <CardPreview card={inspected} onClose={() => setInspected(null)} />}
+    {inspected && <CardPreview card={inspected} onClose={() => setInspected(null)} betaLayout={activeSection === 'Beta Cards'} />}
     {preview && <div ref={previewHost} className="style-guide__preview duel-screen font-mono" onKeyDown={handlePreviewKeyDown}>
       {preview === 'coin' && <OpeningCoin gameState={{ ...sampleGame, openingCoin: { winnerIndex: 0, stage: coinFlipping ? 'flipping' : 'choosing' } }} opponentMode="self" onChoose={order => finish(`Coin flip preview completed. Chose to go ${order}.`)} />}
       {preview.startsWith('draft-') && <DraftMatchResult score={preview === 'draft-defeat' ? [0, 2] : preview === 'draft-draw' ? [2, 2] : [2, 1]} games={preview === 'draft-defeat' ? 2 : 3} username="Sample player" profileImage={null} onContinue={close} />}

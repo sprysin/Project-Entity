@@ -689,16 +689,15 @@ export const Effect = {
         }
     },
 
-    /** Moves a specific card from Discard to Hand. */
-    RecoverFromDiscardToHand: (): EffectStep => (draftState, context) => {
-        if (context.discardIndex !== undefined) {
-            const p = draftState.players[context.playerIndex];
-            const card = p.discard[context.discardIndex];
-            if (card) {
-                p.discard.splice(context.discardIndex, 1);
-                sendToOwnerPile(draftState, card, 'hand');
-            } else return { halt: true };
-        }
+    /** Choose a matching card in your Discard and recover it without targeting. */
+    RecoverFromDiscardToHand: (filter: CardFilter): EffectStep => (state, context) => {
+        const { playerIndex, discardIndex } = context;
+        if (discardIndex === undefined) return { requireDiscardSelection: { playerIndex, filter } };
+        const discard = state.players[playerIndex].discard;
+        const card = discard[discardIndex];
+        if (!card || !filter(card)) return { halt: true };
+        discard.splice(discardIndex, 1);
+        sendToOwnerPile(state, card, 'hand');
     },
 
     /** Registers a Lingering Effect on the active activating card. */

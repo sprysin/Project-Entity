@@ -17,7 +17,7 @@ export default [{
             && state.players[context.playerIndex].hand.some(card => card.type === CardType.PAWN && card.level === 1 && [PawnType.PLANT, PawnType.PRIMAL].includes(card.pawnType!)),
         onActivate: buildEffect([Cost.PayLP(100), Effect.SpecialSummonFromHand(card => card.level === 1
         && (card.pawnType === PawnType.PRIMAL || card.pawnType === PawnType.PLANT))]),
-        onDestroyed: buildEffect([Cost.SelectDiscardRecovery(card => card.id === 'A_Monstrous_Oven'), Effect.RecoverFromDiscardToHand()])
+        onDestroyed: buildEffect([Effect.RecoverFromDiscardToHand(card => card.id === 'A_Monstrous_Oven')])
     }
 }] satisfies CardModule;
 

@@ -1,17 +1,17 @@
 .entity-page {
-  --page-accent: #facc15;
-  --page-gold: #f7d47e;
-  --page-text: #f8fafc;
+  --page-accent: var(--ui-gold);
+  --page-gold: var(--ui-gold);
+  --page-text: var(--ui-text);
   --page-muted: #b8b8b8;
-  --page-panel: #111111;
+  --page-panel: var(--ui-panel);
   --page-border: #a6a6a659;
   --page-rule: #ffffff1f;
-  --page-gold-border: #c99a4e;
-  --page-background: #06080c;
-  --page-background-glow: #c5932940;
-  --page-grid-rows: repeating-linear-gradient(0deg, transparent 0 68px, var(--page-grid-row-color, #eab30816) 69px);
-  --page-grid-columns: repeating-linear-gradient(90deg, transparent 0 68px, var(--page-grid-column-color, #eab30813) 69px);
-  color: #f8fafc;
+  --page-gold-border: var(--ui-gold-border);
+  --page-background: var(--ui-background);
+  --page-background-glow: color-mix(in srgb, var(--ui-gold) 25%, transparent);
+  --page-grid-rows: repeating-linear-gradient(0deg, transparent 0 68px, var(--page-grid-row-color, color-mix(in srgb, var(--ui-gold) 8.63%, transparent)) 69px);
+  --page-grid-columns: repeating-linear-gradient(90deg, transparent 0 68px, var(--page-grid-column-color, color-mix(in srgb, var(--ui-gold) 7.45%, transparent)) 69px);
+  color: var(--ui-text);
   background-color: var(--page-background);
   background-image:
     linear-gradient(90deg, var(--page-background) 0%, color-mix(in srgb, var(--page-background) 86.6667%, transparent) 58%, color-mix(in srgb, var(--page-background) 40%, transparent) 100%),
@@ -56,11 +56,11 @@
   gap: 14px;
   min-height: 60px;
   padding: 0 32px;
-  border: 1px solid #e6bf6e;
+  border: 1px solid var(--ui-gold);
   border-radius: 0;
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
   background: linear-gradient(110deg, #5b451b, #242017);
-  color: #ffe6a2;
+  color: var(--ui-gold-highlight);
   font: 700 14px Orbitron, sans-serif;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -84,10 +84,10 @@
 }
 
 .page-brand { display: inline-flex; align-items: center; gap: 27px; font-family: Orbitron, sans-serif; }
-.page-brand__mark { display: grid; place-items: center; width: 47px; height: 47px; flex: 0 0 47px; transform: rotate(45deg); border: 2px solid #eab308; background: #0a0a0a; color: #fff; box-shadow: 0 0 7px #eab30866, 0 0 15px #eab30826; }
+.page-brand__mark { display: grid; place-items: center; width: 47px; height: 47px; flex: 0 0 47px; transform: rotate(45deg); border: 2px solid var(--ui-gold); background: #0a0a0a; color: #fff; box-shadow: 0 0 7px color-mix(in srgb, var(--ui-gold) 40%, transparent), 0 0 15px color-mix(in srgb, var(--ui-gold) 14.9%, transparent); }
 .page-brand__mark span { display: block; width: 33px; height: 36px; transform: rotate(-45deg); filter: drop-shadow(0 0 3px #ffffff70); }
 .page-brand__mark span::before { content: ''; display: block; width: 100%; height: 100%; background: currentColor; mask: url('../../styles/Logo/ProjEntityLogo.svg') center / contain no-repeat; }
-.page-brand__copy strong { display: block; color: #fff; font-size: 21px; font-weight: 900; letter-spacing: .13em; }
+.page-brand__copy strong { display: block; color: var(--ui-text); font-size: 21px; font-weight: 900; letter-spacing: .13em; }
 .page-brand__copy small { display: block; margin-top: 7px; color: #bdb6a7; font-size: 10px; font-weight: 400; letter-spacing: .22em; line-height: 1.4; }
 
 .page-back-button {
@@ -97,17 +97,17 @@
   gap: 13px;
   min-height: 46px;
   padding: 11px 19px;
-  border: 1px solid #c99a4e9e;
+  border: 1px solid color-mix(in srgb, var(--ui-gold-border) 61.96%, transparent);
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
   background: linear-gradient(110deg, #232012, #10151b 75%);
-  color: #f7d47e;
+  color: var(--ui-gold);
   font: 700 10px Orbitron, sans-serif;
   letter-spacing: .14em;
   text-transform: uppercase;
   white-space: nowrap;
   transition: filter .2s, transform .2s;
 }
-.page-back-button:hover:not(:disabled) { filter: brightness(1.25) drop-shadow(0 0 9px #eab30855); transform: translateY(-2px); }
+.page-back-button:hover:not(:disabled) { filter: brightness(1.25) drop-shadow(0 0 9px color-mix(in srgb, var(--ui-gold) 33.33%, transparent)); transform: translateY(-2px); }
 .page-back-button:focus-visible { outline: 2px solid #fbd77e; outline-offset: 3px; }
 .page-back-button:disabled { opacity: .5; cursor: default; }
 

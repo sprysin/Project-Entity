@@ -86,7 +86,7 @@ const topics: Topic[] = [
   {
     id: 'reserve', title: 'The Reserve', subtitle: 'An additional deck toolbox', icon: 'fa-layer-group', rules: [
       'Your Reserve is separate from your deck and holds up to 10 extra Pawns. A Reserve can hold either Vassal or Merge Pawns. When a card or effect is activated that requires a Pawn that originated from the Reserve is sent back to the hand or deck, its sent back to the Reserve instead.',
-      'Vassal Pawns are known for their rust-colored frame. To summon a Vassal from the Reserve, use a Contract Action or Contract Condition and follow its tribute and summon requirements.',
+      'Vassal Pawns are known for their red frame. To summon a Vassal from the Reserve, use a Contract Action or Contract Condition and follow its tribute and summon requirements.',
       'Contract Actions follow normal Action timing. Contract Conditions must be set first and can activate on a later turn, following normal Condition timing.',
       'A Contract summons its Vassal in face-up Attack or Defense Position. This counts as a Special Summon.',
       'Merge Pawns have a violet frame. Their required materials are listed directly below the artwork.',
@@ -107,8 +107,8 @@ const topics: Topic[] = [
   {
     id: 'combat', title: 'Attacking & combat', subtitle: 'How to fight in the Battle Phase', icon: 'fa-burst', rules: [
       'Each Attack Position Pawn may attack once per turn, during its controller’s Battle Phase.',
-      'A Pawn may attack on the turn it is summoned or flipped face-up, provided that turn has a Battle Phase.',
-      'If your opponent controls any Pawns, attack one of them. Otherwise, attack directly and deal your Pawn’s ATK as LP damage.',
+      'A Pawn may attack on the turn it is summoned.',
+      'If your opponent controls any Pawns, you must attack them first before you can attack directly.',
       'An attacked face-down Pawn flips into face-up Defense Position before combat resolves.',
     ], table: {
       headings: ['Matchup', 'Result', 'LP damage'], rows: [
@@ -133,47 +133,41 @@ const topics: Topic[] = [
       ]
     }, rules: [
       'Use an empty Action/Condition zone to play or set a card, except Lands, which use the shared Land Zone.',
-      'There is no general per-turn limit on playing Actions or setting and activating Conditions. Individual cards may impose limits.',
-      'Every activation must meet the card’s requirements and pay its costs.',
+      'There is no limit on playing Actions or setting and activating Conditions. Individual cards may impose limits.',
     ]
   },
   {
     id: 'land', title: 'Land cards', subtitle: 'One shared active Land', icon: 'fa-mountain-sun', rules: [
-      'Lands are Action Cards. Play them face-up during your Main Phase into the Land Zone above the Reserve, left of Draw. Lands can never be set.',
+      'Lands are Action Cards. Play them face-up during your Main Phase into the Land Zone. Lands can never be set.',
       'Each new Land covers the previous Land. Only the top card is active; covered Lands keep their place and their effects stop applying.',
-      'A Land name may appear only once anywhere in the stack. Different Lands have no stack limit.',
-      'Removing or destroying the active Land removes only that card. The Land underneath immediately becomes active again.',
+      'A Land name may appear only once anywhere in the Stack. Different Lands have no stack limit.',
+      'Removing or destroying the active Land removes only that top card. The Land underneath immediately becomes active again.',
       'Either player can activate the active Land during their own Main Phase when its requirements are met. Its original owner does not have exclusive use.',
-      'Once means once for that copy while it remains in the stack, shared by both players. Covering it does not reset its use.',
+      'A land is for both players to use, if a Land has an ignition effect, either player can activate it if they meet the requirements.',
     ]
   },
   {
     id: 'lingering', title: 'Lingering cards', subtitle: 'Effects that stay on the field', icon: 'fa-infinity', rules: [
-      'Lingering Actions and Conditions stay face-up and continue occupying their zone after activation.',
+      'Lingering Actions and Conditions stay face-up on the field after activation.',
       'Their text determines whether an effect is continuous, triggered by an event or manually activated.',
-      'Remaining face-up does not automatically repeat the original activation effect.',
-      'Manual effects follow the card type’s timing: Actions in your own Main Phases; Conditions in any phase of either turn. An explicitly quick field effect can respond during either turn, subject to its card text.',
-      'Effects maintained by a Lingering card normally end when it leaves the field. Explicit card text may provide exceptions.',
-      'Continuous type and stat changes last while their source remains active. Temporary changes expire at the stated End Phase; “your next turn” means the next turn of the effect’s controller.',
-      'Sending a Pawn to the Discard is different from destroying or tributing it. Destruction protection and destruction-triggered effects do not apply to a send effect.',
+      'Manual effects follow the card type’s timing: Actions in your own Main Phases; Conditions in any phase of either turn.',
+      'Effects of a Lingering card normally end when it leaves the field.',
     ]
   },
   {
     id: 'attach', title: 'Attach cards', subtitle: 'Link an effect to a card on the field', icon: 'fa-link', rules: [
-      'Attach Actions and Attach Conditions stay face-up in their Action/Condition zone after successfully attaching to a field card.',
+      'Attach Actions and Attach Conditions stay face-up in their Action/Condition zone after successfully attaching to a field card. Its benefits last only while attached.',
       'The card text specifies eligible targets: usually a Pawn, but some cards can attach to an Action or Condition.',
       "When an Attach card's target leaves the field, destroy the Attach card.",
-      'When its target turns face-down, destroy the Attach card unless its text says otherwise. Its benefits last only while attached.',
-      'Attaching does not repeat the original activation. If the chosen target becomes invalid before resolution, the attachment fails and the source is discarded.',
+      'When its target turns face-down, destroy the Attach card.',
+      'Attaching does not repeat the original activation. If the chosen target becomes invalid before resolution, the attachment fails and the card is sent to the discard.',
     ]
   },
   {
     id: 'effects', title: 'Pawn effects & costs', subtitle: 'Check the text before activating', icon: 'fa-wand-magic-sparkles', rules: [
-      'Discard always means moving a card from the hand to the Discard Pile. Tribute, destroy and send are distinct actions; a card entering the Discard Pile does not by itself count as being discarded. Apply only triggers for the action specified.',
-      'Use a Pawn’s effect only when its stated trigger or activation requirements are met.',
+      'Tributes, destroys, and sends are all different actions; a card entering the Discard Pile does not always count as being discarded.',
       'Face-down Pawns cannot manually activate effects unless explicitly allowed.',
-      'Meet all activation requirements and be able to pay the full cost before activating. Pay that cost once per activation, even if resolution involves several selections.',
-      'You may pay an LP cost that reduces your LP to exactly 0.',
+      'You pay a cards cost once per activation, even if resolution involves several selections.',
       'Without a stated usage limit, a manual effect may be used repeatedly whenever its timing, requirements and costs allow.',
     ], table: {
       headings: ['Card text', 'Usage limit'], rows: [
@@ -316,16 +310,16 @@ function SectionContent({ section }: { section: RuleSection }) {
     <div className="rulebook-pawn-example"><ExampleCard id={examples[0].id} /><dl>{pawnCardFields.map(([label, description]) => <div key={label}><dt>{label}</dt><dd>{description}</dd></div>)}</dl></div>
   </div>;
   if (section.content === 'types') return <>
-    <p className="rulebook-page-intro">A Pawn’s Type appears beneath its name as <strong>[Type/Pawn]</strong>, or <strong>[Type/Switch/Pawn]</strong> for a Switch Pawn. Types do not have inherent abilities of their own, however cards of the same type may have stronger synergies when played together.</p>
+    <p className="rulebook-page-intro">A Pawn’s Type appears beneath its name as <strong>[Type/Pawn]</strong>, or sometimes a Pawn can have an additional identifier like <strong>[Type/Switch/Pawn]</strong> for a Switch Pawn. The list of all Types are as follows:</p>
     <div className="rulebook-type-grid">{pawnTypes.map(type => <div key={type}>{type}</div>)}</div>
   </>;
   if (section.content === 'attributes') return <>
-    <p className="rulebook-page-intro">The circular icon beside a Pawn’s Type shows its Attribute. Like Types, Attributes are classifications used by card effects.</p>
-    <div className="rulebook-attribute-grid">{attributes.map(attribute => <article key={attribute} style={{ '--attribute-color': attributeColors[attribute] } as React.CSSProperties}><span className="rulebook-attribute-glyph"><AttributeIcon attribute={attribute} /></span><h3>{attribute}</h3></article>)}</div>
+    <p className="rulebook-page-intro">The circular icon beside a Pawn’s Type shows its Attribute. Like Types, Attributesalso  are classifications mentioned by card effects. The list of all Attributes are as follows:</p>
+    <div className="rulebook-attribute-grid">{attributes.map(attribute => <article key={attribute} data-attribute={attribute} style={{ '--attribute-color': attributeColors[attribute] } as React.CSSProperties}><span className="rulebook-attribute-glyph"><AttributeIcon attribute={attribute} /></span><h3>{attribute}</h3></article>)}</div>
   </>;
-  return <div className={section.examples?.length === 1 ? 'rulebook-illustrated-section' : undefined}>
+  return <div className={section.examples?.length === 1 ? 'rulebook-illustrated-section' : section.examples ? 'rulebook-multiple-examples' : undefined}>
     {section.examples && <div className="rulebook-section-examples">{section.examples.map(example => <figure key={example.id}><ExampleCard id={example.id} /><figcaption>{example.label}</figcaption></figure>)}</div>}
-    <div>
+    <div className={section.rules && section.table && !section.examples ? 'rulebook-rules-with-table' : undefined}>
       {section.rules && <ol className="rulebook-rule-list">{section.rules.map(rule => <li key={rule}><p>{rule}</p></li>)}</ol>}
       {section.table && <div className="rulebook-table-wrap" tabIndex={0} role="region" aria-label={`${section.title} reference table`}><table><caption className="sr-only">{section.title} reference</caption><thead><tr>{section.table.headings.map(value => <th key={value} scope="col">{value}</th>)}</tr></thead><tbody>{section.table.rows.map(row => <tr key={row[0]}>{row.map((value, index) => index === 0 ? <th key={index} scope="row">{value}</th> : <td key={index}>{value}</td>)}</tr>)}</tbody></table></div>}
       {section.note && <div className="rulebook-important"><i className="fa-solid fa-star" aria-hidden="true" /><p>{section.note}</p></div>}
@@ -335,26 +329,17 @@ function SectionContent({ section }: { section: RuleSection }) {
 
 const RulesView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [selected, setSelected] = useState<number | null>(null);
-  const [sectionId, setSectionId] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const sectionHeadings = useRef<Record<string, HTMLHeadingElement | null>>({});
   const contents = useRef<HTMLDetailsElement>(null);
   const chapter = selected === null ? null : chapters[selected];
   const group = chapterGroups.find(group => group.chapters.some(item => item.id === chapter?.id));
-  const open = (index: number | null, section: string | null = null) => {
+  const open = (index: number | null) => {
     setSelected(index);
-    setSectionId(section);
     if (contents.current && typeof window !== 'undefined' && window.matchMedia?.('(max-width: 900px)').matches) contents.current.open = false;
     requestAnimationFrame(() => {
-      if (section) {
-        const target = sectionHeadings.current[section];
-        const disclosure = target?.closest('details');
-        if (disclosure) disclosure.open = true;
-        target?.scrollIntoView({ block: 'start' });
-      }
-      else scroller.current?.scrollTo({ top: 0 });
-      (section ? sectionHeadings.current[section] : heading.current)?.focus({ preventScroll: true });
+      scroller.current?.scrollTo({ top: 0 });
+      heading.current?.focus({ preventScroll: true });
     });
   };
   const chapterButton = (item: Chapter, compact = false) => <button key={item.id} data-sound="select-small" className={compact ? 'rulebook-contents-chapter' : 'rulebook-chapter'} aria-current={chapter?.id === item.id ? 'page' : undefined} onClick={() => open(chapters.indexOf(item))}>
@@ -364,7 +349,7 @@ const RulesView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   </button>;
   return <div ref={scroller} className="rulebook entity-page">
     <header className="rulebook-topbar entity-topbar"><PageBrand section="THE RULEBOOK" /><BackToHubButton onClick={onBack} /></header>
-    <div className="rulebook-shell entity-shell">
+    <div className={`rulebook-shell entity-shell${chapter ? ' rulebook-chapter-shell' : ''}`}>
       {chapter === null ? <>
         <section className="rulebook-cover">
           <div>
@@ -379,21 +364,19 @@ const RulesView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             <div className="rulebook-group-heading"><span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span><div><h2>{group.title}</h2><p>{group.description}</p></div></div>
             <div>{group.chapters.map(item => chapterButton(item))}</div>
           </section>)}
-          <section className="rulebook-quick-reference" aria-label="Reference">{chapterButton(quickReference)}</section>
         </nav>
       </> : <>
         <div className="rulebook-breadcrumb"><button data-sound="select-small" onClick={() => open(null)}><i className="fa-solid fa-arrow-left" aria-hidden="true" /> All chapters</button><span>{group?.title ?? 'Reference'}</span></div>
         <div className="rulebook-reading-grid">
           <aside className="rulebook-contents entity-panel">
             <details ref={contents} open={typeof window !== 'undefined' && window.matchMedia?.('(min-width: 901px)').matches}><summary>Contents <i className="fa-solid fa-chevron-down" aria-hidden="true" /></summary>
-              <nav aria-label="Rulebook contents">{chapterGroups.map(group => <section key={group.title}><h2>{group.title}</h2>{group.chapters.map(item => <React.Fragment key={item.id}>{chapterButton(item, true)}{chapter.id === item.id && <div className="rulebook-contents-sections">{item.sections.map(section => <button key={section.id} aria-current={sectionId === section.id ? 'location' : undefined} onClick={() => open(selected, section.id)}>{section.title}</button>)}</div>}</React.Fragment>)}</section>)}{chapterButton(quickReference, true)}{chapter.id === quickReference.id && <div className="rulebook-contents-sections">{chapter.sections.map(section => <button key={section.id} aria-current={sectionId === section.id ? 'location' : undefined} onClick={() => open(selected, section.id)}>{section.title}</button>)}</div>}</nav>
+              <nav aria-label="Rulebook contents">{chapterGroups.map(group => <section key={group.title}><h2>{group.title}</h2>{group.chapters.map(item => chapterButton(item, true))}</section>)}{chapterButton(quickReference, true)}</nav>
             </details>
           </aside>
           <main className="rulebook-reading entity-panel" key={chapter.id}>
             <div className="rulebook-topic-heading"><h1 ref={heading} tabIndex={-1}>{chapter.title}</h1><p>{chapter.subtitle}</p></div>
-            <nav className="rulebook-section-links" aria-label="In this chapter">{chapter.sections.map(section => <button key={section.id} aria-current={sectionId === section.id ? 'location' : undefined} onClick={() => open(selected, section.id)}>{section.title}</button>)}</nav>
             {chapter.sections.map(section => {
-              const title = <h2 id={`rule-heading-${section.id}`} tabIndex={-1} ref={(element: HTMLHeadingElement | null) => { sectionHeadings.current[section.id] = element; }}>{section.title}{section.collapsible && <i className="fa-solid fa-chevron-down" aria-hidden="true" />}</h2>;
+              const title = <h2 id={`rule-heading-${section.id}`}>{section.title}{section.collapsible && <i className="fa-solid fa-chevron-down" aria-hidden="true" />}</h2>;
               return section.collapsible
                 ? <details key={section.id} className="rulebook-section rulebook-disclosure" aria-labelledby={`rule-heading-${section.id}`}><summary>{title}</summary><SectionContent section={section} /></details>
                 : <section key={section.id} className="rulebook-section" aria-labelledby={`rule-heading-${section.id}`}>{title}<SectionContent section={section} /></section>;

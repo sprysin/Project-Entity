@@ -72,7 +72,7 @@ const FittedEffect = ({ text }: { text: string }) => {
         if (typeof document !== 'undefined') document.fonts?.ready.then(fit);
         return () => { disposed = true; };
     }, [text]);
-    return <div className="card-effect-frame flex-1 min-h-0 p-2 font-medium text-white/90 bg-black/40 border border-white/10 relative z-10 font-mono shadow-inner">
+    return <div className="card-effect-frame flex-1 min-h-0 p-2 text-ui-text bg-black/40 border border-white/10 relative z-10 shadow-inner">
         <div ref={box} className="h-full overflow-hidden"><div ref={content} className="card-effect-content">
             {bulletStart < 0 ? text : <>
                 {lines.slice(0, bulletStart).join(' ')}
@@ -85,7 +85,7 @@ const FittedEffect = ({ text }: { text: string }) => {
 };
 
 interface CardDetailProps {
-    card: Card;
+    card: Omit<Card, 'instanceId' | 'ownerId'>;
     counters?: Record<string, number>;
     isSet?: boolean;
     className?: string;
@@ -93,6 +93,7 @@ interface CardDetailProps {
     highlightAtk?: boolean;
     highlightDef?: boolean;
     showOriginalStats?: boolean;
+    betaLayout?: boolean;
     domRef?: (el: HTMLElement | null) => void;
 }
 
@@ -100,23 +101,34 @@ interface CardDetailProps {
  * CardDetail Sub-component: A high-fidelity representation of a card.
  * Used in the Hand, the Sidebar, and the Database Gallery.
  */
-export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, className = '', onClick, highlightAtk, highlightDef, showOriginalStats, domRef }) => {
+export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, className = '', onClick, highlightAtk, highlightDef, showOriginalStats, betaLayout, domRef }) => {
+    const betaPawn = betaLayout && card.type === CardType.PAWN;
     const artworkSubtype = cardSubtype(card);
     const framedArtwork = artworkSubtype !== null;
     const visibleCounters = Object.entries<number>(counters ?? {}).filter(([, count]) => count > 0);
     const originalCard = cardRegistry.getCard(card.id);
     const changedAttribute = originalCard?.attribute !== undefined && card.attribute !== originalCard.attribute;
+    const attributeColor = attributeColors[card.attribute ?? Attribute.NORMAL];
     const originalPawnType = card.fieldOriginalPawnType ?? originalCard?.pawnType;
     const changedPawnType = originalPawnType !== undefined && card.pawnType !== originalPawnType;
     const originalStats = card.tokenOriginalStats ?? originalCard;
     const displayedAtk = showOriginalStats ? originalStats?.atk ?? card.atk : card.atk;
     const displayedDef = showOriginalStats ? originalStats?.def ?? card.def : card.def;
     const getStatColor = (current: number, original?: number) => {
-        if (original === undefined) return 'text-yellow-400';
+        if (original === undefined) return 'text-ui-gold';
         if (current > original) return 'text-[var(--increased-stat-color)]';
         if (current < original) return 'text-red-500';
-        return 'text-yellow-400';
+        return 'text-ui-gold';
     };
+    const attributeBadge = <div aria-label={`${card.attribute ?? 'NORMAL'} attribute${changedAttribute ? ' (changed)' : ''}`} style={{
+        color: attributeColor,
+        boxShadow: card.attribute && card.attribute !== Attribute.NORMAL ? `0 0 10px ${attributeColor}cc` : undefined,
+        outline: changedAttribute ? '2px solid var(--increased-stat-color)' : undefined,
+    }} className="w-5 h-5 shrink-0 text-[14px] rounded-full flex items-center justify-center font-bold border border-current bg-black">
+        <AttributeIcon attribute={card.attribute} />
+    </div>;
+    const pawnType = <span className={changedPawnType ? 'text-[var(--increased-stat-color)]' : undefined}
+        aria-label={changedPawnType ? `${card.pawnType} type (changed)` : undefined}>{card.pawnType || 'Unknown'}</span>;
 
     // Handle hidden state for opponent's Set cards (Sidebar view)
     if (isSet) return (
@@ -136,35 +148,30 @@ export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, c
         >
             {/* Header: Name + Level */}
             <div className="card-inner-border"></div>
-            <div className={`relative z-10 flex shrink-0 h-8 gap-[1px]`}>
-                <div className="card-title-box flex-grow p-1 flex items-center border-b-[1px] border-white/10">
-                    <h3 className={`text-[10px] font-orbitron font-bold leading-tight tracking-tight text-white line-clamp-2`}>{card.name}</h3>
+            <div className={`relative ${betaLayout ? 'card-beta-header' : 'z-10'} flex shrink-0 h-8 gap-[1px]`}>
+                <div className="card-title-box flex-grow p-1 flex items-center">
+                    <h3 className="text-[10px] font-orbitron font-bold leading-tight tracking-tight text-ui-text line-clamp-2">{card.name}</h3>
                 </div>
                 {card.type === CardType.PAWN && (
-                    <div className={`card-title-box w-8 flex-shrink-0 flex items-center justify-center border-b-[1px] border-white/10`}>
-                        <span className="flex items-baseline gap-[1px] font-orbitron font-black text-yellow-500 leading-none" aria-label={`Level ${card.level}`}>
-                            <span className="text-[6px]">Lv.</span>
+                    <div className="card-title-box w-8 flex-shrink-0 flex items-center justify-center">
+                        <span className="flex items-baseline gap-[1px] font-orbitron font-black text-ui-gold leading-none" aria-label={`Level ${card.level}`}>
+                            <span className="card-value-label text-[6px]">Lv.</span>
                             <span className="text-[12px]">{card.level}</span>
                         </span>
                     </div>
                 )}
+                {betaLayout && <div className="card-beta-type uppercase">
+                    {betaPawn ? <>{pawnType}{card.pawnSubtype && `/${card.pawnSubtype}`}</> : cardTypeLabel(card)}
+                </div>}
             </div>
 
             {/* Sub-Header: Attribute/Type OR Action/Condition Status */}
-            <div className={`relative z-10 shrink-0 border-b border-white/10 pb-1 mb-1 min-h-[20px] flex items-center`}>
+            {!betaLayout && <div className={`relative z-10 shrink-0 border-b border-white/10 pb-1 mb-1 min-h-[20px] flex items-center`}>
                 {card.type === CardType.PAWN ? (
                     <div className="flex items-center space-x-1 w-full">
-                        {/* Attribute Bubble */}
-                        <div aria-label={`${card.attribute ?? 'NORMAL'} attribute${changedAttribute ? ' (changed)' : ''}`} style={{
-                            backgroundColor: attributeColors[card.attribute ?? Attribute.NORMAL],
-                            color: '#0f172a',
-                            boxShadow: card.attribute && card.attribute !== Attribute.NORMAL ? `0 0 10px ${attributeColors[card.attribute]}cc` : undefined,
-                        }} className={`w-5 h-5 text-[14px] rounded-full flex items-center justify-center font-bold border ${changedAttribute ? 'ring-2 ring-[var(--increased-stat-color)] border-[var(--increased-stat-color)]' : 'border-white/20'}`}>
-                            <AttributeIcon attribute={card.attribute} />
-                        </div>
+                        {attributeBadge}
                         <span className={`text-[9px] font-orbitron text-slate-300 font-bold uppercase tracking-wider`}>
-                            [<span className={changedPawnType ? 'text-[var(--increased-stat-color)]' : undefined}
-                                aria-label={changedPawnType ? `${card.pawnType} type (changed)` : undefined}>{card.pawnType || 'Unknown'}</span>/{cardTypeLabel(card)}]
+                            [{pawnType}/{cardTypeLabel(card)}]
                         </span>
                     </div>
                 ) : (
@@ -174,7 +181,7 @@ export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, c
                         </span>
                     </div>
                 )}
-            </div>
+            </div>}
 
             {/* Artwork placeholder: shared symbols keep the classification recognizable. */}
             <div className="card-artwork">
@@ -210,9 +217,10 @@ export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, c
 
             {/* Footer: Stats (Entities only) */}
             {card.type === CardType.PAWN && (
-                <div className={`flex shrink-0 justify-between items-center px-4 py-1 mt-auto bg-black/50 border border-white/10 rounded-sm relative z-10`}>
-                    <span className={`font-orbitron font-bold ${getStatColor(displayedAtk, originalStats?.atk)} text-xs transition-all duration-300 ${highlightAtk && !showOriginalStats ? 'scale-125' : ''}`}>ATK: {displayedAtk}</span>
-                    <span className={`font-orbitron font-bold ${getStatColor(displayedDef, originalStats?.def)} text-xs transition-all duration-300 ${highlightDef && !showOriginalStats ? 'scale-125' : ''}`}>DEF: {displayedDef}</span>
+                <div className={betaPawn ? 'card-beta-stats relative z-10 shrink-0' : 'flex shrink-0 justify-between items-center px-4 py-1 mt-auto bg-black/50 border border-white/10 rounded-sm relative z-10'}>
+                    <span className={`font-orbitron font-bold ${getStatColor(displayedAtk, originalStats?.atk)} text-xs transition-all duration-300 ${highlightAtk && !showOriginalStats ? 'scale-125' : ''}`}><span className="card-value-label">ATK:</span> {displayedAtk}</span>
+                    {betaPawn && <div className="card-beta-attribute">{attributeBadge}</div>}
+                    <span className={`font-orbitron font-bold ${getStatColor(displayedDef, originalStats?.def)} text-xs transition-all duration-300 ${highlightDef && !showOriginalStats ? 'scale-125' : ''}`}><span className="card-value-label">DEF:</span> {displayedDef}</span>
                 </div>
             )}
         </div>

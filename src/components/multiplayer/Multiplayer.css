@@ -28,12 +28,12 @@
 .online-room-body .training-back { justify-self: start; }
 .online-room-body .training-back:disabled { opacity: .55; cursor: default; transform: none; }
 .online-field { gap: 10px; color: var(--room-gold); font-size: 13px; font-weight: 700; }
-.online-code { width: 100%; min-width: 0; min-height: 54px; padding: 10px 14px; border: 1px solid #78859290; border-radius: 0; background: #11151b; color: #f8fafc; caret-color: var(--room-gold); font: 600 16px/1.2 monospace; }
+.online-code { width: 100%; min-width: 0; min-height: 54px; padding: 10px 14px; border: 1px solid #78859290; border-radius: 0; background: #11151b; color: var(--ui-text); caret-color: var(--room-gold); font: 600 16px/1.2 monospace; }
 .online-code:focus-visible { outline: 2px solid var(--room-gold); outline-offset: 2px; }
 .online-code::placeholder { color: #adb7c5; }
 .online-invite { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 14px; }
 .online-invite button { min-height: 54px; white-space: nowrap; }
-.online-invite .online-invite-primary { background: #facc15; border-color: #facc15; color: #080b12; }
+.online-invite .online-invite-primary { background: var(--ui-gold); border-color: var(--ui-gold); color: #080b12; }
 .online-invite .online-invite-primary:hover { background: #ffe074; transform: none; }
 .online-invite .online-invite-primary:focus-visible { outline-color: #080b12; }
 .online-room-actions { display: grid; flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -43,7 +43,7 @@
 .online-footer > button:only-child { margin-left: auto; }
 .online-footer > button:disabled { background: #373124; color: #c2ad83; cursor: default; filter: none; transform: none; }
 .online-page button:is(.training-choice, .training-back, .training-debug__toggle, .training-footer button):focus-visible { outline-offset: -5px; }
-.online-session-notice { position: absolute; z-index: 220; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 12px 20px; border: 1px solid #c99a4e; background: #0b0d11; color: #ffe6a2; text-align: center; }
+.online-session-notice { position: absolute; z-index: 220; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 12px 20px; border: 1px solid var(--ui-gold-border); background: #0b0d11; color: var(--ui-gold-highlight); text-align: center; }
 .online-session-notice--error { bottom: 76px; border-color: #fb7185; color: #fecdd3; }
 .draft-standby-scoreboard.online-scoreboard { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; text-align: center; }
 .online-scoreboard small { font: 700 0.85rem/1.3 Orbitron, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #cbd5e1; }

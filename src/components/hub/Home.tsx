@@ -1,6 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
+import type { CardDefinition } from '../../cards/CardRegistry';
+import { sortedCards } from '../../decks';
 import { getAccount, getSettings } from '../../desktop/storage';
 import { accountProgress } from '../../game/duelReport';
+import { CardType } from '../../types';
+import { CardDetail } from '../cards/CardDetail';
 import ProfileAvatar from '../common/ProfileAvatar';
 import './Home.css';
 
@@ -29,8 +33,37 @@ const navigation = [
   { number: '08', label: 'SETTINGS', detail: 'Tweak audio & visuals', icon: 'fa-gear', kind: 'settings' },
 ] as const;
 
+// Home remounts when returning from another screen. Keep its draw for the whole launch.
+const homeCards = [
+  { type: CardType.PAWN, placement: 'one', frame: 'card-pawn' },
+  { type: CardType.CONDITION, placement: 'two', frame: 'card-condition' },
+  { type: CardType.ACTION, placement: 'three', frame: 'card-action' },
+].map(slot => {
+  const cards = sortedCards().filter(card => card.type === slot.type);
+  return { ...slot, card: cards[Math.floor(Math.random() * cards.length)] };
+});
+
+const HomeCard: React.FC<{ card: CardDefinition; placement: string; frame: string }> = ({ card, placement, frame }) => {
+  const [revealed, setRevealed] = useState(false);
+
+  return <div className={`home-card home-card--${placement} ${frame}`}>
+    <div className="card-reveal home-flip" data-revealed={revealed} aria-hidden="true">
+      <div className="card-reveal-face card-back rounded" />
+      <div className="card-reveal-face card-reveal-front">
+        <CardDetail card={card} className="h-full w-full" />
+      </div>
+    </div>
+    <button type="button" className="home-flip__control" data-sound="select-small"
+      aria-label={`Flip ${card.type.toLowerCase()} card`} aria-pressed={revealed}
+      onClick={() => setRevealed(value => !value)} />
+    <span className="sr-only" role="status">{revealed && card.name}</span>
+  </div>;
+};
+
 export default function Home({ onSingleplayer, onTraining, onDeckEditor, onCardDatabase, onRules, onSettings, onAccount, onShop, onMultiplayer }: HomeProps) {
   const progress = accountProgress(getAccount().totalXp);
+  const { profileImage, username } = getSettings();
+  const [profileRevealed, setProfileRevealed] = useState(false);
   const actions = {
     multiplayer: onMultiplayer,
     training: onTraining,
@@ -43,24 +76,13 @@ export default function Home({ onSingleplayer, onTraining, onDeckEditor, onCardD
   };
 
   return <main className="home-screen">
-    <div className="home-ambient" aria-hidden="true">
-      <div className="home-grid-image" />
-      <div className="home-scanline" />
-      <div className="home-orbit home-orbit--outer" />
-      <div className="home-orbit home-orbit--inner" />
-      <div className="home-core"><span className="home-core__logo" /></div>
-      <div className="home-card home-card--one card-pawn" />
-      <div className="home-card home-card--two card-condition" />
-      <div className="home-card home-card--three card-action" />
-    </div>
-
     <header className="home-topbar">
       <div className="home-mark"><span className="home-mark__symbol" aria-hidden="true"><span /></span><span>PROJECT ENTITY <small>SIMULATION CARD GAME</small></span></div>
       <div className="home-topbar__right">
-        <span className="home-build">Alpha 3.5.5</span>
+        <span className="home-build">Alpha 4.0.0</span>
         <button type="button" data-sound="select" className="home-account" onClick={onAccount}>
-          <span className="home-account__avatar"><ProfileAvatar image={getSettings().profileImage} /></span>
-          <span><small>LEVEL {progress.level.toLocaleString()}</small><strong>{getSettings().username}</strong></span>
+          <span className="home-account__avatar"><ProfileAvatar image={profileImage} /></span>
+          <span><small>LEVEL {progress.level.toLocaleString()}</small><strong>{username}</strong></span>
           <i className="fa-solid fa-chevron-right" aria-hidden="true" />
         </button>
       </div>
@@ -86,6 +108,32 @@ export default function Home({ onSingleplayer, onTraining, onDeckEditor, onCardD
           </button>)}
         </nav>
       </div>
+    </div>
+    <div className="home-ambient">
+      <div aria-hidden="true">
+        <div className="home-grid-image" />
+        <div className="home-scanline" />
+        <div className="home-orbit home-orbit--outer" />
+        <div className="home-orbit home-orbit--inner" />
+      </div>
+      <div className="home-core">
+        <div className="card-reveal home-flip" data-revealed={profileRevealed} aria-hidden="true">
+          <div className="card-reveal-face home-core__face">
+            <div className="home-core__diamond"><span className="home-core__logo" /></div>
+          </div>
+          <div className="card-reveal-face card-reveal-front home-core__face">
+            <div className="home-core__diamond">
+              <span className="home-core__avatar"><ProfileAvatar image={profileImage} /></span>
+            </div>
+          </div>
+        </div>
+        <button type="button" className="home-flip__control" data-sound="select-small"
+          aria-label="Show profile avatar" aria-pressed={profileRevealed}
+          onClick={() => setProfileRevealed(value => !value)} />
+      </div>
+      {homeCards.map(({ type, card, placement, frame }) =>
+        card && <HomeCard key={type} card={card} placement={placement} frame={frame} />
+      )}
     </div>
     <footer className="home-footer"><span>◈ &nbsp; </span><span> &nbsp; ◈</span></footer>
   </main>;

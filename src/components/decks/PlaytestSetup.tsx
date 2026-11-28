@@ -42,8 +42,7 @@ export default function PlaytestSetup({ onBack, onStart }: PlaytestSetupProps) {
   const [debug, setDebug] = useState<PlaytestDebugSettings>({});
 
   useEffect(() => {
-    // Saving appends the edited deck to the library; show the newest save first.
-    try { setLibrary([...getSavedDecks()].reverse()); }
+    try { setLibrary(getSavedDecks()); }
     catch { setLoadError(true); }
   }, []);
 

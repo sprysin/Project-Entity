@@ -27,8 +27,7 @@ export default [{
         onActivate: buildEffect([
             Require.Target('action', 'faceup', 'active', 0, oven),
             Cost.RemoveCounters(counter, 1),
-            Cost.SelectDiscardRecovery(card => card.type === CardType.PAWN),
-            Effect.RecoverFromDiscardToHand()
+            Effect.RecoverFromDiscardToHand(card => card.type === CardType.PAWN)
         ])
     }
 }] satisfies CardModule;

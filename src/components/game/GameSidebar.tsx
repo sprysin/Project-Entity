@@ -37,7 +37,7 @@ export const GameSidebar: React.FC<GameSidebarProps> = ({ gameState, viewerIndex
             const name = part.startsWith('"') && part.endsWith('"') ? part.slice(1, -1) : '';
             const definition = cardsByName.get(name);
             if (!definition) return <React.Fragment key={index}>{part}</React.Fragment>;
-            return <button data-sound="select-small" key={index} type="button" className="font-bold text-yellow-400 underline decoration-yellow-500/50 underline-offset-2 hover:text-yellow-200" onClick={() => setLogCard({ ...definition, instanceId: `log-${definition.id}`, ownerId: 'log-preview' })}>{part}</button>;
+            return <button data-sound="select-small" key={index} type="button" className="font-bold text-ui-gold underline decoration-ui-gold/50 underline-offset-2 hover:text-ui-gold-highlight" onClick={() => setLogCard({ ...definition, instanceId: `log-${definition.id}`, ownerId: 'log-preview' })}>{part}</button>;
         });
     };
 
@@ -62,7 +62,7 @@ export const GameSidebar: React.FC<GameSidebarProps> = ({ gameState, viewerIndex
 
     return (
         <aside className={`game-data-sidebar relative z-40 flex flex-col border-l border-white/10 bg-black/80 backdrop-blur-2xl transition-all duration-300 ease-in-out ${isOpen ? 'w-80' : 'w-10'}`}>
-            <button aria-label={isOpen ? 'Collapse system data' : 'Expand system data'} onClick={() => setIsOpen(!isOpen)} className="absolute -left-3 top-1/2 z-50 flex h-12 w-6 items-center justify-center rounded-l-md border-l border-y border-yellow-400 bg-yellow-600 text-black shadow-lg transition-colors hover:bg-yellow-500">
+            <button aria-label={isOpen ? 'Collapse system data' : 'Expand system data'} onClick={() => setIsOpen(!isOpen)} className="absolute -left-3 top-1/2 z-50 flex h-12 w-6 items-center justify-center rounded-l-md border-l border-y border-ui-gold bg-ui-gold-fill text-ui-text shadow-lg transition-colors hover:bg-ui-gold hover:text-ui-background">
                 <i className={`fa-solid ${isOpen ? 'fa-chevron-right' : 'fa-chevron-left'}`} />
             </button>
             <div className="relative flex flex-1 flex-col overflow-hidden">
@@ -72,7 +72,7 @@ export const GameSidebar: React.FC<GameSidebarProps> = ({ gameState, viewerIndex
                             {viewerCard ? (
                                 <div className="space-y-6 animate-in slide-in-from-right-4">
                                     {renderViewerCard(viewerCard, hidden, showOriginalStats)}
-                                    {!revealedCard && logCard && <button data-sound="cancellation" type="button" onClick={() => setLogCard(null)} className="w-full font-orbitron text-[9px] font-bold uppercase tracking-widest text-slate-500 hover:text-yellow-400">Close log preview</button>}
+                                    {!revealedCard && logCard && <button data-sound="cancellation" type="button" onClick={() => setLogCard(null)} className="w-full font-orbitron text-[9px] font-bold uppercase tracking-widest text-slate-500 hover:text-ui-gold">Close log preview</button>}
                                 </div>
                             ) : (
                                 <div className="flex h-64 flex-col items-center justify-center space-y-6 opacity-30 grayscale">
@@ -83,15 +83,15 @@ export const GameSidebar: React.FC<GameSidebarProps> = ({ gameState, viewerIndex
                         </div>
                         <div className="mt-4 flex flex-1 flex-col overflow-hidden px-6 pb-6">
                             <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-2">
-                                <span className="flex items-center gap-2 font-orbitron text-[10px] font-bold uppercase tracking-widest text-yellow-500"><i className="fa-solid fa-code-branch" /> System log</span>
+                                <span className="flex items-center gap-2 font-orbitron text-[10px] font-bold uppercase tracking-widest text-ui-gold"><i className="fa-solid fa-code-branch" /> System log</span>
                             </div>
                             <div className="flex-1 space-y-2 overflow-y-auto pr-2 font-mono text-[10px]">
                                 {gameState.log.map((entry, index) => /^Turn \d+$/.test(entry) ? (
-                                    <div key={`${index}-${entry}`} className="flex items-center gap-2 py-2 font-orbitron text-[9px] font-bold uppercase tracking-widest text-yellow-500" role="separator" aria-label={entry}>
-                                        <span className="h-px flex-1 bg-yellow-500/40" /><span>{entry}</span><span className="h-px flex-1 bg-yellow-500/40" />
+                                    <div key={`${index}-${entry}`} className="flex items-center gap-2 py-2 font-orbitron text-[9px] font-bold uppercase tracking-widest text-ui-gold" role="separator" aria-label={entry}>
+                                        <span className="h-px flex-1 bg-ui-gold/40" /><span>{entry}</span><span className="h-px flex-1 bg-ui-gold/40" />
                                     </div>
                                 ) : (
-                                    <div key={`${index}-${entry}`} className={`border-l-2 py-1 pl-2 transition-all duration-300 ${index === 0 ? 'animate-pulse border-yellow-500 bg-white/5 text-white' : 'border-slate-800 text-slate-500'}`}>{renderLogEntry(entry)}</div>
+                                    <div key={`${index}-${entry}`} className={`border-l-2 py-1 pl-2 transition-all duration-300 ${index === 0 ? 'animate-pulse border-ui-gold bg-white/5 text-white' : 'border-slate-800 text-slate-500'}`}>{renderLogEntry(entry)}</div>
                                 ))}
                             </div>
                         </div>

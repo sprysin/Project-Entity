@@ -26,7 +26,7 @@ async function start() {
     else throw new Error('Please launch Project Entity from its desktop application.');
     root.render(<React.StrictMode><App /></React.StrictMode>);
   } catch (error) {
-    root.render(<main style={{ color: '#f8fafc', padding: 40 }}>
+    root.render(<main style={{ color: 'var(--ui-text)', padding: 40 }}>
       <h1>Project Entity could not start</h1>
       <p>{String(error)}</p>
       <p>Your existing save files have not been replaced. Close the game and retry after resolving the issue.</p>

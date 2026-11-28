@@ -25,9 +25,9 @@ The 3D wrapper and manual ripping feature is unfinished and needs a second round
 of visual and interaction polish before it is enabled again. The live shop has
 returned to its original flat CSS packs and automatic opening transition.
 
-The dormant prototype is preserved in `src/components/shop/PackArtwork.tsx` and
-`src/components/shop/packRenderer.ts`; Shop does not import it. Three.js dependencies
-remain available for resuming this work. Reference: https://www.holosticker.dev.
+The dormant prototype and its Three.js dependencies were removed from the active
+checkout. The prototype is recoverable from Git commit `1edb74c`. Reference:
+https://www.holosticker.dev.
 
 Resume criteria and user preferences:
 - Preserve saturated artwork and text beneath gloss; avoid washed-out lighting.

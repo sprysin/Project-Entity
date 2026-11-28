@@ -69,7 +69,7 @@ const PhaseAdvanceButton: React.FC<{
                 }
                 nextPhase();
             }}
-            className={`relative flex flex-col items-center justify-center overflow-hidden bg-yellow-600 px-4 py-2 font-orbitron font-bold uppercase text-white shadow-lg hover:bg-yellow-500 ${disabled ? 'opacity-50 grayscale' : ''}`}
+            className={`relative flex flex-col items-center justify-center overflow-hidden bg-ui-gold-fill px-4 py-2 font-orbitron font-bold uppercase text-ui-text shadow-lg hover:bg-ui-gold hover:text-ui-background ${disabled ? 'opacity-50 grayscale' : ''}`}
             aria-label="Next phase. Hold to skip to End Phase."
         >
             {holding && <span className="absolute inset-x-0 bottom-0 h-1 origin-left animate-[hold-fill_650ms_linear_forwards] bg-white" />}
@@ -102,8 +102,8 @@ export const GameOverlays: React.FC<{
             </div>
         ))}
         {gameState.resolvingChain && (
-            <div role="status" aria-live="polite" className="pointer-events-none absolute left-1/2 top-4 z-50 -translate-x-1/2 border border-yellow-500 bg-slate-950/95 px-5 py-3 text-center shadow-lg">
-                <div className="font-orbitron text-[10px] uppercase tracking-widest text-yellow-400">Chain resolving · {gameState.resolvingChain.current} / {gameState.resolvingChain.total}</div>
+            <div role="status" aria-live="polite" className="pointer-events-none absolute left-1/2 top-4 z-50 -translate-x-1/2 border border-ui-gold bg-slate-950/95 px-5 py-3 text-center shadow-lg">
+                <div className="font-orbitron text-[10px] uppercase tracking-widest text-ui-gold">Chain resolving · {gameState.resolvingChain.current} / {gameState.resolvingChain.total}</div>
                 <div className="mt-1 text-sm font-bold text-white">{gameState.resolvingChain.cardName}</div>
             </div>
         )}
@@ -166,7 +166,7 @@ export const GameOverlays: React.FC<{
         {state.opponentMode === 'ai' && !isDrawingForTurn(gameState) && !gameState.pendingResponse && !gameState.response?.ready
             && !gameState.resolvingChain && (gameState.response || [Phase.MAIN1, Phase.MAIN2, Phase.BATTLE].includes(gameState.currentPhase))
             && (gameState.activePlayerIndex === 1 || gameState.response?.priority === 1) && !gameState.winner
-            && <div role="status" className="pointer-events-none absolute left-1/2 top-4 z-50 -translate-x-1/2 border border-yellow-600 bg-slate-950 px-4 py-2 text-sm text-yellow-400">{gameState.response?.priority === 0 ? 'Your response' : 'AI is thinkingâ€¦'}</div>}
+            && <div role="status" className="pointer-events-none absolute left-1/2 top-4 z-50 -translate-x-1/2 border border-ui-gold bg-slate-950 px-4 py-2 text-sm text-ui-gold">{gameState.response?.priority === 0 ? 'Your response' : 'AI is thinking…'}</div>}
         {!state.cardMovementPending && <>
         {state.mergeSummon?.stage === 'pawn' && <CardSelectionModal title="Special summon from Reserve"
             cards={gameState.players[gameState.activePlayerIndex].reserve} selectedIndex={mergePawnIndex} onSelect={setMergePawnIndex}
@@ -225,14 +225,14 @@ export const GameOverlays: React.FC<{
 
         {state.phaseFlash && (
             <div className="pointer-events-none absolute inset-0 z-[60] flex items-center justify-center overflow-hidden">
-                <div key={gameState.turnNumber + gameState.currentPhase} className="phase-slide flex w-full items-center justify-center border-y border-yellow-500/30 bg-black/80 py-3 backdrop-blur-sm">
+                <div key={gameState.turnNumber + gameState.currentPhase} className="phase-slide flex w-full items-center justify-center border-y border-ui-gold/30 bg-black/80 py-3 backdrop-blur-sm">
                     <div className="pl-[0.8em] text-center font-orbitron text-2xl font-bold uppercase tracking-[0.8em] text-white md:text-4xl">{state.phaseFlash}</div>
                 </div>
             </div>
         )}
         {state.turnFlash && (
             <div className="pointer-events-none absolute inset-0 z-[65] flex items-center justify-center overflow-hidden">
-                <div key={state.turnFlash} className="turn-slide flex w-full items-center justify-center border-y-8 border-yellow-400 bg-yellow-600/90 py-12 backdrop-blur-md">
+                <div key={state.turnFlash} className="turn-slide flex w-full items-center justify-center border-y-8 border-ui-gold bg-ui-gold-fill/90 py-12 backdrop-blur-md">
                     <div className="text-center font-orbitron text-6xl font-black uppercase tracking-[0.1em] text-white drop-shadow-xl md:text-8xl">{state.turnFlash}</div>
                 </div>
             </div>
@@ -241,13 +241,13 @@ export const GameOverlays: React.FC<{
         <div className="absolute right-4 top-1/2 z-30 flex -translate-y-1/2 flex-col items-end space-y-2">
             <div className="rounded-sm border border-white/10 bg-black/80 px-4 py-2 text-right shadow-lg backdrop-blur-md">
                 <div className="flex items-center justify-end space-x-2"><span className="font-orbitron text-[10px] uppercase tracking-widest text-slate-400">Turn</span><span className="font-orbitron text-xl font-bold leading-none text-white">{gameState.turnNumber}</span></div>
-                <div className="mt-1 font-orbitron text-[10px] font-bold uppercase tracking-widest text-yellow-500">{gameState.players[gameState.activePlayerIndex].name}'s turn</div>
+                <div className="mt-1 font-orbitron text-[10px] font-bold uppercase tracking-widest text-ui-gold">{gameState.players[gameState.activePlayerIndex].name}'s turn</div>
             </div>
             <PhaseAdvanceButton disabled={actionsDisabled || state.cardMovementPending || state.targetSelectMode !== null} phase={gameState.currentPhase} nextPhase={actions.nextPhase} skipToEndPhase={actions.skipToEndPhase} />
             {!state.cardMovementPending && <>
             {state.handSummonCardId && gameState.pendingHandSummons?.[0] && (
-                <div className="w-44 border border-yellow-500 bg-slate-950 p-2 text-right shadow-lg" role="status">
-                    <div className="mb-2 font-orbitron text-[10px] font-bold uppercase leading-relaxed tracking-widest text-yellow-400">Select an empty Pawn slot</div>
+                <div className="w-44 border border-ui-gold bg-slate-950 p-2 text-right shadow-lg" role="status">
+                    <div className="mb-2 font-orbitron text-[10px] font-bold uppercase leading-relaxed tracking-widest text-ui-gold">Select an empty Pawn slot</div>
                     {!gameState.pendingHandSummons![0].mandatory && <button data-sound="cancellation" onClick={() => actions.declineHandSummon(gameState.pendingHandSummons![0].sourceId)} className="w-full border border-white/10 bg-slate-800 px-4 py-2 font-orbitron text-[10px] font-bold uppercase text-slate-200 hover:bg-slate-700">Decline</button>}
                 </div>
             )}

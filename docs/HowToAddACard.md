@@ -132,7 +132,7 @@ discard costs. Set `mandatoryReactions` for effects without optional wording.
 Battle-destruction reactions receive `context.battleAttacker` by identity.
 
 Use `Effect.GrantSelfAttacks` for turn-limited attack grants and
-`Effect.ChangePawnAttribute` for field attribute changes. Changed attributes show
+`Effect.ChangePawnInfo({ attribute })` for field attribute changes. Changed attributes show
 the shared boosted-stat blue rim and restore their original value on leaving
 the field. `opposingPawnInColumn` locates the Pawn across the board without
 opening a targeting prompt. `Effect.SummonToken(id, count)` supports independent
@@ -164,8 +164,18 @@ the existing cost helpers or `activationCost`; do not perform external side effe
 in effect steps. Follow the staged cost/resolution behavior in `Builder.ts` and
 `src/game/chains.ts` rather than manually committing selection drafts.
 
-For multiple targets, assign each requirement a zero-based target index and pass
-that index to the matching effect operation. Reuse the existing selection UI.
+For targeted destruction, pair `Require.Target` with `Effect.DestroyTarget`.
+Use `Require.Targets` for multiple face-up targets and pass each zero-based
+index to `Effect.DestroyTarget`. The filter can check `card.type`,
+`card.pawnType`, or `card.attribute`. For non-targeted chosen destruction,
+pair `Effect.SelectFieldCards({ count, scope, filter })` with
+`Effect.DestroySelectedFieldCards()`. The filter receives a field placement
+and can check `zone.card` or `zone.position`. Use
+`Effect.RecoverFromDiscardToHand(filter)` for non-targeted Discard recovery.
+
+`Effect.MillDeck(count, playerIndex)` sends cards from the top of the chosen
+deck to the Discard as an effect. It can process fewer cards if the deck runs
+short. A cost that requires an exact payment needs to validate that payment.
 
 ## Hooks and timing
 

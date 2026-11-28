@@ -42,9 +42,9 @@
 
 .style-guide__nav button {
   padding: 16px 14px;
-  color: #f7d47e;
+  color: var(--ui-gold);
   border: 1px solid transparent;
-  border-bottom-color: #c99a4e40;
+  border-bottom-color: color-mix(in srgb, var(--ui-gold-border) 25.1%, transparent);
   font: 700 12px var(--current-header-font, Orbitron), sans-serif;
   text-align: left;
 }
@@ -54,9 +54,9 @@
 }
 
 .style-guide__nav button[aria-selected="true"] {
-  border-color: #c99a4e;
+  border-color: var(--ui-gold-border);
   background: #292714;
-  color: #ffe19b;
+  color: var(--ui-gold-highlight);
 }
 
 .style-guide__content {
@@ -67,7 +67,7 @@
 }
 
 .style-guide__content:focus-visible {
-  outline: 1px solid #f7d47e;
+  outline: 1px solid var(--ui-gold);
   outline-offset: 2px;
 }
 
@@ -81,7 +81,7 @@
 
 .style-guide__section h2 {
   font: 700 26px var(--current-header-font, Orbitron), sans-serif;
-  color: #f7d47e;
+  color: var(--ui-gold);
 }
 
 .style-guide__section>header p {
@@ -114,7 +114,7 @@
 }
 
 .style-guide__direction h3 {
-  color: #f8fafc;
+  color: var(--ui-text);
   font-size: 24px;
 }
 
@@ -135,7 +135,7 @@
 }
 
 .style-guide__palette figcaption {
-  color: #f8fafc;
+  color: var(--ui-text);
 }
 
 .style-guide__palette figcaption p {
@@ -159,11 +159,11 @@
   align-items: center;
   gap: 32px;
   padding: 24px 0;
-  border-top: 1px solid #c99a4e40;
+  border-top: 1px solid color-mix(in srgb, var(--ui-gold-border) 25.1%, transparent);
 }
 
 .style-guide__rules h3 {
-  color: #f7d47e;
+  color: var(--ui-gold);
   margin-bottom: 16px;
 }
 
@@ -192,7 +192,7 @@
   place-items: center;
   width: 78px;
   height: 106px;
-  border: 1px solid #c99a4e;
+  border: 1px solid var(--ui-gold-border);
   background-size: 16px 16px;
   box-shadow: 0 10px 20px #0008;
 }
@@ -223,7 +223,7 @@
   right: 32px;
   top: 32px;
   transform: rotate(10deg);
-  color: #f7d47e;
+  color: var(--ui-gold);
   background-color: #0b0c0d;
   background-image: repeating-conic-gradient(#ffffff0c 0% 25%, transparent 0% 50%);
 }
@@ -231,7 +231,7 @@
 .style-guide__metal-example {
   width: 212px;
   padding: 2px;
-  background: linear-gradient(125deg, #fff 0%, #b7b7b7 18%, #555 37%, #f8fafc 53%, #8a8a8a 72%, #ddd 100%);
+  background: linear-gradient(125deg, #fff 0%, #b7b7b7 18%, #555 37%, var(--ui-text) 53%, var(--ui-silver) 72%, #ddd 100%);
   clip-path: polygon(0 0, 88% 0, 100% 26%, 100% 100%, 8% 100%, 0 80%);
 }
 
@@ -246,7 +246,7 @@
 }
 
 .style-guide__metal-example>div>i:first-child {
-  color: #f7d47e;
+  color: var(--ui-gold);
   font-size: 22px;
 }
 
@@ -278,10 +278,10 @@
   width: 212px;
   min-height: 62px;
   padding: 12px 17px;
-  color: #ffe6a2;
+  color: var(--ui-gold-highlight);
   font: 700 11px var(--current-header-font, Orbitron), sans-serif;
   letter-spacing: .08em;
-  filter: drop-shadow(0 4px 12px #eab30830);
+  filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--ui-gold) 18.82%, transparent));
 }
 
 .style-guide__glow-example::before,
@@ -291,7 +291,7 @@
   inset: 0;
   z-index: -2;
   clip-path: polygon(0 0, 91% 0, 100% 30%, 100% 100%, 9% 100%, 0 70%);
-  background: linear-gradient(110deg, #ffe6a2, #c99a4e 45%, #69501d);
+  background: linear-gradient(110deg, var(--ui-gold-highlight), var(--ui-gold-border) 45%, #69501d);
 }
 
 .style-guide__glow-example::after {
@@ -306,9 +306,9 @@
   width: 28px;
   height: 28px;
   flex-shrink: 0;
-  border: 1px solid #f7d47e;
+  border: 1px solid var(--ui-gold);
   transform: rotate(45deg);
-  box-shadow: 0 0 12px #eab30870, inset 0 0 9px #eab30830;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ui-gold) 43.92%, transparent), inset 0 0 9px color-mix(in srgb, var(--ui-gold) 18.82%, transparent);
 }
 
 .style-guide__action-emblem::after {
@@ -320,7 +320,7 @@
 
 .style-guide__glow-example>i {
   margin-left: auto;
-  color: #f7d47e;
+  color: var(--ui-gold);
   font-size: 10px;
 }
 
@@ -351,7 +351,7 @@
 .style-guide__progress-sample {
   margin-top: 36px;
   padding-top: 24px;
-  border-top: 1px solid #c99a4e40;
+  border-top: 1px solid color-mix(in srgb, var(--ui-gold-border) 25.1%, transparent);
 }
 
 .style-guide__progress-sample h3 {
@@ -432,7 +432,7 @@
 .style-guide__feedback {
   padding: 16px 20px;
   background: #111821;
-  color: #f7d47e;
+  color: var(--ui-gold);
   font-size: 13px;
   line-height: 1.8;
 }
@@ -449,12 +449,12 @@
   min-width: 0;
   height: 160px;
   padding: 16px;
-  border: 1px solid #8a8a8a50;
-  background: #06080c;
+  border: 1px solid color-mix(in srgb, var(--ui-silver) 31.37%, transparent);
+  background: var(--ui-background);
 }
 
 .style-guide__scroll-examples>div:focus-visible {
-  outline: 2px solid #f7d47e;
+  outline: 2px solid var(--ui-gold);
   outline-offset: 4px;
 }
 
@@ -471,7 +471,7 @@
 
 .style-guide__scroll-vertical strong {
   display: block;
-  color: #f8fafc;
+  color: var(--ui-text);
 }
 
 .style-guide__scroll-horizontal {
@@ -496,7 +496,7 @@
 
 .style-guide__scroll-horizontal i {
   height: 48px;
-  border: 1px solid #8a8a8a;
+  border: 1px solid var(--ui-silver);
 }
 
 .style-guide__modal-grid {
@@ -535,6 +535,11 @@
 .style-guide__cards>button {
   min-width: 0;
   text-align: left;
+}
+
+.style-guide__cards.style-guide__cards--beta {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  max-width: 1014px;
 }
 
 .style-guide__cards>button>span {
@@ -584,7 +589,7 @@
   width: 24px;
   height: 24px;
   font-size: 20px;
-  color: #f7d47e;
+  color: var(--ui-gold);
 }
 
 .style-guide__preview {
@@ -600,13 +605,13 @@
 }
 
 .style-guide button:focus-visible {
-  outline: 2px solid #f7d47e;
+  outline: 2px solid var(--ui-gold);
   outline-offset: 4px;
 }
 
 .style-guide ::selection {
   color: #080b10;
-  background: #f7d47e;
+  background: var(--ui-gold);
 }
 
 @media (max-width: 1400px) {
@@ -697,13 +702,17 @@
   margin-top: 16px;
 }
 
-/* Shared by Test UI and Color Test. Edit these values for muted text, panels, and the grid. */
+/* Test UI colors for muted text, panels, and the grid. */
 .style-guide[data-test-palette="true"] {
+  --test-black: var(--ui-background);
+  --test-gold: var(--ui-gold);
+  --test-silver: var(--ui-silver);
+  --test-ink: var(--ui-text);
   --test-muted: #bcbdb8;
   --test-panel: #1b1e22;
   --test-rule: color-mix(in srgb, var(--test-silver) 44%, transparent);
-  --page-grid-row-color: #eab30806;
-  --page-grid-column-color: #eab30805;
+  --page-grid-row-color: color-mix(in srgb, var(--ui-gold) 2.35%, transparent);
+  --page-grid-column-color: color-mix(in srgb, var(--ui-gold) 1.96%, transparent);
   --test-cut: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
   color: var(--test-ink);
 
@@ -755,7 +764,6 @@
   }
 }
 
-/* Shared colors for the examples. The Color Test-only block below takes precedence for some controls. */
 .style-guide__content[data-test-examples="true"] {
   color: var(--test-ink);
   caret-color: var(--test-ink);
@@ -800,7 +808,7 @@
 
   & .style-guide__settings-preview {
     border-color: var(--test-rule);
-    border-top-color: #c99a4e;
+    border-top-color: var(--ui-gold-border);
     background: linear-gradient(112deg, #2d261c, #14171d 62%);
   }
 
@@ -901,93 +909,7 @@
   }
 }
 
-/* Edit these hex values to tune Color Test alone.
-   Shared swatch colors live in testInterfaceColors in StyleGuide.tsx. */
-.style-guide[data-preview-mode="color"] {
-  --page-background: var(--test-black);
-  --page-background-glow: color-mix(in srgb, var(--test-gold) 25%, transparent);
-  --page-grid-row-color: color-mix(in srgb, var(--test-gold) 8.6%, transparent);
-  --page-grid-column-color: color-mix(in srgb, var(--test-gold) 7.45%, transparent);
-
-  /* CardDetail uses yellow-500 for level and yellow-400 for unmodified ATK/DEF. */
-  & .style-guide__cards :is(.text-yellow-400, .text-yellow-500) {
-    color: var(--test-gold);
-  }
-
-  & .style-guide__cards :is(.card-title-box h3, .card-effect-frame) {
-    color: var(--test-ink);
-  }
-
-  & .style-guide__cards .card-pawn.glow-gold {
-    box-shadow: none;
-  }
-
-  & .style-guide__test-toggle {
-    background: #14171b;
-  }
-
-  & .style-guide__nav button[aria-selected="true"] {
-    background: #302719;
-  }
-
-  & .style-guide__content[data-test-examples="true"] {
-
-    /* Settings surfaces, inputs, and switch states. */
-    & .style-guide__settings-preview {
-      background: #101217;
-    }
-
-    & .style-guide__controls-panel {
-      border-top-color: var(--test-gold);
-      background: var(--page-panel);
-    }
-
-    & .style-guide__scroll-examples>div {
-      background: var(--test-black);
-    }
-
-    & :is(.settings-text-input, .settings-switch) {
-      background: var(--test-black);
-    }
-
-    & .settings-toggle {
-      background: #191b1e;
-    }
-
-    & :is(.settings-switch:has(:checked), .settings-toggle:checked) {
-      background: #302719;
-    }
-
-    /* Secondary controls, navigation, and primary button fills. */
-    & :is(.deck-secondary, .deck-icon-button, .catalog-pagination button, .catalog-filters > button, .catalog-filters__close, .catalog-filters__clear) {
-      background: #15181d;
-    }
-
-    & .page-back-button {
-      background: linear-gradient(110deg, #302719, #14171b 75%);
-      color: var(--test-gold);
-    }
-
-    & .settings-actions>.settings-save {
-      background: linear-gradient(110deg, #5c4728, #282018);
-      color: var(--test-ink);
-    }
-
-    & .deck-primary {
-      background: var(--test-gold);
-    }
-
-    & .deck-primary:hover:not(:disabled) {
-      background: #edcc86;
-    }
-
-    & .catalog-filters__search {
-      background: var(--test-gold);
-    }
-  }
-}
-
-.style-guide[data-preview-mode="full"] {
+.style-guide[data-test-palette="true"] {
   background-color: var(--test-black);
   background-image:
     radial-gradient(ellipse at 100% 0%, #33241a, transparent 55%),
@@ -1022,7 +944,7 @@
   }
 }
 
-[data-preview-mode="full"] .style-guide__content[data-test-examples="true"] {
+[data-test-palette="true"] .style-guide__content[data-test-examples="true"] {
   color-scheme: dark;
 
   & :focus-visible {

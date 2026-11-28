@@ -98,7 +98,7 @@ const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, quitMessage
     onCancel={onQuit} onConfirmMulti={actions.chooseStartingHand}
     emptyLabel="No cards in deck" confirmLabel="Begin duel" theme="yellow" /></div>;
 
-  if (!gameState) return <div className="flex-1 flex items-center justify-center font-orbitron text-yellow-500 uppercase text-3xl">System Initialization...</div>;
+  if (!gameState) return <div className="flex-1 flex items-center justify-center font-orbitron text-ui-gold uppercase text-3xl">System Initialization...</div>;
 
   return <>
     <div ref={entry} tabIndex={-1} aria-label="Duel board" className={settingsOpen ? 'hidden' : 'flex flex-1 min-h-0 outline-none'}>
@@ -564,7 +564,7 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
                     card={card}
                     domRef={actions.setRef(`${viewIndex}-hand-${i}`)}
                     onClick={() => { if (actionsDisabled) { actions.inspectPileCard(card); return; } actions.setSelectedHandIndex(i); actions.setSelectedFieldSlot(null); }}
-                    className={`w-full rounded cursor-pointer border-2 border-slate-300 shadow-2xl pointer-events-auto ${state.selectedHandIndex === i ? 'ring-4 ring-yellow-500' : ''} ${isActivatable ? 'glow-activatable' : ''}`}
+                    className={`w-full rounded cursor-pointer border-2 border-slate-300 shadow-2xl pointer-events-auto ${state.selectedHandIndex === i ? 'ring-4 ring-ui-gold' : ''} ${isActivatable ? 'glow-activatable' : ''}`}
                   />
                 </div>
               )
@@ -607,7 +607,7 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
 
           <GameOverlays gameState={gameState} activePlayer={activePlayer} state={state} actions={actions} actionsDisabled={actionsDisabled} viewerIndex={viewIndex}
             onlineFieldPrompt={(targets || onlineChoice?.placements) && onlineChoice && remote && <>
-              <div role="status" className="border border-yellow-500 bg-slate-950 p-2 text-center font-orbitron text-xs text-yellow-400">
+              <div role="status" className="border border-ui-gold bg-slate-950 p-2 text-center font-orbitron text-xs text-ui-gold">
                 {onlineChoice.card.name} · {onlineChoice.label}
               </div>
               {onlineChoice.confirmLabel === 'Sacrifice' && <button type="button" className="duel-prompt__primary"

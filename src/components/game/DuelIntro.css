@@ -1,8 +1,8 @@
 .duel-intro {
-  --intro-black: #06080c;
-  --intro-gold: #eab308;
-  --intro-silver: #8a8a8a;
-  --intro-white: #f8fafc;
+  --intro-black: var(--ui-background);
+  --intro-gold: var(--ui-gold);
+  --intro-silver: var(--ui-silver);
+  --intro-white: var(--ui-text);
   --intro-font: 'Nippo Medium', Orbitron, sans-serif;
   --intro-ease: cubic-bezier(.15, .83, .24, 1);
   position: relative;
@@ -13,8 +13,8 @@
   overflow: hidden;
   color: var(--intro-white);
   background:
-    radial-gradient(ellipse at 25% 50%, #eab30829, transparent 43%),
-    radial-gradient(ellipse at 75% 50%, #8a8a8a29, transparent 43%),
+    radial-gradient(ellipse at 25% 50%, color-mix(in srgb, var(--ui-gold) 16.08%, transparent), transparent 43%),
+    radial-gradient(ellipse at 75% 50%, color-mix(in srgb, var(--ui-silver) 16.08%, transparent), transparent 43%),
     var(--intro-black);
 }
 
@@ -42,7 +42,7 @@
   content: '';
   position: absolute;
   inset: 24px;
-  border: 1px solid #8a8a8a42;
+  border: 1px solid color-mix(in srgb, var(--ui-silver) 25.88%, transparent);
   pointer-events: none;
 }
 
@@ -87,7 +87,7 @@
 
 .duel-intro__fighter {
   --contender-color: var(--intro-gold);
-  --frame-metal: linear-gradient(125deg, #ffe6a2, #eab308 22%, #69501d 45%, #ffe6a2 66%, #c99a4e 89%);
+  --frame-metal: linear-gradient(125deg, var(--ui-gold-highlight), var(--ui-gold) 22%, #69501d 45%, var(--ui-gold-highlight) 66%, var(--ui-gold-border) 89%);
   --arrival: -110px;
   position: relative;
   isolation: isolate;
@@ -101,7 +101,7 @@
 
 .duel-intro__fighter--opponent {
   --contender-color: #ddd;
-  --frame-metal: linear-gradient(125deg, #fff, #b7b7b7 18%, #555 37%, #f8fafc 53%, #8a8a8a 72%, #ddd);
+  --frame-metal: linear-gradient(125deg, #fff, #b7b7b7 18%, #555 37%, var(--ui-text) 53%, var(--ui-silver) 72%, #ddd);
   --arrival: 110px;
 }
 
@@ -163,7 +163,7 @@
   gap: 8px;
   padding: 6px 28px 10px;
   text-align: center;
-  border-top: 1px solid #8a8a8a55;
+  border-top: 1px solid color-mix(in srgb, var(--ui-silver) 33.33%, transparent);
 }
 
 .duel-intro__identity h2 {
@@ -207,11 +207,11 @@
 .duel-intro__versus::before {
   border: 2px solid var(--intro-gold);
   background: linear-gradient(120deg, #242425, #0d0e10 68%);
-  box-shadow: 0 0 22px #eab30838, inset 0 0 18px #eab30824;
+  box-shadow: 0 0 22px color-mix(in srgb, var(--ui-gold) 21.96%, transparent), inset 0 0 18px color-mix(in srgb, var(--ui-gold) 14.12%, transparent);
 }
 
 .duel-intro__versus::after {
-  border: 1px solid #f7d47e;
+  border: 1px solid var(--ui-gold);
   opacity: 0;
   animation: duel-intro-impact .58s .43s ease-out both;
 }

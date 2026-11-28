@@ -20,7 +20,7 @@ export default function StandbyDeck({ run, onEdit, onInspect, editingDisabled }:
   ];
   return <div className="standby-deck-workspace">
     <aside className="deck-preview standby-card-viewer" aria-label="Card viewer">
-      <div className="deck-preview-nav"><span>CARD VIEWER</span><i className="fa-solid fa-chess-pawn text-yellow-500" aria-hidden="true" /></div>
+      <div className="deck-preview-nav"><span>CARD VIEWER</span><i className="fa-solid fa-chess-pawn text-ui-gold" aria-hidden="true" /></div>
       {selected && <button type="button" data-sound="select-small" className="deck-preview-face" aria-label={`Inspect ${selected.name}`} aria-haspopup="dialog" onClick={() => onInspect(selected)}><CardDetail card={{ ...selected, instanceId: 'standby-viewer', ownerId: '' }} /></button>}
       <div className="deck-preview-controls"><button className="page-back-button" data-sound="select-small" aria-pressed={edits} onClick={() => setEdits(current => !current)}>View Edits</button></div>
       <ul className="standby-pack-stats" style={{ visibility: edits ? 'visible' : 'hidden' }} aria-hidden={!edits}>{allChanges.map(group => <li key={group.label} style={{ '--source-color': group.removed ? '#fff' : group.color } as CSSProperties}>{group.removed ? 'Removed from Original' : group.label} ({group.removed ? '−' : '+'}{group.entries.reduce((sum, entry) => sum + entry.quantity, 0)})</li>)}</ul>

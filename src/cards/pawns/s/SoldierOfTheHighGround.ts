@@ -2,7 +2,6 @@ import { Attribute, CardType, PawnType } from '../../../types';
 import { CardModule } from '../../CardRegistry';
 import { buildEffect } from '../../engine/Builder';
 import { Effect } from '../../engine/Effects';
-import { Cost } from '../../engine/Costs';
 import { Condition, Require } from '../../engine/Requirements';
 import { canTargetWithEffect, matchesCardGroup, matchesCardName } from '../../../game/cardHelpers';
 
@@ -13,7 +12,7 @@ export default [{
             ? state.players[context.playerIndex].discard.some(card => matchesCardName(card, 'Infantry Soldier'))
             : Condition.OnceWhileOnField()(state, context) && state.players.some(player => player.actionZones.some(zone => zone && canTargetWithEffect(zone.card))),
         onActivate: buildEffect([Require.Target('action'), Effect.SetOnceWhileOnField(), Effect.DestroyTarget()]),
-        onDestroyed: buildEffect([Cost.SelectDiscardRecovery(card => matchesCardName(card, 'Infantry Soldier')), Effect.RecoverFromDiscardToHand()])
+        onDestroyed: buildEffect([Effect.RecoverFromDiscardToHand(card => matchesCardName(card, 'Infantry Soldier'))])
     },
     cardData: {
         id: 'P_Soldier_Of_The_High_Ground',

@@ -1,12 +1,3 @@
-.settings-color-test-link {
-  margin-top: 32px;
-}
-
-.settings-color-test-link h2 {
-  font: 700 .9rem Orbitron, sans-serif;
-  text-transform: uppercase;
-}
-
 .card-color-test {
   background: #080b10;
 }
@@ -70,7 +61,7 @@
 }
 
 .card-color-test__inputs input:focus-visible {
-  outline: 2px solid #facc15;
+  outline: 2px solid var(--ui-gold);
   outline-offset: 3px;
 }
 

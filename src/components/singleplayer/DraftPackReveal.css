@@ -55,7 +55,7 @@
 .draft-reel__flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse, #fff, var(--pack-color) 30%, transparent 75%); }
 .is-spinning .draft-reel__flash { animation: draft-reel-flash .5s 3.6s ease-out both; }
 .draft-reel__caption { min-height: 110px; padding: 18px 10px; background: #0b0e13; text-align: center; animation: draft-reel-caption .4s 3.6s ease-out both; }
-.draft-reel__caption h2 { margin: 0; color: #f8fafc; font: 500 32px/1.2 'Nippo Medium', Orbitron, sans-serif; }
+.draft-reel__caption h2 { margin: 0; color: var(--ui-text); font: 500 32px/1.2 'Nippo Medium', Orbitron, sans-serif; }
 .draft-reel__caption span { display: block; margin-top: 10px; color: var(--pack-color); font: 500 24px 'Nippo Medium', Orbitron, sans-serif; }
 .draft-pack-reveal__actions { display: flex; justify-content: center; min-height: 70px; margin-top: 36px; }
 .draft-pack-reveal__actions button { display: flex; align-items: center; gap: 24px; animation: draft-reel-caption .3s ease-out both; }

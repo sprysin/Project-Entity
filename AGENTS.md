@@ -28,6 +28,11 @@ established components and styles.
 
 Use the fastest validation path that covers the changed behavior.
 
+- Ask the creator and wait for explicit permission before using computer control,
+  including browser or desktop automation to inspect or interact with their UI.
+- For most visual checks, ask the creator to run them and give them concrete
+  steps and expected results.
+
 For React, CSS, game rules, and TypeScript-only changes:
 
 - Prefer targeted Vitest tests while iterating.

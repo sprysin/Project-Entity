@@ -138,21 +138,6 @@ export const Cost = {
     }),
 
     /** Prompts the player to discard a card matching a specific filter. */
-    DiscardCardFilter: (filter?: (c: Card) => boolean): EffectStep => activationCost((draftState, context) => {
-        return Effect.DiscardFromHand(card => canTribute(card) && (!filter || filter(card)))(draftState, context);
-    }),
-
-    /** Request selection of a card from the discard. */
-    SelectDiscardRecovery: (filter: (c: Card) => boolean): EffectStep => (draftState, context) => {
-        if (context.discardIndex === undefined) {
-            return {
-                requireDiscardSelection: {
-                    playerIndex: context.playerIndex,
-                    filter
-                }
-            };
-        }
-        const card = draftState.players[context.playerIndex].discard[context.discardIndex];
-        if (!card || !filter(card)) return { halt: true };
-    }
+    DiscardCardFilter: (filter?: CardFilter): EffectStep =>
+        activationCost(Effect.DiscardFromHand(card => canTribute(card) && (!filter || filter(card)))),
 };
