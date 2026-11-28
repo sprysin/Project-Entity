@@ -1,5 +1,29 @@
 # Project Entity development guidance
 
+Keep game rules consistent across human and AI play. Make the card catalog easy
+to expand through shared mechanics, and keep the interface consistent by reusing
+established components and styles.
+
+## UI and creative direction
+
+- Before changing the UI, consult **Settings → Open style guide**. The examples in
+  [`src/components/settings/StyleGuide.tsx`](src/components/settings/StyleGuide.tsx)
+  show the existing components in use. Check [`src/styles/global.css`](src/styles/global.css)
+  and [`src/styles/game.css`](src/styles/game.css) for shared styles, plus the relevant
+  component stylesheet for local patterns.
+- Start with the closest existing screen or flow. Reuse its components, styles,
+  and visual states when the interaction serves the same purpose. Share behavior
+  through narrow APIs, and keep unrelated UI separate.
+- The creator prefers to write player-facing text, especially printed card effects
+  and descriptions. Preserve existing wording and use copy the creator supplies.
+  If new wording is needed, ask the creator for the exact text and continue work
+  that can proceed without it. Keep placeholder copy out of the game. Draft new
+  copy only when the creator explicitly asks you to.
+- Use icons only when absolutely needed. Always ask the creator and wait for explicit approval before
+  adding an icon anywhere in the game, including on an existing control. This
+  applies to library icons,and symbols used as icons. Reuse components
+  with their established icons intact. If you use a new library icon you must make sure to state that its new
+
 ## Validation strategy
 
 Use the fastest validation path that covers the changed behavior.
@@ -10,6 +34,18 @@ For React, CSS, game rules, and TypeScript-only changes:
 - Before finishing, run `npm test`, `npm run typecheck`, and `npm run build` when proportional to the change.
 - Do not launch the desktop app or compile Rust solely to validate frontend-only work.
 - Use `npm run dev:frontend` when interactive browser validation is useful.
+
+### Native validation
+
+Run Tauri or native validation when the change involves `src-tauri`, Tauri APIs,
+plugins, capabilities or permissions, native dialogs, filesystem integration,
+window behavior, application lifecycle, packaging, or behavior that cannot be
+verified accurately in the browser. Explain briefly when native verification is
+necessary for a change that otherwise appears frontend-only.
+
+Do not run `npm run desktop:build` as a routine check. Release builds enable LTO
+and are reserved for packaging, release validation, or changes whose correctness
+depends on the packaged application.
 
 ## Test maintenance budget
 
@@ -34,22 +70,13 @@ For React, CSS, game rules, and TypeScript-only changes:
   reason for any growth. Do not add test infrastructure or dependencies just to
   enforce these guidelines unless requested.
 
-Run Tauri or native validation when the change involves `src-tauri`, Tauri APIs,
-plugins, capabilities or permissions, native dialogs, filesystem integration,
-window behavior, application lifecycle, packaging, or behavior that cannot be
-verified accurately in the browser.
-
-Do not run `npm run desktop:build` as a routine check. Release builds enable LTO
-and are reserved for packaging, release validation, or changes whose correctness
-depends on the packaged application.
-
-## Working style
-
-### Card architecture for a large catalog
+## Card architecture for a large catalog
 
 - Give every distinct playable card its own module/file, even when multiple cards
   have identical effects. Only generated tokens or Bombs may share their source
   card's module.
+- Look for an existing mechanic first. Cards with the same behavior should share
+  its implementation while keeping their own card modules.
 - Do not add card-specific activation or selection UI text. Card modules must not
   supply custom prompt titles, instructions, labels, or text overrides to effect or
   cost helpers. Shared UI and mechanic libraries own generic activation text,
@@ -66,21 +93,14 @@ depends on the packaged application.
   could be added by editing only its card module, with focused tests only when the
   test maintenance policy warrants them.
 
+## Working style
+
 - Keep searches and commands scoped; do not inspect generated dependency or build
   directories unless the task requires it.
+- Search for an existing implementation before adding a component, hook, helper,
+  style, or mechanic. Extend it when it serves the same purpose.
 - Keep implementations focused and avoid parallel abstractions that solve the same
   problem. Remove obsolete code made unnecessary by the change when it is safe and
   within scope.
-- Search the codebase before creating a helper, component, hook, style, or utility.
-  Reuse or extend an existing implementation when its responsibility naturally fits.
-- For UI work, compose existing shared components and established styles before
-  introducing new controls, dialogs, panels, cards, buttons, layout primitives, or
-  visual patterns. Extract a shared component when repeated UI has the same behavior
-  and meaning; do not force unrelated UI into a generic abstraction solely to reduce
-  line count.
-- Keep component APIs narrow and prefer one clear source of truth for shared behavior
-  and visual states.
 - Reuse an already-running development server or desktop process when practical.
-- Explain briefly when native verification is necessary for a change that otherwise
-  appears frontend-only.
 - User instructions for a specific task override these defaults.

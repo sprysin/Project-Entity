@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { getAccount, getSettings, resetAccount, saveProfile } from '../../desktop/storage';
 import { accountProgress } from '../../game/duelReport';
 import AccountProgress from './AccountProgress';
@@ -36,9 +36,18 @@ export default function Account({ onBack }: { onBack: () => void }) {
   const [saving, setSaving] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const imageInput = useRef<HTMLInputElement>(null);
+  const removeImageButton = useRef<HTMLButtonElement>(null);
+  const focusImageAction = useRef(false);
   const resetDialog = useRef<HTMLDialogElement>(null);
   const [resetting, setResetting] = useState(false);
   const account = getAccount();
+
+  useEffect(() => {
+    if (!focusImageAction.current || processing) return;
+    focusImageAction.current = false;
+    (profile.profileImage ? removeImageButton.current : imageInput.current)?.focus();
+  }, [profile.profileImage, processing]);
 
   const reset = async () => {
     setResetting(true);
@@ -64,12 +73,19 @@ export default function Account({ onBack }: { onBack: () => void }) {
     setFeedback('');
     try {
       const profileImage = await prepareProfileImage(file);
+      focusImageAction.current = true;
       setProfile(current => ({ ...current, profileImage }));
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : 'This image could not be loaded.');
     } finally {
       setProcessing(false);
     }
+  };
+
+  const removeImage = () => {
+    focusImageAction.current = true;
+    setProfile(current => ({ ...current, profileImage: null }));
+    setFeedback('');
   };
 
   const save = async (event: React.FormEvent) => {
@@ -93,21 +109,33 @@ export default function Account({ onBack }: { onBack: () => void }) {
       <header className="account-heading"><h1>DUELEST <em>ACCOUNT</em></h1></header>
       <div className="account-layout">
         <form className="account-profile" aria-label="Player profile" onSubmit={save}>
-          <div className="account-preview">
-            <span className="account-preview__icon"><ProfileAvatar image={profile.profileImage} /></span>
-            <div className="account-preview__name"><h2>Level {accountProgress(account.totalXp).level.toLocaleString()}</h2><strong>{profile.username.trim() || 'Player'}</strong></div>
+          <div className="account-identity">
+            <div className="account-preview">
+              <span className="account-preview__icon"><ProfileAvatar image={profile.profileImage} /></span>
+              <div className="account-preview__details">
+                <p className="account-preview__level">LEVEL {accountProgress(account.totalXp).level.toLocaleString()}</p>
+                <h2 className="account-preview__name">{profile.username.trim() || 'Player'}</h2>
+              </div>
+            </div>
+            <AccountProgress totalXp={account.totalXp} showLevel={false} />
           </div>
           <div className="account-fields">
             <label htmlFor="account-username">USERNAME</label>
             <input id="account-username" type="text" maxLength={24} required value={profile.username} onChange={event => { setProfile(current => ({ ...current, username: event.target.value })); setFeedback(''); }} disabled={saving || processing} />
             <div className="account-upload">
-              <label htmlFor="account-image">PROFILE IMAGE</label>
-              <div className={`account-upload__controls${profile.profileImage ? ' account-upload__controls--has-image' : ''}`}><input id="account-image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={upload} disabled={saving || processing} />
-              {profile.profileImage && <button type="button" className="account-remove-image" onClick={() => { setProfile(current => ({ ...current, profileImage: null })); setFeedback(''); }} disabled={saving || processing}>REMOVE IMAGE</button>}</div>
+              <span className="account-field-label" id="account-image-label">PROFILE IMAGE</span>
+              {profile.profileImage
+                ? <button ref={removeImageButton} type="button" className="account-remove-image" onClick={removeImage} disabled={saving || processing}>REMOVE IMAGE</button>
+                : <input ref={imageInput} aria-labelledby="account-image-label" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={upload} disabled={saving || processing} />}
             </div>
           </div>
-          <div className="account-progression"><AccountProgress totalXp={account.totalXp} /></div>
-          <footer className="account-actions"><button type="submit" data-sound="select" disabled={saving || processing || !profile.username.trim()}>{saving ? 'SAVING…' : processing ? 'PROCESSING…' : 'SAVE PROFILE'}</button><button type="button" className="account-reset" disabled={saving || processing} onClick={() => resetDialog.current?.showModal()}>RESET ACCOUNT</button><span role="status" aria-live="polite">{feedback}</span></footer>
+          <footer className="account-actions">
+            <div className="account-action-row">
+              <button type="submit" className="account-save" data-sound="select" disabled={saving || processing || !profile.username.trim()}>{saving ? 'SAVING…' : processing ? 'PROCESSING…' : 'SAVE PROFILE'}</button>
+              <button type="button" className="account-reset" disabled={saving || processing} onClick={() => resetDialog.current?.showModal()}>RESET ACCOUNT</button>
+            </div>
+            <span role="status" aria-live="polite">{feedback}</span>
+          </footer>
         </form>
         <AccountStatistics statistics={account.statistics} />
       </div>

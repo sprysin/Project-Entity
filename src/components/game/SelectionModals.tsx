@@ -121,6 +121,8 @@ interface CardSelectionModalProps {
     selectedIndex: number | null;
     onSelect: (index: number | null) => void;
     onCancel?: () => void;
+    onBack?: () => void;
+    blocked?: boolean;
     onConfirm?: (index: number) => void;
     emptyLabel: string;
     confirmLabel: string;
@@ -135,7 +137,7 @@ interface CardSelectionModalProps {
 }
 
 export const CardSelectionModal: React.FC<CardSelectionModalProps> = ({
-    title, abovePanel, prompt, cards, selectedIndex, onSelect, onCancel, onConfirm,
+    title, abovePanel, prompt, cards, selectedIndex, onSelect, onCancel, onBack, blocked, onConfirm,
     emptyLabel, confirmLabel, filter,
     selectedIndices, requiredCount, onConfirmMulti, searchLabel = 'Card selection', confirmDisabled: forcedDisabled, cardLabels, hiddenCardIds
 }) => {
@@ -148,9 +150,10 @@ export const CardSelectionModal: React.FC<CardSelectionModalProps> = ({
     return <DuelPrompt className="duel-prompt--card-search" ariaLabel={searchLabel} title={<strong>{title}</strong>}
         abovePanel={abovePanel}
         peeking={peeking} setPeeking={setPeeking} actions={[
-            ...(onCancel ? [{ label: 'Cancel', onClick: onCancel, variant: 'secondary' as const }] : []),
+            ...(onCancel ? [{ label: 'Cancel', onClick: onCancel, disabled: blocked, variant: 'secondary' as const }] : []),
+            ...(onBack ? [{ label: 'Back', onClick: onBack, disabled: blocked }] : []),
             {
-                label: confirmLabel, variant: 'primary', disabled: confirmDisabled, onClick: () => onConfirmMulti
+                label: confirmLabel, variant: 'primary', disabled: blocked || confirmDisabled, onClick: () => onConfirmMulti
                     ? selectedIndices && onConfirmMulti(selectedIndices)
                     : selectedIndex !== null && onConfirm?.(selectedIndex)
             },
@@ -158,7 +161,7 @@ export const CardSelectionModal: React.FC<CardSelectionModalProps> = ({
         {prompt && <div className="card-search__summary"><p>{prompt}</p></div>}
         <div className="card-search__grid">
             {choices.map(({ card, index, valid }) => <button key={card.instanceId} type="button" data-sound="select-small"
-                aria-label={hiddenCardIds?.includes(card.instanceId) ? 'Hidden card' : card.name} aria-pressed={isSelected(index)} disabled={!valid} onClick={() => onSelect(index)}
+                aria-label={hiddenCardIds?.includes(card.instanceId) ? 'Hidden card' : card.name} aria-pressed={isSelected(index)} disabled={blocked || !valid} onClick={() => onSelect(index)}
                 className={`duel-card-choice ${isSelected(index) ? 'is-selected' : ''}`}>
                 <CardDetail card={card} isSet={hiddenCardIds?.includes(card.instanceId)} className="w-full h-full" />
                 {cardLabels?.[index] && <span className="card-search__location">{cardLabels[index]}</span>}

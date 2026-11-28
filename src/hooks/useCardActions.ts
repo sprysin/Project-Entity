@@ -4,7 +4,8 @@ import { Dispatch, SetStateAction, useRef } from 'react';
 import { Card, CardTarget, EffectTrigger, GameState, TargetSelectMode } from '../types';
 import { cardRegistry } from '../cards/CardRegistry';
 import { fieldActivations } from '../game/chains';
-import { applyCommand, GameCommand } from '../game/engine';
+import { applyCommand } from '../game/engine';
+import type { OnlineCommand, RemoteDuel } from '../multiplayer/protocol';
 
 type PlayMode = 'normal' | 'hidden' | 'activate' | 'set';
 interface PlaySelection {
@@ -27,10 +28,12 @@ export function useCardActions(
     setSelectedFieldSlot: (slot: CardTarget | null) => void,
     setTargetSelectMode: (mode: TargetSelectMode) => void,
     blocked: boolean,
+    remote?: RemoteDuel,
 ) {
     const pendingTributes = useRef<{ cardId: string; indices: number[] } | null>(null);
-    const commit = (command: GameCommand): GameState | null => {
+    const commit = (command: OnlineCommand): GameState | null => {
         if (!gameState || blocked) return null;
+        if (remote) return remote.seat === gameState.activePlayerIndex && remote.send({ type: 'command', command }) ? gameState : null;
         const result = applyCommand(gameState, gameState.activePlayerIndex, command);
         if (result.state === gameState) return null;
         setGameState(previous => previous ? applyCommand(previous, gameState.activePlayerIndex, command).state : previous);
@@ -41,7 +44,7 @@ export function useCardActions(
         if (!nextState) return false;
         tributes.forEach(index => {
             const sacrifice = gameState!.players[gameState!.activePlayerIndex].pawnZones[index];
-            if (sacrifice) triggerVisual(`${gameState!.activePlayerIndex}-pawn-${index}`, `discard-${gameState!.activePlayerIndex}`, 'discard', sacrifice.card);
+            if (sacrifice && !remote) triggerVisual(`${gameState!.activePlayerIndex}-pawn-${index}`, `discard-${gameState!.activePlayerIndex}`, 'discard', sacrifice.card);
         });
         setSelectedHandIndex(null);
         return true;
@@ -95,8 +98,8 @@ export function useCardActions(
     const placeAction = (card: Card, mode: 'activate' | 'set', slot: number) => {
         if (!commit({ type: 'play', cardId: card.instanceId, set: mode === 'set', slot })) return false;
         const actor = gameState!.activePlayerIndex;
-        triggerVisual(`${actor}-hand-container`, isLand(card) ? 'land' : `${actor}-action-${slot}`, 'discard', card);
-        if (mode === 'activate' && !isLand(card) && cardRegistry.getEffect(card.id)?.onActivate) {
+        if (!remote) triggerVisual(`${actor}-hand-container`, isLand(card) ? 'land' : `${actor}-action-${slot}`, 'discard', card);
+        if (!remote && mode === 'activate' && !isLand(card) && cardRegistry.getEffect(card.id)?.onActivate) {
             resolveEffect(card, undefined, undefined, undefined, undefined, 'activate');
         }
         setSelectedHandIndex(null);
@@ -120,11 +123,11 @@ export function useCardActions(
         pendingTributes.current = null;
         selection.setPendingPlayCard(null);
         selection.setPlayMode(null);
-        if (mode !== 'activate') setTargetSelectMode(null);
+        if (remote || mode !== 'activate') setTargetSelectMode(null);
     };
     const activateOnField = (playerIndex: number, type: 'pawn' | 'action' | 'land', index: number) => {
         if (!gameState || blocked) return;
-        const activation = fieldActivations(gameState, playerIndex).find(a => a.slot.type === type && a.slot.index === index);
+        const activation = (remote?.view.field ?? fieldActivations(gameState, playerIndex)).find(a => a.slot.type === type && a.slot.index === index);
         if (!activation) return;
         resolveEffect(activation.card, undefined, undefined, undefined, undefined, activation.trigger);
         setSelectedFieldSlot(null);

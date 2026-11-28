@@ -1,0 +1,21 @@
+.draft-portrait {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 270px;
+  height: 300px;
+  padding: 5px;
+  margin-bottom: 32px;
+  color: var(--contender-color);
+  background: var(--contender-color);
+  clip-path: polygon(24px 0, 100% 0, 100% calc(100% - 24px), calc(100% - 24px) 100%, 0 100%, 0 24px);
+}
+.draft-portrait::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background: #0d1016;
+  clip-path: inherit;
+}
+.draft-portrait > i { position: relative; font-size: 140px; }
+.draft-portrait > img { position: relative; width: 100%; height: 100%; object-fit: cover; clip-path: inherit; }

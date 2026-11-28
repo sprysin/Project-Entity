@@ -161,7 +161,7 @@ export interface PendingEffect {
 }
 
 export type ActivationPopupMode = 'off' | 'auto' | 'on';
-export type ResponseTiming = 'summon' | 'attack' | 'activation' | 'turn_end' | 'phase_exit' | 'phase_entry' | 'battle_step' | 'chain_resolved' | 'minor_action' | 'draw';
+export type ResponseTiming = 'destruction' | 'summon' | 'attack' | 'activation' | 'turn_end' | 'phase_exit' | 'phase_entry' | 'battle_step' | 'chain_resolved' | 'minor_action' | 'draw';
 export interface FieldDestructionEvent { card: Card; controllerIndex: number; }
 
 export interface ResponseWindow {

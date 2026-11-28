@@ -1,6 +1,14 @@
+import { useId } from 'react';
 import type { AccountStatistics as Statistics } from '../../desktop/storage';
 
-export default function AccountStatistics({ statistics }: { statistics: Statistics }) {
+type Outcomes = Pick<Statistics, 'wins' | 'losses' | 'draws'>;
+
+export default function AccountStatistics({ statistics, compact = false }: {
+  statistics: Outcomes & Partial<Statistics>;
+  compact?: boolean;
+}) {
+  const id = useId();
+  const format = (value?: number) => value?.toLocaleString() ?? '—';
   const duels = statistics.wins + statistics.losses + statistics.draws;
   const outcomes = [
     { label: 'Wins', value: statistics.wins, tone: 'wins' },
@@ -9,24 +17,24 @@ export default function AccountStatistics({ statistics }: { statistics: Statisti
   ];
   const groups = [
     { title: 'Destruction', icon: 'crosshairs', rows: [
-      ['Pawns destroyed by battle', statistics.battleDestructions.toLocaleString()],
-      ['Pawns destroyed by effects', statistics.effectDestructions.toLocaleString()],
-      ['Actions / Conditions destroyed', statistics.actionDestructions.toLocaleString()],
+      ['Pawns destroyed by battle', format(statistics.battleDestructions)],
+      ['Pawns destroyed by effects', format(statistics.effectDestructions)],
+      ['Actions / Conditions destroyed', format(statistics.actionDestructions)],
     ] },
     { title: 'Summoning', icon: 'layer-group', rows: [
-      ['Tribute summons', statistics.tributeSummons.toLocaleString()],
-      ['Vassal summons', statistics.vassalSummons.toLocaleString()],
-      ['Merge summons', statistics.mergeSummons.toLocaleString()],
+      ['Tribute summons', format(statistics.tributeSummons)],
+      ['Vassal summons', format(statistics.vassalSummons)],
+      ['Merge summons', format(statistics.mergeSummons)],
     ] },
   ];
 
-  return <section className="account-statistics" aria-labelledby="account-statistics-title">
-    <header className="account-statistics__heading">
-      <h2 id="account-statistics-title">Duel statistics</h2>
-    </header>
-    <section className="account-record" aria-labelledby="account-record-title">
+  return <section className={`account-statistics${compact ? ' account-statistics--compact' : ''}`} aria-labelledby={compact ? undefined : `${id}-statistics`} aria-label={compact ? 'Duel statistics' : undefined}>
+    {!compact && <header className="account-statistics__heading">
+      <h2 id={`${id}-statistics`}>Duel statistics</h2>
+    </header>}
+    <section className="account-record" aria-labelledby={`${id}-record`}>
       <header className="account-record__heading">
-        <h3 id="account-record-title">Duel record</h3>
+        <h3 id={`${id}-record`}>Duel record</h3>
         <p><strong>{duels.toLocaleString()}</strong> Games Played</p>
       </header>
       <div className="account-record__body">
@@ -45,11 +53,11 @@ export default function AccountStatistics({ statistics }: { statistics: Statisti
       </div>
       {!duels && <p className="account-record__empty">Complete your first duel to begin your record.</p>}
     </section>
-    <section className="account-bests" aria-labelledby="account-bests-title">
-      <h3 id="account-bests-title"><i className="fa-solid fa-trophy" aria-hidden="true" />Personal bests</h3>
+    <section className="account-bests" aria-labelledby={`${id}-bests`}>
+      <h3 id={`${id}-bests`}><i className="fa-solid fa-trophy" aria-hidden="true" />Personal bests</h3>
       <dl>
-        <div><dt>Highest duel score</dt><dd>{statistics.highestDuelScore.toLocaleString()}</dd></div>
-        <div><dt>Most damage dealt in one duel</dt><dd>{statistics.mostDamageInDuel.toLocaleString()}</dd></div>
+        <div><dt>Highest duel score</dt><dd>{format(statistics.highestDuelScore)}</dd></div>
+        <div><dt>Most damage dealt in one duel</dt><dd>{format(statistics.mostDamageInDuel)}</dd></div>
       </dl>
     </section>
     <div className="account-statistics__groups">

@@ -15,7 +15,8 @@ export const useGameAnimationEffects = (
     setGameState: Dispatch<SetStateAction<GameState | null>>,
     animations: AnimationController,
     nextPhase: () => void,
-    effectDecisionPending = false
+    effectDecisionPending = false,
+    remote = false
 ) => {
     const schedule = useManagedTimeout();
     const previousTurn = useRef<number | null>(null);
@@ -87,6 +88,13 @@ export const useGameAnimationEffects = (
     }, [gameState?.players[0]?.lp, gameState?.players[1]?.lp, gameState?.damageEvents, schedule]);
 
     useEffect(() => {
+        if (!remote || !gameState || gameState.openingCoin) return;
+        animations.setPhaseFlash(gameState.currentPhase);
+        const timer = setTimeout(() => animations.setPhaseFlash(null), 1000);
+        return () => clearTimeout(timer);
+    }, [remote, gameState?.openingCoin?.stage, gameState?.turnNumber, gameState?.currentPhase]);
+
+    useEffect(() => {
         if (!gameState) {
             previousTurn.current = null;
             return;
@@ -97,6 +105,7 @@ export const useGameAnimationEffects = (
         if (previousTurn.current !== gameState.turnNumber) playSound('turn-change');
         previousTurn.current = gameState.turnNumber;
 
+        if (remote) return;
         if (gameState.winner || gameState.response || gameState.resolvingChain || effectDecisionPending || isAwaitingDecision(gameState)) return;
         const timers: ReturnType<typeof setTimeout>[] = [];
         const later = (callback: () => void, delay: number) => timers.push(setTimeout(callback, delay));
@@ -127,5 +136,5 @@ export const useGameAnimationEffects = (
             animations.setPhaseFlash(phase);
         }
         return () => timers.forEach(clearTimeout);
-    }, [gameState?.openingCoin, gameState?.currentPhase, gameState?.activePlayerIndex, gameState?.turnNumber, gameState?.winner, !!gameState?.response, !!gameState?.resolvingChain, gameState ? isAwaitingDecision(gameState) : false, effectDecisionPending, nextPhase, setGameState]);
+    }, [gameState?.openingCoin?.stage, gameState?.currentPhase, gameState?.activePlayerIndex, gameState?.turnNumber, gameState?.winner, !!gameState?.response, !!gameState?.resolvingChain, gameState ? isAwaitingDecision(gameState) : false, effectDecisionPending, nextPhase, setGameState, remote]);
 };

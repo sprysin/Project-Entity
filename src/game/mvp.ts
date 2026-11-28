@@ -1,9 +1,8 @@
 import { GameState } from '../types';
 
 /** Rank card definitions across all copies. Equal totals favor the first card to deal damage. */
-export function getDuelMvp(state: GameState) {
+export function getDuelMvp(state: GameState, winnerIndex = state.players.findIndex(p => p.name === state.winner)) {
     if (state.isDraw) return null;
-    const winnerIndex = state.players.findIndex(p => p.name === state.winner);
     const scores = new Map<string, { card: NonNullable<GameState['damageEvents']>[number]['card']; battle: number; effect: number; total: number }>();
     for (const event of state.damageEvents ?? []) {
         if (event.playerIndex !== winnerIndex || event.amount <= 0) continue;

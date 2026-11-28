@@ -51,8 +51,9 @@ export const QuitDuelDialog: React.FC<{ onCancel: () => void; onConfirm: () => v
 export const WinnerModal: React.FC<{
     gameState: GameState; isDefeat?: boolean; onQuit: () => void; children?: React.ReactNode;
     saving?: boolean; error?: string; onRetry?: () => void;
-}> = ({ gameState, isDefeat, onQuit, children, saving = false, error = '', onRetry }) => {
-    const mvp = gameState.isDraw ? null : getDuelMvp(gameState);
+    winnerIndex?: number | null; continueDisabled?: boolean;
+}> = ({ gameState, isDefeat, onQuit, children, saving = false, error = '', onRetry, winnerIndex, continueDisabled }) => {
+    const mvp = gameState.isDraw ? null : getDuelMvp(gameState, winnerIndex ?? undefined);
     isDefeat = !gameState.isDraw && isDefeat;
     const dialog = React.useRef<HTMLDivElement>(null);
     const continueButton = React.useRef<HTMLButtonElement>(null);
@@ -114,7 +115,7 @@ export const WinnerModal: React.FC<{
                 <footer className={`duel-result-footer ${!children || reportVisible ? 'is-visible' : ''}`}>
                     <p role="status">{error || (saving ? 'Saving account XP…' : '')}</p>
                     <div>{error && onRetry && <button className="deck-secondary" data-sound="select-small" onClick={onRetry}>Retry save</button>}
-                        <button ref={continueButton} data-sound="select" disabled={saving || !!error} onClick={onQuit} className="duel-result-button">Continue <i className="fa-solid fa-arrow-right" aria-hidden="true" /></button>
+                        <button ref={continueButton} data-sound="select" disabled={saving || !!error || continueDisabled} onClick={onQuit} className="duel-result-button">Continue <i className="fa-solid fa-arrow-right" aria-hidden="true" /></button>
                     </div>
                 </footer>
             </div>
@@ -123,36 +124,22 @@ export const WinnerModal: React.FC<{
 };
 
 interface EffectModalProps {
-    declineReaction: (cardId: string) => void;
-    triggeredEffect: Card | null;
-    gameState: GameState | null;
+    triggeredEffect: Card;
+    canActivate: boolean;
+    decline?: () => void;
     isPeekingField: boolean;
-    resolveEffect: (card: Card) => void;
-    checkActivationConditions: (state: GameState, card: Card, playerIndex: number) => boolean;
     setIsPeekingField: (peeking: boolean) => void;
-    setTriggeredEffect: (card: Card | null) => void;
-    setPendingEffectCard: (card: Card | null) => void;
+    resolveEffect: (card: Card) => void;
 }
 
-export const EffectModal: React.FC<EffectModalProps> = ({ triggeredEffect, gameState, isPeekingField, resolveEffect, checkActivationConditions, setIsPeekingField, setTriggeredEffect, setPendingEffectCard, declineReaction }) => {
-
-    if (!triggeredEffect || !gameState) return null;
-    const reactionController = gameState.pendingReactions?.find(entry => entry.card.instanceId === triggeredEffect.instanceId)?.playerIndex;
-    const canActivate = checkActivationConditions(gameState, triggeredEffect, reactionController ?? gameState.activePlayerIndex);
-    const decline = () => {
-        if (reactionController !== undefined) declineReaction(triggeredEffect.instanceId);
-        setTriggeredEffect(null);
-        setPendingEffectCard(null);
-        setIsPeekingField(false);
-    };
-
+export const EffectModal: React.FC<EffectModalProps> = ({ triggeredEffect, canActivate, decline, isPeekingField, setIsPeekingField, resolveEffect }) => {
     return <DuelPrompt
         ariaLabel="Summon effect prompt"
         title={<>Activate the effect of <strong>“{triggeredEffect.name}”</strong> on the field?</>}
         peeking={isPeekingField}
         setPeeking={setIsPeekingField}
         actions={[
-            ...(!triggeredEffect.switchMandatory || reactionController === undefined ? [{ label: 'Decline', onClick: decline, variant: 'secondary' as const }] : []),
+            ...(decline ? [{ label: 'Decline', onClick: decline, variant: 'secondary' as const }] : []),
             { label: 'Activate', onClick: () => resolveEffect(triggeredEffect), variant: 'primary', disabled: !canActivate },
         ]}
     >

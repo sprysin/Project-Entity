@@ -1,0 +1,49 @@
+.online-page { --room-gold: #f2c876; --room-rule: #a8b5c240; }
+.online-page .training-header h1:focus { outline: none; }
+.online-room-actions strong, .online-footer button { text-transform: uppercase; }
+.account-statistics--compact .account-record { padding: 18px 24px; }
+.account-statistics--compact .account-record__body { gap: 24px; margin: 16px 0; }
+.account-statistics--compact .account-record dt { margin-bottom: 6px; }
+.account-statistics--compact .account-record__rate dd { font-size: 56px; }
+.account-statistics--compact .account-record__distribution { height: 8px; }
+.account-statistics--compact .account-record__empty { margin-top: 8px; }
+.account-statistics--compact .account-bests { margin: 20px 0; }
+.account-statistics--compact .account-bests dl { gap: 16px; margin-top: 10px; }
+.account-statistics--compact .account-bests dl > div { padding: 10px 18px; gap: 4px; border-top: 1px solid #8b774b70; background: #151a20; }
+.account-statistics--compact .account-bests dd { font-size: 32px; }
+.account-statistics--compact .account-statistics__groups { gap: 16px; }
+.account-statistics--compact .account-statistics__group { padding: 12px 16px 4px; border: 1px solid var(--room-rule); background: #10151b; }
+.account-statistics--compact .account-statistics__group h3 { padding-bottom: 8px; }
+.account-statistics--compact .account-statistics__group dl > div { padding: 6px 0; }
+.account-statistics--compact .account-statistics__group dd { font-size: 20px; }
+.account-statistics--compact .account-statistics__group dl > div:last-child { border-bottom: 0; }
+.online-room-message, .online-room-body p, .online-room-empty { margin: 0; color: #cbd5e1; font: 17px/1.55 var(--font-card-text); }
+.online-room-message { padding: 14px 16px; border: 1px solid var(--room-rule); background: #151a20; }
+.online-page .training-deck__list:has(> .online-room-empty) { place-content: center; }
+.online-room-empty { display: grid; justify-items: center; gap: 20px; max-width: 36ch; padding: 16px; text-align: center; }
+.online-room-empty i { display: grid; place-items: center; width: 64px; height: 64px; border: 1px solid #897046; color: var(--room-gold); font-size: 24px; }
+.online-room-body, .online-internet, .online-lan, .online-field { display: grid; gap: 16px; min-width: 0; }
+.online-internet { padding: 18px; border: 1px solid #897046; background: #151a20; }
+.online-lan { padding-top: 16px; border-top: 1px solid var(--room-rule); }
+.online-room-body .training-back { justify-self: start; }
+.online-room-body .training-back:disabled { opacity: .55; cursor: default; transform: none; }
+.online-field { gap: 10px; color: var(--room-gold); font-size: 13px; font-weight: 700; }
+.online-code { width: 100%; min-width: 0; min-height: 54px; padding: 10px 14px; border: 1px solid #78859290; border-radius: 0; background: #11151b; color: #f8fafc; caret-color: var(--room-gold); font: 600 16px/1.2 monospace; }
+.online-code:focus-visible { outline: 2px solid var(--room-gold); outline-offset: 2px; }
+.online-code::placeholder { color: #adb7c5; }
+.online-invite { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 14px; }
+.online-invite button { min-height: 54px; white-space: nowrap; }
+.online-invite .online-invite-primary { background: #facc15; border-color: #facc15; color: #080b12; }
+.online-invite .online-invite-primary:hover { background: #ffe074; transform: none; }
+.online-invite .online-invite-primary:focus-visible { outline-color: #080b12; }
+.online-room-actions { display: grid; flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.online-room-actions > button { min-height: 64px; }
+.online-room-actions > button + button { border-left: 1px solid #897046; }
+.online-footer { flex: none; gap: 20px; }
+.online-footer > button:only-child { margin-left: auto; }
+.online-footer > button:disabled { background: #373124; color: #c2ad83; cursor: default; filter: none; transform: none; }
+.online-page button:is(.training-choice, .training-back, .training-debug__toggle, .training-footer button):focus-visible { outline-offset: -5px; }
+.online-session-notice { position: absolute; z-index: 220; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 12px 20px; border: 1px solid #c99a4e; background: #0b0d11; color: #ffe6a2; text-align: center; }
+.online-session-notice--error { bottom: 76px; border-color: #fb7185; color: #fecdd3; }
+.draft-standby-scoreboard.online-scoreboard { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; text-align: center; }
+.online-scoreboard small { font: 700 0.85rem/1.3 Orbitron, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #cbd5e1; }

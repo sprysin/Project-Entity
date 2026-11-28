@@ -86,7 +86,8 @@ export const GameOverlays: React.FC<{
     actions: GameLogic['actions'];
     actionsDisabled: boolean;
     viewerIndex: number;
-}> = ({ gameState, state, actions, actionsDisabled, viewerIndex }) => {
+    onlineFieldPrompt?: React.ReactNode;
+}> = ({ gameState, state, actions, actionsDisabled, viewerIndex, onlineFieldPrompt }) => {
     const [responseSelection, setResponseSelection] = useState<{ request: GameState['response']; cardId: string } | null>(null);
     const [mergePawnIndex, setMergePawnIndex] = useState<number | null>(null);
     useEffect(() => setMergePawnIndex(null), [state.mergeSummon?.stage]);
@@ -165,7 +166,7 @@ export const GameOverlays: React.FC<{
         {state.opponentMode === 'ai' && !isDrawingForTurn(gameState) && !gameState.pendingResponse && !gameState.response?.ready
             && !gameState.resolvingChain && (gameState.response || [Phase.MAIN1, Phase.MAIN2, Phase.BATTLE].includes(gameState.currentPhase))
             && (gameState.activePlayerIndex === 1 || gameState.response?.priority === 1) && !gameState.winner
-            && <div role="status" className="pointer-events-none absolute left-1/2 top-4 z-50 -translate-x-1/2 border border-yellow-600 bg-slate-950 px-4 py-2 text-sm text-yellow-400">{gameState.response?.priority === 0 ? 'Your response' : 'AI is thinking…'}</div>}
+            && <div role="status" className="pointer-events-none absolute left-1/2 top-4 z-50 -translate-x-1/2 border border-yellow-600 bg-slate-950 px-4 py-2 text-sm text-yellow-400">{gameState.response?.priority === 0 ? 'Your response' : 'AI is thinkingâ€¦'}</div>}
         {!state.cardMovementPending && <>
         {state.mergeSummon?.stage === 'pawn' && <CardSelectionModal title="Special summon from Reserve"
             cards={gameState.players[gameState.activePlayerIndex].reserve} selectedIndex={mergePawnIndex} onSelect={setMergePawnIndex}
@@ -201,7 +202,17 @@ export const GameOverlays: React.FC<{
         <PeekSelectionModal selectionReq={state.peekSelectionReq} gameState={gameState} selectedPeekIndex={state.selectedPeekIndex} setSelectedPeekIndex={actions.setSelectedPeekIndex} handlePeekSelection={actions.handlePeekSelection} />
         <DiscardSelectionModal selectionReq={state.discardSelectionReq} gameState={gameState} selectedDiscardIndex={state.selectedDiscardIndex} setSelectedDiscardIndex={actions.setSelectedDiscardIndex} handleDiscardSelection={actions.handleDiscardSelection} />
         <DeckSelectionModal selectionReq={state.deckSelectionReq} gameState={gameState} selectedDeckIndex={state.selectedDeckIndex} setSelectedDeckIndex={actions.setSelectedDeckIndex} handleDeckSelection={actions.handleDeckSelection} />
-        <EffectModal triggeredEffect={state.triggeredEffect} gameState={gameState} isPeekingField={state.isPeekingField} resolveEffect={card => actions.resolveEffect(card, undefined, undefined, undefined, undefined, state.pendingTriggerType || 'activate')} checkActivationConditions={checkActivationConditions} setIsPeekingField={actions.setIsPeekingField} setTriggeredEffect={actions.setTriggeredEffect} setPendingEffectCard={actions.setPendingEffectCard} declineReaction={actions.declineReaction} />
+        {state.triggeredEffect && <EffectModal triggeredEffect={state.triggeredEffect}
+            canActivate={checkActivationConditions(gameState, state.triggeredEffect, gameState.pendingReactions?.find(r => r.card.instanceId === state.triggeredEffect?.instanceId)?.playerIndex ?? gameState.activePlayerIndex)}
+            isPeekingField={state.isPeekingField} setIsPeekingField={actions.setIsPeekingField}
+            resolveEffect={card => actions.resolveEffect(card, undefined, undefined, undefined, undefined, state.pendingTriggerType || 'activate')}
+            decline={state.triggeredEffect.switchMandatory && gameState.pendingReactions?.some(r => r.card.instanceId === state.triggeredEffect?.instanceId) ? undefined : () => {
+                const id = state.triggeredEffect!.instanceId;
+                if (gameState.pendingReactions?.some(r => r.card.instanceId === id)) actions.declineReaction(id);
+                actions.setTriggeredEffect(null);
+                actions.setPendingEffectCard(null);
+                actions.setIsPeekingField(false);
+            }} />}
         {state.effectChoiceReq?.some(choice => !choice.disabled) && (
             <DuelPrompt className="duel-prompt--effect-choice" ariaLabel="Choose card effect" title={state.pendingEffectCard?.name}
                 peeking={state.isPeekingField} setPeeking={actions.setIsPeekingField}
@@ -240,6 +251,7 @@ export const GameOverlays: React.FC<{
                     {!gameState.pendingHandSummons![0].mandatory && <button data-sound="cancellation" onClick={() => actions.declineHandSummon(gameState.pendingHandSummons![0].sourceId)} className="w-full border border-white/10 bg-slate-800 px-4 py-2 font-orbitron text-[10px] font-bold uppercase text-slate-200 hover:bg-slate-700">Decline</button>}
                 </div>
             )}
+            {onlineFieldPrompt}
             {state.targetSelectMode === 'effect' && <div className="animate-pulse border-2 border-red-500 bg-red-900 px-4 py-2 text-center font-orbitron text-[10px] font-black uppercase tracking-widest text-white shadow-lg">{state.pendingEffectCard?.name}: Select target</div>}
             {state.targetSelectMode === 'tribute' && (
                 <div className="flex flex-col space-y-2">

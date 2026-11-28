@@ -13,18 +13,32 @@ export function createDraftDuel(random = Math.random) {
   const batches = packs.flatMap(pack => Array.from({ length: 5 }, () => ({
     pack, cards: openPack(pack, random), opponentCards: openPack(pack, random),
   })));
-  const deck = parseDeck(structuredClone(starterDeck));
+  const deck = createDraftStarter();
+  const pool = draftPool(deck, batches.map(batch => batch.cards));
+  return { packs, batches, pool, deck, opponentDeck: structuredClone(deck) };
+}
+
+export const createDraftStarter = () => parseDeck(starterDeck);
+
+export function draftPool(deck: ReturnType<typeof createDraftStarter>, packs: readonly (readonly { id: string }[])[]) {
   const pool: Record<string, number> = {};
   for (const entry of [...deck.cards, ...deck.reserve ?? []]) pool[entry.cardId] = entry.quantity;
-  for (const { cards } of batches) for (const card of cards) pool[card.id] = (pool[card.id] ?? 0) + 1;
-  return { packs, batches, pool, deck, opponentDeck: structuredClone(deck) };
+  for (const cards of packs) for (const card of cards) pool[card.id] = (pool[card.id] ?? 0) + 1;
+  return pool;
 }
 
 export function scoreDraftGame(score: DraftScore, result: DraftResult): DraftScore {
   return [score[0] + Number(result !== 'defeat'), score[1] + Number(result !== 'victory')];
 }
 
-export function getDraftDeckEdits(run: ReturnType<typeof createDraftDuel>) {
+export interface DraftDeckEdits {
+  packs: ReturnType<typeof createDraftDuel>['packs'];
+  batches: Pick<ReturnType<typeof createDraftDuel>['batches'][number], 'pack' | 'cards'>[];
+  deck: ReturnType<typeof createDraftStarter>;
+  opponentDeck: ReturnType<typeof createDraftStarter>;
+}
+
+export function getDraftDeckEdits(run: DraftDeckEdits) {
   const counts = (deck: typeof run.deck) => new Map([...deck.cards, ...deck.reserve ?? []].map(entry => [entry.cardId, entry.quantity]));
   const original = counts(run.opponentDeck);
   const current = counts(run.deck);

@@ -277,7 +277,7 @@
 .duel-screen .opening-coin .duel-prompt__title { margin-top: 8px; color: #fff; font-size: 23px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
 .opening-coin__winner { color: #facc15; }
 .duel-screen .opening-coin__orbit { border-color: #e5b76381; box-shadow: 0 0 0 16px #eab3080a, 0 0 28px #eab30836; }
-.duel-screen .opening-coin__face { border-color: #cba356; box-shadow: inset 0 0 0 3px #ffe7aa57, inset 0 0 0 9px #0004, 0 0 28px #f0c46b45; }
+.duel-screen .opening-coin__face { border-color: #cba356; box-shadow: inset 0 0 0 2px #ffe7aa80, inset 0 0 0 7px #0002, 0 4px 18px #0005; }
 .duel-screen .opening-coin__face--black { background: radial-gradient(circle at 30% 20%, #414753, #080a0f 70%); }
 .duel-screen .opening-coin__face--white { background: radial-gradient(circle at 30% 20%, #fffdf6, #c9c7bc 75%); }
 .duel-screen .opening-coin__side { border-color: #b290576e; border-radius: 0; background: #0e141bcc; color: #e5e7e9; }

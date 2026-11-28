@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { setCloseReason } from './desktop/lifecycle';
-import Home, { HomePreview, WorkInProgress } from './components/hub/Home';
+import Home from './components/hub/Home';
+import Multiplayer from './components/multiplayer/Multiplayer';
 import GameView from './components/game/GameView';
 import CardDatabase from './components/catalog/CardDatabase';
 import RulesView from './components/rules/RulesView';
@@ -15,7 +16,7 @@ import { SavedDeck } from './decks';
 import { useUiSounds } from './hooks/useUiSounds';
 import { hasCardPoolChanges } from './desktop/storage';
 
-type View = 'SINGLEPLAYER' | 'HOME' | 'PLAYTEST_SETUP' | 'GAME' | 'CARDS' | 'RULES' | 'DECKS' | 'SETTINGS' | 'ACCOUNT' | 'PREVIEW' | 'SHOP';
+type View = 'SINGLEPLAYER' | 'MULTIPLAYER' | 'HOME' | 'PLAYTEST_SETUP' | 'GAME' | 'CARDS' | 'RULES' | 'DECKS' | 'SETTINGS' | 'ACCOUNT' | 'SHOP';
 
 const GAME_WIDTH = 2048;
 const GAME_HEIGHT = 1152;
@@ -29,7 +30,6 @@ const App: React.FC = () => {
   const [opponentMode, setOpponentMode] = useState<OpponentMode>('ai');
   const [playtestDebug, setPlaytestDebug] = useState<PlaytestDebugSettings>({});
   const [currentView, setCurrentView] = useState<View>('HOME');
-  const [preview, setPreview] = useState<HomePreview>('multiplayer');
   const [playtestDecks, setPlaytestDecks] = useState<[SavedDeck | null, SavedDeck | null]>([null, null]);
   const [scale, setScale] = useState(viewportScale);
   const [showCardPoolWarning, setShowCardPoolWarning] = useState(hasCardPoolChanges);
@@ -55,9 +55,9 @@ const App: React.FC = () => {
         onSettings={() => setCurrentView('SETTINGS')}
         onAccount={() => setCurrentView('ACCOUNT')}
         onShop={() => setCurrentView('SHOP')}
-        onPreview={feature => { setPreview(feature); setCurrentView('PREVIEW'); }}
+        onMultiplayer={() => setCurrentView('MULTIPLAYER')}
       />}
-      {currentView === 'PREVIEW' && <WorkInProgress feature={preview} onBack={() => setCurrentView('HOME')} />}
+      {currentView === 'MULTIPLAYER' && <Multiplayer onBack={() => setCurrentView('HOME')} />}
       {currentView === 'SINGLEPLAYER' && <Singleplayer onBack={() => setCurrentView('HOME')} />}
       {currentView === 'SHOP' && <Shop onBack={() => setCurrentView('HOME')} />}
 
@@ -69,7 +69,7 @@ const App: React.FC = () => {
       )}
 
       {currentView === 'GAME' && (
-        <GameView onQuit={() => setCurrentView('HOME')} initialDecks={playtestDecks} opponentMode={opponentMode} debugSettings={playtestDebug} />
+        <GameView introTitle="Training Duel" onQuit={() => setCurrentView('HOME')} initialDecks={playtestDecks} opponentMode={opponentMode} debugSettings={playtestDebug} />
       )}
 
       {currentView === 'CARDS' && (

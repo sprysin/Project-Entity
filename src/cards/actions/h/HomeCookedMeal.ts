@@ -1,5 +1,4 @@
 import { CardType, PawnType, Position } from '../../../types';
-
 import { CardModule } from '../../CardRegistry';
 
 export default [{

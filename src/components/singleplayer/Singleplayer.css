@@ -1,9 +1,5 @@
-.singleplayer-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 64px; }
-.singleplayer-mode { padding: 48px; display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
-.singleplayer-mode > i { font-size: 48px; color: var(--page-gold); }
-.singleplayer-mode h2, .draft-standby h2 { font: 700 32px Orbitron, sans-serif; }
-.singleplayer-mode p, .draft-standby p { max-width: 780px; font-size: 20px; line-height: 1.6; color: var(--page-muted); }
-.singleplayer-mode button { margin-top: auto; }
+.draft-standby h2 { font: 700 32px Orbitron, sans-serif; }
+.draft-standby p { max-width: 780px; font-size: 20px; line-height: 1.6; color: var(--page-muted); }
 .draft-footnote { color: var(--page-muted); text-align: center; margin: 20px 0; }
 .draft-score { font: 700 26px Orbitron, sans-serif; color: var(--page-gold); font-variant-numeric: tabular-nums; }
 .draft-standby { margin: 110px auto 0; max-width: 900px; display: grid; gap: 24px; justify-items: center; text-align: center; }
@@ -52,27 +48,5 @@
 .draft-standby-scoreboard__divider { color: #8a929e; font-size: 40px; margin-top: 60px; }
 .draft-game { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .singleplayer > .draft-reveal-exit + .shop-body { padding-top: 96px; }
-.draft-game-score { display: flex; justify-content: center; gap: 48px; padding: 8px 24px; background: #111; color: #e4c673; font: 14px Orbitron, sans-serif; }
 .draft-pool-note { margin: 0; padding: 10px 16px; color: var(--page-gold); font-size: 14px; }
 .draft-copy-count { display: block; text-align: center; padding: 6px; font-size: 13px; color: var(--page-gold); }
-
-.singleplayer-modes { margin-top: 36px; gap: 32px; }
-.singleplayer-mode { position: relative; isolation: isolate; min-height: 650px; overflow: hidden; align-items: center; padding: 36px 0; gap: 12px; border: 0; background: linear-gradient(135deg, #fafafa, #555 16%, #c4c4c4 34%, #333 70%, #ddd); clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 30px 100%, 0 calc(100% - 30px)); }
-.singleplayer-mode::before { content: ''; position: absolute; z-index: -1; inset: 2px; background: linear-gradient(150deg, #222, #06080c 55%, #171717); clip-path: inherit; }
-.singleplayer-mode::after { content: ''; position: absolute; z-index: -1; inset: auto 2px 2px; height: 160px; background: repeating-conic-gradient(#ffffff08 0% 25%, transparent 0% 50%) 0 0 / 64px 64px; mask-image: linear-gradient(transparent, #000); }
-.singleplayer-mode h2 { align-self: stretch; margin: 0 36px; padding-bottom: 22px; border-bottom: 1px solid #8a8a8a; color: #f8fafc; font: 500 48px 'Nippo Medium', Orbitron, sans-serif; letter-spacing: .025em; }
-.singleplayer-mode button { position: relative; z-index: 2; min-width: 280px; margin-top: auto; }
-.mode-pack-stage { width: 100%; height: 410px; overflow: hidden; display: flex; align-items: center; }
-.mode-pack-orbit { display: flex; width: max-content; animation: mode-pack-slide 36s linear infinite; }
-.mode-pack-line { display: flex; flex-shrink: 0; }
-.mode-pack-line__item { flex: 0 0 230px; width: 230px; }
-.mode-pack-line__item .pack-art { width: 230px; height: 340px; overflow: visible; perspective: none; }
-.mode-pack-line__item .pack-art__halo, .mode-pack-line__item .pack-art__floor { display: none; }
-.mode-pack-line__item .pack-art__wrapper { width: 230px; height: 320px; transform: none; box-shadow: inset 0 0 35px #000a; transition: none; }
-.singleplayer-mode:hover .mode-pack-orbit, .singleplayer-mode:focus-within .mode-pack-orbit { animation-play-state: paused; }
-.mode-tower-art { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 12px; height: 320px; width: 100%; color: #8a8a8a; margin-top: 30px; }
-.mode-tower-art i { font-size: 145px; filter: drop-shadow(0 10px 12px #0009); }
-.mode-tower-art i:nth-child(2) { font-size: 230px; color: #f8fafc; align-self: center; }
-.singleplayer-mode--towers p { font: 14px ui-monospace, monospace; color: #eab308; text-transform: uppercase; letter-spacing: .15em; }
-@keyframes mode-pack-slide { to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .mode-pack-orbit { animation: none; } }

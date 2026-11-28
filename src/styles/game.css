@@ -375,6 +375,7 @@ body {
 }
 
 .opening-coin .duel-prompt__panel {
+  animation: none;
   max-height: calc(100dvh - 40px);
   overflow-y: auto;
   border: 1px solid #eab308;
@@ -417,7 +418,15 @@ body {
   width: 164px;
   height: 164px;
   transform-style: preserve-3d;
-  transform: rotateY(var(--coin-landing));
+  transform: rotateX(var(--coin-landing));
+}
+
+.opening-coin__edge {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #cba356;
+  backface-visibility: visible;
 }
 
 .opening-coin__face {
@@ -428,7 +437,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  border: 7px ridge #b9bdc8;
+  border: 4px solid #cba356;
   border-radius: 50%;
   backface-visibility: hidden;
   box-shadow: inset 0 0 0 3px #ffffff25, inset 0 0 0 9px #00000022, 0 0 28px #ffffff25;
@@ -446,13 +455,13 @@ body {
 .opening-coin__face--black {
   color: #f1f5f9;
   background: radial-gradient(circle at 30% 20%, #414753, #090b10 70%);
-  transform: translateZ(4px);
+  transform: translateZ(7px);
 }
 
 .opening-coin__face--white {
   color: #171b24;
   background: radial-gradient(circle at 30% 20%, #fff, #c1c8d4 75%);
-  transform: rotateY(180deg) translateZ(4px);
+  transform: rotateX(180deg) translateZ(7px);
 }
 
 .opening-coin__face i {
@@ -462,7 +471,7 @@ body {
 
 .opening-coin__engraving,
 .opening-coin__seal {
-  font: 8px Orbitron, sans-serif;
+  font: 700 12px Orbitron, sans-serif;
   letter-spacing: .12em;
 }
 
@@ -570,12 +579,48 @@ body {
 
 @keyframes opening-coin-spin {
   from {
-    transform: rotateY(0deg) rotateZ(-12deg);
+    transform: rotateX(0deg) rotateZ(-12deg);
   }
 
   to {
-    transform: rotateY(var(--coin-landing)) rotateZ(0deg);
+    transform: rotateX(var(--coin-landing)) rotateZ(0deg);
   }
+}
+
+.opening-coin__landing-fx {
+  position: absolute;
+  width: 176px;
+  height: 176px;
+  pointer-events: none;
+}
+
+.opening-coin__landing-fx::before,
+.opening-coin__landing-fx::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.opening-coin__landing-fx::before {
+  border: 2px solid #ffe2a0;
+  animation: opening-coin-impact .65s ease-out both;
+}
+
+.opening-coin__landing-fx::after {
+  background: radial-gradient(circle, #ffe2a066, #eab30822 55%, transparent 72%);
+  animation: opening-coin-flash .45s ease-out both;
+}
+
+@keyframes opening-coin-impact {
+  from { opacity: .9; transform: scale(.94); }
+  to { opacity: 0; transform: scale(1.65); }
+}
+
+@keyframes opening-coin-flash {
+  from { opacity: .8; }
+  to { opacity: 0; }
 }
 
 @keyframes opening-coin-toss {
@@ -620,6 +665,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
+  .opening-coin__landing-fx::before {
+    animation: none;
+  }
 
   .opening-coin__token.is-flipping,
   .opening-coin__lift.is-flipping,

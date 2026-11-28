@@ -4,7 +4,7 @@ import { accountProgress } from '../../game/duelReport';
 import ProfileAvatar from '../common/ProfileAvatar';
 import './Home.css';
 
-export type HomePreview = 'multiplayer' | 'towers';
+export type HomePreview = 'towers';
 
 interface HomeProps {
   onTraining: () => void;
@@ -15,11 +15,11 @@ interface HomeProps {
   onSettings: () => void;
   onAccount: () => void;
   onShop: () => void;
-  onPreview: (preview: HomePreview) => void;
+  onMultiplayer: () => void;
 }
 
 const navigation = [
-  { number: '01', label: 'MULTIPLAYER', detail: 'Online matchmaking & trading', icon: 'fa-globe', kind: 'multiplayer', featured: true, badge: 'COMING SOON' },
+  { number: '01', label: 'MULTIPLAYER', detail: 'Multiplayer battle & trade', icon: 'fa-globe', kind: 'multiplayer', featured: true },
   { number: '02', label: 'SINGLEPLAYER', detail: 'Solo gamemode selection', icon: 'fa-chess-rook', kind: 'singleplayer', featured: true },
   { number: '03', label: 'TRAINING', detail: 'Practice against the AI', icon: 'fa-crosshairs', kind: 'training', featured: true },
   { number: '04', label: 'DECK EDITOR', detail: 'View your custom decks', icon: 'fa-layer-group', kind: 'deck' },
@@ -29,10 +29,10 @@ const navigation = [
   { number: '08', label: 'SETTINGS', detail: 'Tweak audio & visuals', icon: 'fa-gear', kind: 'settings' },
 ] as const;
 
-export default function Home({ onSingleplayer, onTraining, onDeckEditor, onCardDatabase, onRules, onSettings, onAccount, onShop, onPreview }: HomeProps) {
+export default function Home({ onSingleplayer, onTraining, onDeckEditor, onCardDatabase, onRules, onSettings, onAccount, onShop, onMultiplayer }: HomeProps) {
   const progress = accountProgress(getAccount().totalXp);
   const actions = {
-    multiplayer: () => onPreview('multiplayer'),
+    multiplayer: onMultiplayer,
     training: onTraining,
     deck: onDeckEditor,
     cards: onCardDatabase,
@@ -82,7 +82,6 @@ export default function Home({ onSingleplayer, onTraining, onDeckEditor, onCardD
             <span className="home-nav-button__number">{item.number}</span>
             <span className="home-nav-button__icon"><i className={`fa-solid ${item.icon}`} aria-hidden="true" /></span>
             <span className="home-nav-button__text"><strong>{item.label}</strong><small>{item.detail}</small></span>
-            {'badge' in item && <span className="home-nav-button__badge">{item.badge}</span>}
             <span className="home-nav-button__arrow"><i className="fa-solid fa-arrow-up-right" aria-hidden="true" /></span>
           </button>)}
         </nav>
@@ -93,7 +92,6 @@ export default function Home({ onSingleplayer, onTraining, onDeckEditor, onCardD
 }
 
 const previewDetails: Record<HomePreview, { label: string; icon: string }> = {
-  multiplayer: { label: 'MULTIPLAYER', icon: 'fa-globe' },
   towers: { label: 'TOWERS', icon: 'fa-chess-rook' },
 };
 

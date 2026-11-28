@@ -14,6 +14,7 @@ import ProfileAvatar from '../common/ProfileAvatar';
 import { DeckViewModal, PileViewModal } from '../game/CollectionModals';
 import { ContextMenu, ContextMenuButton } from '../game/ContextMenu';
 import { DuelPrompt } from '../game/DuelPrompt';
+import { OpeningCoin } from '../game/OpeningCoin';
 import { HealthHud } from '../game/HealthHud';
 import { LevelDiamonds } from '../game/LevelDiamonds';
 import { QuitDuelDialog, WinnerModal } from '../game/MatchModals';
@@ -29,18 +30,27 @@ import '../decks/DeckCreator.css';
 import '../game/GameView.css';
 import './StyleGuide.css';
 
-const sections = ['Style guide breakdown', 'Typography', 'Colors', 'Buttons', 'Controls', 'Modals', 'Cards', 'Game UI', 'Duel Report'] as const;
-// Change one role here to update its previews and font labels together.
-const tempFonts = {
-  header: { family: 'Nippo Medium', weight: 500 },
-  body: { family: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace', label: 'System monospace' },
-};
+const sections = ['Style guide breakdown', 'Typography', 'Colors', 'Buttons', 'Controls', 'Modals', 'Cards', 'Game UI', 'Duel Report', 'Test UI'] as const;
 const interfacePalette = [
   { label: 'Black', color: '#06080c', use: 'Use for backgrounds. Separate panels with charcoal rather than a new accent color.' },
   { label: 'Gold', color: '#eab308', use: 'Use for primary actions and emphasis. Keep secondary controls less prominent.' },
   { label: 'Silver', color: '#8a8a8a', use: 'Use for metallic framing. Build the finish with neutral gray-to-white highlights.' },
   { label: 'White', color: '#f8fafc', use: 'Use for readable text and strong contrast, including light checkerboard squares.' },
-];
+] as const;
+// Edit these hex values to update the shared preview palette and its displayed swatches.
+// Gold also sets the card sample numbers in Color Test.
+const testInterfaceColors = {
+  Black: '#0D1014',
+  Gold: '#E4B94F',
+  Silver: '#85888a',
+  White: '#E4E1DA',
+};
+const testInterfaceStyle = {
+  '--test-black': testInterfaceColors.Black,
+  '--test-gold': testInterfaceColors.Gold,
+  '--test-silver': testInterfaceColors.Silver,
+  '--test-ink': testInterfaceColors.White,
+} as CSSProperties;
 const cardAccentPalette = [
   { label: 'Main Deck Pawn', color: '#eebb4f' },
   { label: 'Action', color: '#20965b' },
@@ -58,6 +68,7 @@ const sampleGame = createGame([
 sampleGame.players[0].discard = cards;
 
 const modalExamples = [
+  { id: 'coin', title: 'Coin flip', detail: 'Opening toss · winner and turn order selection', source: 'game/OpeningCoin.tsx' },
   { id: 'prompt', title: 'Effect prompt', detail: 'Shared duel prompt · primary and secondary actions', source: 'game/DuelPrompt.tsx' },
   { id: 'selection', title: 'Card selection', detail: 'Single selection · preview and confirm', source: 'game/SelectionModals.tsx' },
   { id: 'multi', title: 'Multiple cards', detail: 'Shared selection · choose two cards', source: 'game/SelectionModals.tsx' },
@@ -102,13 +113,16 @@ function GuideSection({ title, description, active, children }: { title: string;
 }
 
 export default function StyleGuide({ onBack }: { onBack: () => void }) {
-  const [useTempFont, setUseTempFont] = useState(true);
+  const [previewMode, setPreviewMode] = useState<'full' | 'color' | null>(null);
+  const testPalette = previewMode !== null;
+  const [testFeedback, setTestFeedback] = useState('');
   const [activeSection, setActiveSection] = useState<typeof sections[number]>('Style guide breakdown');
   const [preview, setPreview] = useState<Preview>(null);
   const [inspected, setInspected] = useState<Card | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [multi, setMulti] = useState<number[]>([]);
   const [peeking, setPeeking] = useState(false);
+  const [coinFlipping, setCoinFlipping] = useState(true);
   const [text, setText] = useState('Sample player');
   const [volume, setVolume] = useState(65);
   const [enabled, setEnabled] = useState(true);
@@ -120,15 +134,11 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
   const finish = (message: string) => { setFeedback(message); close(); };
 
   useEffect(() => {
-    const toggleFont = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.key.toLowerCase() !== 'x') return;
-      if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest('input, textarea, select'))) return;
-      event.preventDefault();
-      setUseTempFont(current => !current);
-    };
-    window.addEventListener('keydown', toggleFont);
-    return () => window.removeEventListener('keydown', toggleFont);
-  }, []);
+    if (preview !== 'coin') return;
+    setCoinFlipping(true);
+    const timer = window.setTimeout(() => setCoinFlipping(false), 2400);
+    return () => window.clearTimeout(timer);
+  }, [preview]);
 
   // The examples use real overlays; keep keyboard navigation inside the preview.
   useEffect(() => {
@@ -158,16 +168,20 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
     }
   };
 
-  return <div className={`style-guide-font-scope${useTempFont ? ' style-guide-font-preview' : ''}`} style={useTempFont ? {
-    '--current-font': tempFonts.body.family,
-    '--current-header-font': tempFonts.header.family,
-    '--current-header-weight': tempFonts.header.weight,
-  } as CSSProperties : undefined}>
-    <main className="style-guide entity-page flex-1 min-h-0 font-mono" inert={preview !== null}>
+  return <>
+    <main className="style-guide entity-page flex-1 min-h-0 font-mono" data-test-palette={testPalette} data-preview-mode={previewMode ?? undefined} style={testPalette ? testInterfaceStyle : undefined} inert={preview !== null}>
       <div className="entity-topbar"><PageBrand section="SETTINGS / UI STYLE GUIDE" /><BackToHubButton label="Back to settings" onClick={onBack} /></div>
       <div className="style-guide__body">
         <header className="settings-header">
           <div className="settings-heading"><h1>UI <em>STYLE GUIDE</em></h1></div>
+          <div className="style-guide__test-toggles">
+            <button type="button" className="deck-secondary style-guide__test-toggle" aria-pressed={previewMode === 'full'} onClick={() => setPreviewMode(current => current === 'full' ? null : 'full')}>
+              Test UI <span aria-hidden="true">{previewMode === 'full' ? 'On' : 'Off'}</span>
+            </button>
+            <button type="button" className="deck-secondary style-guide__test-toggle" aria-pressed={previewMode === 'color'} onClick={() => setPreviewMode(current => current === 'color' ? null : 'color')}>
+              Color Test <span aria-hidden="true">{previewMode === 'color' ? 'On' : 'Off'}</span>
+            </button>
+          </div>
         </header>
         <div className="style-guide__layout">
           <div className="style-guide__nav" role="tablist" aria-label="Style guide sections" aria-orientation="vertical">
@@ -184,7 +198,8 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
                 document.getElementById(`guide-tab-${next}`)?.focus();
               }}>{section}</button>)}
           </div>
-          <div key={activeSection} id="guide-panel" className="style-guide__content" role="tabpanel" aria-labelledby={`guide-tab-${sections.indexOf(activeSection)}`} tabIndex={0}>
+          <div key={activeSection} id="guide-panel" className="style-guide__content" role="tabpanel" aria-labelledby={`guide-tab-${sections.indexOf(activeSection)}`} tabIndex={0}
+            data-test-examples={testPalette && activeSection !== 'Modals' && activeSection !== 'Duel Report'}>
             <GuideSection title="Style guide breakdown" active={activeSection === 'Style guide breakdown'}>
               <div className="style-guide__direction">
                 <h3>Neon Punk</h3>
@@ -192,9 +207,12 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
                 <p>Give new UI a sense of strategy and confidence. Chess motifs and metallic details are ways to express that style, with room to vary the composition for each feature. Keep the player's choices easy to read.</p>
               </div>
               <h3>Main interface palette</h3>
-              <div className="style-guide__swatches style-guide__palette">{interfacePalette.map(({ label, color, use }) => <figure key={label}>
-                <span style={{ background: color }} /><figcaption>{label}<code>{color}</code><p>{use}</p></figcaption>
-              </figure>)}</div>
+              <div className="style-guide__swatches style-guide__palette">{interfacePalette.map(({ label, color, use }) => {
+                const swatch = testPalette ? testInterfaceColors[label] : color;
+                return <figure key={label}>
+                  <span style={{ background: swatch }} /><figcaption>{label}<code>{swatch}</code><p>{use}</p></figcaption>
+                </figure>;
+              })}</div>
               <h3>Card accents</h3>
               <div className="style-guide__swatches">{cardAccentPalette.map(({ label, color }) => <figure key={label}>
                 <span style={{ background: color }} /><figcaption>{label}<code>{color}</code></figcaption>
@@ -203,9 +221,9 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
               <div className="style-guide__rules">
                 <section>
                   <div>
-                  <h3>Project Entity logo</h3>
-                  <p>The Project Entity logo is the mark shown here, paired with the PROJECT ENTITY wordmark. Use the existing logo asset at src/styles/Logo/ProjEntityLogo.svg and the shared PageBrand component when adding branding to a screen.</p>
-                  <p>Keep the logo's proportions intact. The gold square diamond frames the white mark in page headers; the home screen also uses the mark on its own.</p>
+                    <h3>Project Entity logo</h3>
+                    <p>The Project Entity logo is the mark shown here, paired with the PROJECT ENTITY wordmark. Use the existing logo asset at src/styles/Logo/ProjEntityLogo.svg and the shared PageBrand component when adding branding to a screen.</p>
+                    <p>Keep the logo's proportions intact. The gold square diamond frames the white mark in page headers; the home screen also uses the mark on its own.</p>
                   </div>
                   <div className="style-guide__reference">
                     <PageBrand section="Logo reference" />
@@ -213,9 +231,9 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
                 </section>
                 <section>
                   <div>
-                  <h3>Chess and checkers</h3>
-                  <p>Use the chess influence to suggest planning, opposition, or ownership. Checkers can give a surface character; chess symbols can connect a control to its role in play. Choose whichever supports the feature, and allow the motif to take a different form in a new layout.</p>
-                  <p>Keep patterns quiet enough for text to read. Avoid adding chess pieces to unrelated controls or filling every available space with checks.</p>
+                    <h3>Chess and checkers</h3>
+                    <p>Use the chess influence to suggest planning, opposition, or ownership. Checkers can give a surface character; chess symbols can connect a control to its role in play. Choose whichever supports the feature, and allow the motif to take a different form in a new layout.</p>
+                    <p>Keep patterns quiet enough for text to read. Avoid adding chess pieces to unrelated controls or filling every available space with checks.</p>
                   </div>
                   <div className="style-guide__reference style-guide__chess-example" role="img" aria-label="Opposing light and dark checkered Pawn tiles">
                     <div className="style-guide__pawn-tile style-guide__pawn-tile--light"><i className="fa-solid fa-chess-pawn" aria-hidden="true" /></div>
@@ -224,9 +242,9 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
                 </section>
                 <section>
                   <div>
-                  <h3>Metallic framing</h3>
-                  <p>Use gold and silver to give an element weight or importance. Metal can be a small detail, a divider, or the frame of a larger surface. Its shape and prominence should suit the content rather than follow one standard panel design.</p>
-                  <p>Let simpler elements sit alongside the more elaborate ones. If every border demands attention, the framing stops helping. Keep silver neutral and avoid bulky bevels that crowd the content.</p>
+                    <h3>Metallic framing</h3>
+                    <p>Use gold and silver to give an element weight or importance. Metal can be a small detail, a divider, or the frame of a larger surface. Its shape and prominence should suit the content rather than follow one standard panel design.</p>
+                    <p>Let simpler elements sit alongside the more elaborate ones. If every border demands attention, the framing stops helping. Keep silver neutral and avoid bulky bevels that crowd the content.</p>
                   </div>
                   <div className="style-guide__reference" role="img" aria-label="Angular silver frame with a gold diamond and deck count">
                     <div className="style-guide__metal-example"><div><i className="fa-solid fa-layer-group" aria-hidden="true" /><span><small>DECK</small><strong>40 <span>/ 40</span></strong></span></div></div>
@@ -234,10 +252,10 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
                 </section>
                 <section>
                   <div>
-                  <h3>Square diamonds and glow</h3>
-                  <p>The square diamond is our main design shape: a square rotated 45 degrees, with equal sides and right angles. Repeat it in brand framing, action emblems, and tribute indicators so new screens feel part of Project Entity.</p>
-                  <p>Keep standalone diamonds square rather than stretching them into narrow rhombuses. Clipped corners and angular panels carry the same shape into larger controls. Avoid soft, rounded shapes becoming the dominant visual language.</p>
-                  <p>Use glow to draw attention to something the player can act on or needs to notice. Leave quieter areas around it, and keep the lettering sharp.</p>
+                    <h3>Square diamonds and glow</h3>
+                    <p>The square diamond is our main design shape: a square rotated 45 degrees, with equal sides and right angles. Repeat it in brand framing, action emblems, and tribute indicators so new screens feel part of Project Entity.</p>
+                    <p>Keep standalone diamonds square rather than stretching them into narrow rhombuses. Clipped corners and angular panels carry the same shape into larger controls. Avoid soft, rounded shapes becoming the dominant visual language.</p>
+                    <p>Use glow to draw attention to something the player can act on or needs to notice. Leave quieter areas around it, and keep the lettering sharp.</p>
                   </div>
                   <div className="style-guide__reference" role="img" aria-label="Gold angular Settings control with a white diamond inside an outlined diamond">
                     <div className="style-guide__glow-example"><span className="style-guide__action-emblem" aria-hidden="true" /><span>SETTINGS</span><i className="fa-solid fa-chevron-right" aria-hidden="true" /></div>
@@ -249,13 +267,34 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
               <p className="style-guide__source">Visual references: common/PageChrome.css · hub/Home.css · settings/Settings.css · styles/global.css · styles/game.css. Component examples in this guide remain the implementation reference.</p>
             </GuideSection>
 
-            <GuideSection title="Typography" active={activeSection === 'Typography'} description={`The temporary preset uses ${tempFonts.header.family} headers and ${tempFonts.body.label} body text. Press X to compare with the original fonts.`}>
-              <div className="style-guide__type-row"><code>{useTempFont ? tempFonts.header.family : 'Orbitron'}</code><code>Display · 32px</code><div className="settings-heading"><h1>PROJECT <em>ENTITY</em></h1></div></div>
-              <div className="style-guide__type-row"><code>{useTempFont ? tempFonts.header.family : 'Orbitron'}</code><code>Heading · 15px</code><h3>Your next move starts here.</h3></div>
-              <div className="style-guide__type-row"><code>{useTempFont ? tempFonts.body.label : 'System monospace'}</code><code>Body · 16px</code><p>Draw a card, plan your turn, and build your strategy.<br />ABCDEFGHIJKLMNOPQRSTUVWXYZ · 0123456789</p></div>
-              <div className="style-guide__type-row"><code>System monospace</code><code>Current game body · 16px</code><p className="style-guide__original font-mono">Draw a card, plan your turn, and build your strategy.<br />ABCDEFGHIJKLMNOPQRSTUVWXYZ · 0123456789</p></div>
-              <div className="style-guide__type-row"><code>{useTempFont ? tempFonts.body.label : 'System monospace'}</code><code>Card text · 16px</code><p className="font-card-text">Once per turn: You can activate this effect.<br />ATK 120 / DEF 100</p></div>
-              <p className="style-guide__source">Preview fonts: {tempFonts.header.family} headers · {tempFonts.body.label} body · Scoped to the Style Guide</p>
+            <GuideSection title="Typography" active={activeSection === 'Typography'}>
+              <div className="style-guide__type-row"><code>Orbitron</code><code>Display · 32px</code><div className="settings-heading"><h1>PROJECT <em>ENTITY</em></h1></div></div>
+              <div className="style-guide__type-row"><code>Orbitron</code><code>Heading · 15px</code><h3>Your next move starts here.</h3></div>
+              <div className="style-guide__type-row"><code>System monospace</code><code>Body · 16px</code><p>Draw a card, plan your turn, and build your strategy.<br />ABCDEFGHIJKLMNOPQRSTUVWXYZ · 0123456789</p></div>
+              <div className="style-guide__type-row"><code>System monospace</code><code>Card text · 16px</code><p className="font-card-text">Once per turn: You can activate this effect.<br />ATK 120 / DEF 100</p></div>
+            </GuideSection>
+            <GuideSection title="Test UI" active={activeSection === 'Test UI'}>
+              <div className="style-guide__settings-preview">
+                <div className="settings-header">
+                  <div className="settings-heading"><h1>GAME <em>SETTINGS</em></h1></div>
+                  <div className="settings-actions"><button type="button" className="settings-save" disabled={!text.trim()} onClick={() => setTestFeedback('Save example completed. No settings were changed.')}>Save settings</button></div>
+                </div>
+                <div className="settings-panel">
+                  <div className="settings-row">
+                    <div className="settings-copy"><label htmlFor="test-ui-name">Username</label><p id="test-ui-name-help">Your name in matches · up to 24 characters</p></div>
+                    <input id="test-ui-name" className="settings-text-input" aria-describedby="test-ui-name-help" maxLength={24} value={text} onChange={event => setText(event.target.value)} />
+                  </div>
+                  <div className="settings-row">
+                    <div className="settings-copy"><label htmlFor="test-ui-volume">Sound volume</label><p id="test-ui-volume-help">Adjust game audio to your liking</p></div>
+                    <div className="settings-volume"><input id="test-ui-volume" type="range" aria-describedby="test-ui-volume-help" min={0} max={100} value={volume} onChange={event => setVolume(Number(event.target.value))} /><output htmlFor="test-ui-volume">{volume}%</output></div>
+                  </div>
+                  <div className="settings-row">
+                    <div className="settings-copy"><label htmlFor="test-ui-board">Blue-green duel board</label><p id="test-ui-board-help">Use the original cool-toned board instead of black and charcoal.</p></div>
+                    <label className="settings-switch"><input id="test-ui-board" className="settings-toggle" type="checkbox" aria-describedby="test-ui-board-help" checked={enabled} onChange={event => setEnabled(event.target.checked)} /><span aria-hidden="true">{enabled ? 'On' : 'Off'}</span></label>
+                  </div>
+                </div>
+                <p className="style-guide__feedback" role="status">{testFeedback}</p>
+              </div>
             </GuideSection>
 
             <GuideSection title="Colors" active={activeSection === 'Colors'} description="Attribute and rarity swatches read directly from the shared palettes.">
@@ -274,7 +313,7 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
             </GuideSection>
 
             <GuideSection title="Controls" active={activeSection === 'Controls'} description="Try the shared settings controls, catalog filters, and pagination. Values reset when you leave.">
-              <div className="settings-panel">
+              <div className="settings-panel style-guide__controls-panel">
                 <div className="settings-row"><div className="settings-copy"><label htmlFor="guide-name">Text input</label><p>Editable sample · 24 characters</p></div><input id="guide-name" className="settings-text-input" maxLength={24} value={text} onChange={event => setText(event.target.value)} /></div>
                 <div className="settings-row"><div className="settings-copy"><label htmlFor="guide-volume">Range input</label><p>Sample volume</p></div><div className="settings-volume"><input id="guide-volume" type="range" min={0} max={100} value={volume} onChange={event => setVolume(Number(event.target.value))} /><output htmlFor="guide-volume">{volume}%</output></div></div>
                 <div className="settings-row"><div className="settings-copy"><label htmlFor="guide-toggle">Toggle</label><p>{enabled ? 'Enabled' : 'Disabled'}</p></div><input id="guide-toggle" className="settings-toggle" type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} /></div>
@@ -335,6 +374,7 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
     </main>
     {inspected && <CardPreview card={inspected} onClose={() => setInspected(null)} />}
     {preview && <div ref={previewHost} className="style-guide__preview duel-screen font-mono" onKeyDown={handlePreviewKeyDown}>
+      {preview === 'coin' && <OpeningCoin gameState={{ ...sampleGame, openingCoin: { winnerIndex: 0, stage: coinFlipping ? 'flipping' : 'choosing' } }} opponentMode="self" onChoose={order => finish(`Coin flip preview completed. Chose to go ${order}.`)} />}
       {preview.startsWith('draft-') && <DraftMatchResult score={preview === 'draft-defeat' ? [0, 2] : preview === 'draft-draw' ? [2, 2] : [2, 1]} games={preview === 'draft-defeat' ? 2 : 3} username="Sample player" profileImage={null} onContinue={close} />}
       {(reportExamples.some(example => example.id === preview) || ['victory', 'defeat', 'draw'].includes(preview)) && <WinnerModal gameState={sampleResult(preview)} isDefeat={preview.includes('defeat')} onQuit={() => finish('Result preview completed. Account XP was not changed.')}>
         <DuelReport report={getDuelReport(sampleResult(preview), 0)} beforeXp={280} />
@@ -345,5 +385,5 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
       {preview === 'deck' && <DeckViewModal isOpen onClose={close} deck={cards} playerName="Sample player" deckName="Style guide sample deck" />}
       {preview === 'pile' && <PileViewModal viewingDiscardIdx={0} viewingVoidIdx={null} gameState={sampleGame} setViewingDiscardIdx={close} setViewingVoidIdx={close} onSelectCard={card => { close(); setInspected(card); }} />}
     </div>}
-  </div>;
+  </>;
 }

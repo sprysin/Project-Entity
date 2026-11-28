@@ -4,7 +4,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './styles/global.css';
 import { isTauri } from '@tauri-apps/api/core';
-import { initializeStorage } from './desktop/storage';
+import { initializeBrowserPreview, initializeStorage } from './desktop/storage';
 import { initializeWindow } from './desktop/lifecycle';
 
 /**
@@ -19,9 +19,11 @@ if (!rootElement) {
 const root = ReactDOM.createRoot(rootElement);
 async function start() {
   try {
-    if (!isTauri()) throw new Error('Please launch Project Entity from its desktop application.');
-    await initializeWindow();
-    await initializeStorage();
+    if (isTauri()) {
+      await initializeWindow();
+      await initializeStorage();
+    } else if (import.meta.env.DEV) initializeBrowserPreview();
+    else throw new Error('Please launch Project Entity from its desktop application.');
     root.render(<React.StrictMode><App /></React.StrictMode>);
   } catch (error) {
     root.render(<main style={{ color: '#f8fafc', padding: 40 }}>

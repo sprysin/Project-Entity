@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { deckSize, isDeckPlayable, SavedDeck } from '../../decks';
-import { getSavedDecks, getSettings } from '../../desktop/storage';
+import { getAccount, getSavedDecks, getSettings } from '../../desktop/storage';
+import { accountProgress } from '../../game/duelReport';
+import { createDraftStarter } from '../../game/draftDuel';
 import { OpponentMode, PlaytestDebugSettings } from '../../types';
 import ProfileAvatar from '../common/ProfileAvatar';
+import { BUILT_IN_STARTER_NAME, BuiltInStarterChoice, DuelDeckChoice, DuelSetupPanel, DuelSetupScreen } from './DuelSetupPanel';
 import '../settings/Settings.css';
-import './PlaytestSetup.css';
 
 interface PlaytestSetupProps {
   onBack: () => void;
@@ -12,6 +14,8 @@ interface PlaytestSetupProps {
 }
 
 const RANDOM_DECK = '';
+const BUILT_IN_STARTER = Symbol();
+type DeckSelection = string | typeof BUILT_IN_STARTER;
 const debugOptions = [
   ['alwaysGoFirst', 'Always go first'],
   ['chooseStartingHand', 'Choose starting hand'],
@@ -32,7 +36,7 @@ function TrainingRobotIcon() {
 
 export default function PlaytestSetup({ onBack, onStart }: PlaytestSetupProps) {
   const [library, setLibrary] = useState<SavedDeck[]>([]);
-  const [selectedIds, setSelectedIds] = useState<[string, string]>([RANDOM_DECK, RANDOM_DECK]);
+  const [selectedIds, setSelectedIds] = useState<[DeckSelection, DeckSelection]>([RANDOM_DECK, RANDOM_DECK]);
   const [loadError, setLoadError] = useState(false);
   const [debugOpen, setDebugOpen] = useState(false);
   const [debug, setDebug] = useState<PlaytestDebugSettings>({});
@@ -43,57 +47,37 @@ export default function PlaytestSetup({ onBack, onStart }: PlaytestSetupProps) {
     catch { setLoadError(true); }
   }, []);
 
-  const choose = (playerIndex: number, id: string) => {
-    setSelectedIds(current => current.map((value, index) => index === playerIndex ? id : value) as [string, string]);
-  };
-  const selectedDeckName = (playerIndex: number) => {
-    const id = selectedIds[playerIndex];
-    return id ? library.find(deck => deck.id === id)?.name ?? 'Random test deck' : 'Random test deck';
+  const choose = (playerIndex: number, id: DeckSelection) => {
+    setSelectedIds(([player, opponent]) => playerIndex === 0 ? [id, opponent] : [player, id]);
   };
   const start = () => {
-    const decks = selectedIds.map(id => id ? library.find(deck => deck.id === id) ?? null : null) as [SavedDeck | null, SavedDeck | null];
-    onStart(decks, 'ai', debug);
+    const resolveDeck = (id: DeckSelection) => id === BUILT_IN_STARTER
+      ? { ...createDraftStarter(), name: BUILT_IN_STARTER_NAME }
+      : id === RANDOM_DECK ? null : library.find(deck => deck.id === id) ?? null;
+    onStart([resolveDeck(selectedIds[0]), resolveDeck(selectedIds[1])], 'ai', debug);
   };
 
-  return <main className="training-screen">
-    <div className="training-shell">
-      <header className="training-header">
-        <div>
-          <span className="training-eyebrow">PROJECT ENTITY / TRAINING</span>
-          <h1>SINGLEPLAYER <em>TRAINING</em></h1>
-        </div>
-        <button type="button" data-sound="cancellation" className="training-back" onClick={onBack}><i className="fa-solid fa-arrow-left" aria-hidden="true" /> BACK TO HOME</button>
-      </header>
+  const { username, profileImage } = getSettings();
+  const { level } = accountProgress(getAccount().totalXp);
+  return <DuelSetupScreen section="TRAINING" title="SINGLEPLAYER" accent="TRAINING" backLabel="BACK TO HOME" onBack={onBack}
+    alert={loadError ? "Your saved deck library could not be read. Random test decks and the built-in starter deck are still available." : undefined}
+    panels={<>
 
-      <div className="training-status"><span className="training-status__light" />
-        <span>DECK SELECTION</span></div>
-      {loadError && <div role="alert" className="training-error">Your saved deck library could not be read. Random test decks are still available.</div>}
-
-      <div className="training-decks">
-        {[0, 1].map(playerIndex => <section key={playerIndex} className="training-deck" aria-labelledby={`player-${playerIndex + 1}-deck-heading`}>
-          <div className="training-deck__header">
-            <span className={`training-deck__side-icon${playerIndex === 0 ? ' training-deck__side-icon--player' : ''}`}>{playerIndex === 0 ? <ProfileAvatar image={getSettings().profileImage} /> : <TrainingRobotIcon />}</span>
-            <div><small>{playerIndex === 0 ? getSettings().username : 'AI'}</small><h2 id={`player-${playerIndex + 1}-deck-heading`}>{selectedDeckName(playerIndex)}</h2></div>
-          </div>
-          <div className="training-deck__list">
-            <button type="button" data-sound="select" aria-pressed={selectedIds[playerIndex] === RANDOM_DECK} className={`training-choice${selectedIds[playerIndex] === RANDOM_DECK ? ' is-selected' : ''}`} onClick={() => choose(playerIndex, RANDOM_DECK)}>
-              <span className="training-choice__icon"><i className="fa-solid fa-shuffle" aria-hidden="true" /></span>
-              <span className="training-choice__copy"><strong>RANDOM TEST DECK</strong><small>A shuffled 40-card deck from the card pool</small></span>
-              <i className={`fa-solid ${selectedIds[playerIndex] === RANDOM_DECK ? 'fa-circle-check' : 'fa-arrow-up-right'}`} aria-hidden="true" />
-            </button>
-            {library.map(deck => {
-              const playable = isDeckPlayable(deck);
-              const selected = selectedIds[playerIndex] === deck.id;
-              return <button type="button" data-sound="select" key={deck.id} disabled={!playable} aria-pressed={selected} aria-label={`${deck.name}, ${deckSize(deck)} cards${playable ? '' : ', not playable'}`} className={`training-choice${selected ? ' is-selected' : ''}`} onClick={() => choose(playerIndex, deck.id)}>
-                <span className="training-choice__icon"><i className="fa-solid fa-layer-group" aria-hidden="true" /></span>
-                <span className="training-choice__copy"><strong>{deck.name}</strong><small>{deckSize(deck)} cards{!playable && ' · Invalid'}</small></span>
-                <i className={`fa-solid ${!playable ? 'fa-ban' : selected ? 'fa-circle-check' : 'fa-arrow-up-right'}`} aria-hidden="true" />
-              </button>;
-            })}
-            {!library.length && <p className="training-empty">No decks saved.</p>}
-          </div>
-        </section>)}
-      </div>
+        {[0, 1].map(playerIndex => <React.Fragment key={playerIndex}><DuelSetupPanel player={playerIndex === 0}
+          icon={playerIndex === 0 ? <ProfileAvatar image={profileImage} /> : <TrainingRobotIcon />}
+          label={playerIndex === 1 ? 'Training opponent' : undefined} level={playerIndex === 0 ? level : undefined}
+          title={playerIndex === 0 ? username : 'AI'}>
+          <DuelDeckChoice name="RANDOM TEST DECK" detail="A shuffled 40-card deck from the card pool" icon="fa-shuffle"
+            selected={selectedIds[playerIndex] === RANDOM_DECK} onClick={() => choose(playerIndex, RANDOM_DECK)} />
+          {library.map(deck => {
+            const playable = isDeckPlayable(deck);
+            return <React.Fragment key={deck.id}><DuelDeckChoice name={deck.name} detail={`${deckSize(deck)} cards${playable ? '' : ' · Invalid'}`}
+              selected={selectedIds[playerIndex] === deck.id} invalid={!playable} onClick={() => choose(playerIndex, deck.id)} /></React.Fragment>;
+          })}
+          {!library.length && <p className="training-empty">No decks saved.</p>}
+          <BuiltInStarterChoice selected={selectedIds[playerIndex] === BUILT_IN_STARTER} onClick={() => choose(playerIndex, BUILT_IN_STARTER)} />
+        </DuelSetupPanel></React.Fragment>)}
+    </>}>
 
       <section className="training-debug">
         <button type="button" data-sound="toggle" aria-label="Debug settings" aria-expanded={debugOpen} aria-controls="playtest-debug-settings" className="training-debug__toggle" onClick={() => setDebugOpen(open => !open)}>
@@ -108,6 +92,5 @@ export default function PlaytestSetup({ onBack, onStart }: PlaytestSetupProps) {
       </section>
 
       <footer className="training-footer"><span></span><button type="button" data-sound="select" aria-label="Begin playtest" onClick={start}>START DUEL <i className="fa-solid fa-arrow-right" aria-hidden="true" /></button></footer>
-    </div>
-  </main>;
+  </DuelSetupScreen>;
 }

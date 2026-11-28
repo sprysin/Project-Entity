@@ -7,13 +7,17 @@
   --page-border: #a6a6a659;
   --page-rule: #ffffff1f;
   --page-gold-border: #c99a4e;
+  --page-background: #06080c;
+  --page-background-glow: #c5932940;
+  --page-grid-rows: repeating-linear-gradient(0deg, transparent 0 68px, var(--page-grid-row-color, #eab30816) 69px);
+  --page-grid-columns: repeating-linear-gradient(90deg, transparent 0 68px, var(--page-grid-column-color, #eab30813) 69px);
   color: #f8fafc;
-  background-color: #06080c;
+  background-color: var(--page-background);
   background-image:
-    linear-gradient(90deg, #06080c 0%, #06080cdd 58%, #06080c66 100%),
-    radial-gradient(ellipse at 82% 16%, #c5932940, transparent 48%),
-    repeating-linear-gradient(0deg, transparent 0 68px, #eab30816 69px),
-    repeating-linear-gradient(90deg, transparent 0 68px, #eab30813 69px);
+    linear-gradient(90deg, var(--page-background) 0%, color-mix(in srgb, var(--page-background) 86.6667%, transparent) 58%, color-mix(in srgb, var(--page-background) 40%, transparent) 100%),
+    radial-gradient(ellipse at 82% 16%, var(--page-background-glow), transparent 48%),
+    var(--page-grid-rows),
+    var(--page-grid-columns);
 }
 
 .entity-shell, .settings-shell {

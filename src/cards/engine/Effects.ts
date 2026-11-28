@@ -43,8 +43,10 @@ export const Effect = {
         const index = player.discard.findIndex(card => card.instanceId === context.discardCardIds![0]);
         const [card] = player.discard.splice(index, 1);
         const placement = context.pawnPlacement!;
-        player.pawnZones[placement.slot] = { card, position: placement.position, hasAttacked: false, hasChangedPosition: false,
-            summonedTurn: state.turnNumber, isSetTurn: false, specialSummoned: true };
+        player.pawnZones[placement.slot] = {
+            card, position: placement.position, hasAttacked: false, hasChangedPosition: false,
+            summonedTurn: state.turnNumber, isSetTurn: false, specialSummoned: true
+        };
         player.pawnZones[placement.slot]!.summonedFromDiscard = true;
         if (attachSource) {
             const source = sourceZone(state, context);
@@ -72,8 +74,10 @@ export const Effect = {
             const slot = pile.findIndex(card => card.instanceId === ids[index] && eligible(card));
             if (slot < 0) continue;
             const [card] = pile.splice(slot, 1), placement = placements[index];
-            player.pawnZones[placement.slot] = { card, position: placement.position, hasAttacked: false, hasChangedPosition: false,
-                summonedTurn: state.turnNumber, isSetTurn: false, specialSummoned: true, summonedFromDiscard: location === 'discard' };
+            player.pawnZones[placement.slot] = {
+                card, position: placement.position, hasAttacked: false, hasChangedPosition: false,
+                summonedTurn: state.turnNumber, isSetTurn: false, specialSummoned: true, summonedFromDiscard: location === 'discard'
+            };
         }
     },
     BonusNextDraw: (count: number): EffectStep => (state, context) => {
@@ -139,7 +143,7 @@ export const Effect = {
         shuffleDeck(player.deck);
         state.bombInsertions = [...(state.bombInsertions ?? []), { sourceId: context.card.instanceId, playerIndex: destination, cards }];
     },
-    /** LP loss does not count as effect damage. */
+    /** LP loss cost does not count as effect damage. */
     LoseLP: (amount: number): EffectStep => (state, context) => {
         state.players[context.playerIndex].lp -= amount;
     },
@@ -176,10 +180,12 @@ export const Effect = {
                 if (result && needsChoice(result)) return { ...result, sequenceContext: { ...context, sequenceStep: index } };
                 if (result && result.halt) return;
                 Object.assign(state, draft);
-                context = { ...context, sequenceStep: index + 1,
+                context = {
+                    ...context, sequenceStep: index + 1,
                     handIndex: undefined, handSelectionId: undefined, discardIndex: undefined, discardCardIds: undefined,
                     deckIndex: undefined, reserveIndex: undefined, peekIndex: undefined, shuffleCardIds: undefined,
-                    pawnPlacement: undefined, pawnPlacements: undefined, materialIds: undefined, tributeIndices: undefined };
+                    pawnPlacement: undefined, pawnPlacements: undefined, materialIds: undefined, tributeIndices: undefined
+                };
                 if (state.winner) break;
             }
         }, { sequenceResolution: true });
@@ -196,13 +202,17 @@ export const Effect = {
         const delta = fieldStats(state, zone).atk * (factor - 1);
         const value = zone.card.atk;
         zone.card.atk += delta;
-        state.pendingEffects.push({ type: 'RESET_ATK', targetInstanceId: zone.card.instanceId,
-            value, delta, dueTurn: state.turnNumber });
+        state.pendingEffects.push({
+            type: 'RESET_ATK', targetInstanceId: zone.card.instanceId,
+            value, delta, dueTurn: state.turnNumber
+        });
     },
     DiscardFromHand: (filter: CardFilter = () => true): EffectStep => (state, context) => {
-        if (context.handIndex === undefined && !context.handSelectionId) return { requireHandSelection: {
-            playerIndex: context.playerIndex, filter, purpose: 'discard', prompt: 'Select 1 card to send to the Discard'
-        } };
+        if (context.handIndex === undefined && !context.handSelectionId) return {
+            requireHandSelection: {
+                playerIndex: context.playerIndex, filter, purpose: 'discard', prompt: 'Select 1 card to send to the Discard'
+            }
+        };
         const player = state.players[context.playerIndex];
         const index = context.handSelectionId ? player.hand.findIndex(card => card.instanceId === context.handSelectionId) : context.handIndex!;
         const card = player.hand[index];
@@ -228,11 +238,13 @@ export const Effect = {
         if (!Number.isInteger(count) || count < 1 || player.discard.filter(filter).length < count
             || ids.length > count || new Set(ids).size !== ids.length
             || ids.some(id => !player.discard.some(card => card.instanceId === id && filter(card)))) return { halt: true };
-        if (ids.length < count) return { requireDiscardSelection: {
-            playerIndex: context.playerIndex, purpose, selectionIndex: ids.length, cards: player.discard,
-            prompt: `Select card ${ids.length + 1} of ${count} from your Discard`,
-            filter: card => filter(card) && !ids.includes(card.instanceId)
-        } };
+        if (ids.length < count) return {
+            requireDiscardSelection: {
+                playerIndex: context.playerIndex, purpose, selectionIndex: ids.length, cards: player.discard,
+                prompt: `Select card ${ids.length + 1} of ${count} from your Discard`,
+                filter: card => filter(card) && !ids.includes(card.instanceId)
+            }
+        };
     },
     /** Choose placement before sampling, so suspended effects do not reroll a selection. */
     RequirePawnPlacement: (position?: Position): EffectStep => (state, context) => {
@@ -255,8 +267,10 @@ export const Effect = {
             || placement.position !== position) return { halt: true };
         const card = takeSelectedCard(state, context, selectionIndex);
         if (!card) return { halt: true };
-        player.pawnZones[placement.slot] = { card, position, hasAttacked: false,
-            hasChangedPosition: false, summonedTurn: state.turnNumber, isSetTurn: false, specialSummoned: true, summonedFromDiscard: selection.location === 'discard' };
+        player.pawnZones[placement.slot] = {
+            card, position, hasAttacked: false,
+            hasChangedPosition: false, summonedTurn: state.turnNumber, isSetTurn: false, specialSummoned: true, summonedFromDiscard: selection.location === 'discard'
+        };
         if (selection.location === 'deck') shuffleDeck(state.players[selection.playerIndex].deck);
     },
     /** Move a selection to its owner's pile; deck moves shuffle by default. */
@@ -295,9 +309,11 @@ export const Effect = {
         if (placementResult) return placementResult;
         const placement = context.pawnPlacement!;
         player.reserve.splice(context.reserveIndex, 1);
-        player.pawnZones[placement.slot] = { card, position: placement.position, hasAttacked: false,
+        player.pawnZones[placement.slot] = {
+            card, position: placement.position, hasAttacked: false,
             ...(subtype === PawnSubtype.VASSAL ? { summonOrigin: { type: 'vassal' as const } } : {}),
-            hasChangedPosition: false, summonedTurn: state.turnNumber, isSetTurn: false, specialSummoned: true };
+            hasChangedPosition: false, summonedTurn: state.turnNumber, isSetTurn: false, specialSummoned: true
+        };
         if (subtype === PawnSubtype.VASSAL) recordDuelAction(state, context.playerIndex, 'vassalSummons');
     },
     /** Shuffle selected cards from hand, field, or discard into their owners' decks. */
@@ -365,9 +381,11 @@ export const Effect = {
         for (const filter of filters) {
             const eligible: CardFilter = card => card.type === CardType.PAWN && !isReservePawn(card) && filter(card) && !cards.includes(card);
             if (!player.deck.some(eligible)) return { halt: true };
-            if (!multiple && context.deckIndex === undefined) return { requireDeckSelection: {
-                playerIndex: context.playerIndex, filter: eligible, purpose: 'summon', prompt: 'Select a Pawn to special summon'
-            } };
+            if (!multiple && context.deckIndex === undefined) return {
+                requireDeckSelection: {
+                    playerIndex: context.playerIndex, filter: eligible, purpose: 'summon', prompt: 'Select a Pawn to special summon'
+                }
+            };
             const card = multiple ? player.deck.find(eligible) : player.deck[context.deckIndex!];
             if (!card || !eligible(card)) return { halt: true };
             cards.push(card);
@@ -383,8 +401,10 @@ export const Effect = {
         cards.forEach((card, index) => {
             const placement = placements[index]!;
             player.deck.splice(player.deck.indexOf(card), 1);
-            player.pawnZones[placement.slot] = { card, position: placement.position, specialSummoned: true,
-                hasAttacked: false, hasChangedPosition: false, summonedTurn: state.turnNumber, isSetTurn: false };
+            player.pawnZones[placement.slot] = {
+                card, position: placement.position, specialSummoned: true,
+                hasAttacked: false, hasChangedPosition: false, summonedTurn: state.turnNumber, isSetTurn: false
+            };
         });
         shuffleDeck(player.deck);
     },

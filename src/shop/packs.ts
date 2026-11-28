@@ -29,11 +29,7 @@ export const PACKS: readonly Pack[] = [
       'A_Hunters_Spoils', 'A_Hunters_Mark', 'A_Thick_Fat',
       'C_Reinforcement', 'C_Void_Call', 'C_Dark_Draw', 'C_Call_From_The_Depths', 'C_Escape_Plan', 'C_Orcustrated_Frontline_Unit',
       'C_Conflicted_Mind_Madness', 'C_Unified_Soul_Link', 'C_Containment_Zone', 'C_Last_Resort', 'C_Damage_Deduction',
-      'C_Signal_Routing', 'A_Rain_Dance',
-      'A_Taste_Test',
-      'A_Home_Cooked_Meal',
-      'A_Glass_Cannon',
-      'A_For_The_Greater_Good',
+      'C_Signal_Routing', 'A_Rain_Dance', 'A_Taste_Test', 'P_Forest_Hunter', 'A_Home_Cooked_Meal', 'A_Glass_Cannon', 'A_For_The_Greater_Good',
       'A_Monstrous_Oven',
       'A_Demonic_Recipe',
       'P_Dragonion',
@@ -66,43 +62,40 @@ export const PACKS: readonly Pack[] = [
     id: 'fire', name: 'Flames of War', description: 'Burn through the opposition with an army to command.', icon: 'fa-fire', color: '#ff8652', rotationWeight: 3,
     chaseCardIds: ['P_United_Army_Of_Soldiers', 'P_Force_Fire_Sparkling_Commander', 'P_Engine_Interloper'],
     cardIds: ['P_Infantry_Soldier', 'P_Soldier_Of_The_High_Ground', 'P_Force_Fire_Sparker', 'P_Force_Fire_Sparkling_Commander',
-      'P_Blazing_Pyrotechnic', 'P_Engine_Interloper', 'P_United_Army_Of_Soldiers', 'P_High_King', 'P_Fledgling_Recruiter',
+      'P_Blazing_Pyrotechnic', 'P_Engine_Interloper', 'P_United_Army_Of_Soldiers', 'P_High_King', 'P_Fledgling_Recruiter', 'C_Explosive_Exit',
       'A_Call_To_Arms', 'A_Flaming_Phenix_Rebirth', 'A_Withering_Sword', 'C_Reinforcement', 'C_Orcustrated_Frontline_Unit', 'C_Last_Resort']
   },
   {
-    id: 'grave', name: 'Graveyard Overgrowth', description: 'Spores of flesh and bone, rise again!', icon: 'fa-seedling', color: '#88dca2', rotationWeight: 1,
+    id: 'grave', name: 'Graveyard Overgrowth', description: 'Spores of flesh and bone, rise again!', icon: 'fa-seedling', color: '#88dca2', rotationWeight: 2,
     chaseCardIds: ['P_Zombie_Necromancer', 'C_What_Grows_In_The_Graveyard', 'P_Treacherous_Ivy'],
-    cardIds: ['P_Curse_Giving_Ghost', 'P_Zombie_Necromancer', 'C_What_Grows_In_The_Graveyard', 'P_Treacherous_Ivy', 'P_Lingering_Lamb', 'P_Glitter_Grub', 'P_Glitter_Guard_Beatle',
-      'A_Sacrificial_Lamb', 'A_Quick_Recovery', 'A_Withering_Sword', 'C_Dark_Draw', 'C_Call_From_The_Depths', 'C_Unified_Soul_Link']
+    cardIds: ['P_Curse_Giving_Ghost', 'P_Zombie_Necromancer', 'C_What_Grows_In_The_Graveyard', 'P_Treacherous_Ivy', 'P_Covert_Cricket', 'P_Lingering_Lamb',
+      'P_Glitter_Grub', 'P_Glitter_Guard_Beatle', 'A_Shrouded_Kingdom', 'A_Sacrificial_Lamb', 'A_Quick_Recovery', 'A_Withering_Sword', 'C_Dark_Draw', 'A_Phantasmagoria',
+      'C_Call_From_The_Depths', 'C_Unified_Soul_Link']
   },
   {
     id: 'hunt', name: 'Hunting Season', description: 'Forge a path through the forest with beasts and birds of prey.', icon: 'fa-paw', color: '#f59f49c2', rotationWeight: 2,
     chaseCardIds: ['P_Big_Bear_Beast_King', 'A_Hunters_Mark', 'A_Mark_Of_The_Forest_Hunter'],
-    cardIds: ['P_Big_Bear_Beast_King', 'A_Hunters_Mark', 'A_Thick_Fat', 'A_Hunters_Spoils', 'P_Steadfast_Hummingbird', 'C_Escape_Plan',
+    cardIds: ['P_Big_Bear_Beast_King', 'A_Hunters_Mark', 'A_Thick_Fat', 'A_Hunters_Spoils', 'C_Escape_Plan', 'P_Forest_Hunter', 'A_Big_Feast', 'C_Troubled_Choice',
       'P_Quickstrike_Serpent', 'A_Mark_Of_The_Forest_Hunter', 'A_Tribute_Tribunal', 'A_For_The_Greater_Good']
   },
   {
-    id: 'demonic-delights', name: 'Demonic Delights', description: 'From the garden to the grave: feed the Oven and serve a monstrous feast.',
+    id: 'demonic-delights', name: 'Demonic Delights', description: 'Cook up a storm of monsterus meats and vengeful vegetables to form a feast one shall never forget.',
     icon: 'fa-utensils', color: '#d67a44', rotationWeight: 2,
     chaseCardIds: ['A_Monstrous_Oven', 'P_Gluttonous_Amalgamation', 'P_Dragonion'],
     cardIds: [
-      'A_Taste_Test',
-      'A_Home_Cooked_Meal',
-      'A_Monstrous_Oven',
-      'A_Demonic_Recipe',
-      'P_Dragonion',
-      'P_Eggolem',
-      'P_Tomaterror',
-      'P_Chickengraver',
-      'P_Potatormentor',
-      'P_Gluttonous_Amalgamation',
-      'C_Culinary_Curse',
-      'C_What_Grows_In_The_Graveyard',
-      'C_Shared_Healing',
-      'C_Free_Sample',
-      'P_Gluttonous_Tyrano'
+      'A_Taste_Test', 'A_Home_Cooked_Meal', 'A_Monstrous_Oven', 'A_Demonic_Recipe', 'P_Dragonion', 'P_Eggolem', 'P_Tomaterror', 'P_Chickengraver', 'P_Potatormentor', 'C_Grumbling_Stomping_Grounds',
+      'P_Gluttonous_Amalgamation', 'C_Culinary_Curse', 'C_What_Grows_In_The_Graveyard', 'C_Shared_Healing', 'C_Free_Sample', 'P_Gluttonous_Tyrano', 'A_Thick_Fat', 'P_Gelorex_The_Stomper'
     ]
   },
+  {
+    id: 'AboveDanger', name: 'Danger from Above', description: 'Strike down on the oposition with an onslught of fast flyers', icon: 'fa-feather', color: '#5f6d40ff', rotationWeight: 1,
+    chaseCardIds: ['P_Justice_Jet_Zero_Day', 'A_Windy_Peaks', 'A_Justice_Jet_Sound_Barrier'],
+    cardIds: [
+      'P_Justice_Jet_Fighter', 'P_Justice_Jet_Zero_Day', 'P_Justice_Jet_Bomber', 'A_Windy_Peaks', 'A_Justice_Jet_Sound_Barrier', 'C_Explosive_Exit',
+      'C_Containment_Zone', 'C_Damage_Deduction', 'A_Mechanical_Maintenance', 'C_Full_House', 'C_Signal_Routing', 'P_High_Stream_Absolute_Router', 'P_Steadfast_Hummingbird'
+    ]
+
+  }
 ];
 
 // Planned to only stay for a short time to test card openings

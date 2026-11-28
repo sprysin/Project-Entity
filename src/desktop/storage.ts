@@ -94,20 +94,30 @@ export function migrateSave(raw: unknown, onCardPoolChange?: () => void): SaveDa
 
 let current = empty();
 let ready = false;
+let browserPreview = false;
 let cardPoolChanged = false;
 let writes: Promise<void> = Promise.resolve();
 let pendingWrite: Promise<void> = Promise.resolve();
 const options = { baseDir: BaseDirectory.AppData };
+function starterSave(): SaveData {
+  const deck = parseDeck({ ...starterDeck, id: crypto.randomUUID(), starter: true });
+  return { ...empty(), decks: [deck], collection: collectionFromDecks([deck]) };
+}
+
+export function initializeBrowserPreview() {
+  browserPreview = true;
+  current = starterSave();
+  ready = true;
+}
+
 export async function initializeStorage() {
+  browserPreview = false;
   ready = false;
   cardPoolChanged = false;
   await mkdir('', { ...options, recursive: true });
   const hasSave = await exists('save.json', options);
   if (hasSave) current = migrateSave(JSON.parse(await readTextFile('save.json', options)), () => { cardPoolChanged = true; });
-  else {
-    const deck = parseDeck({ ...starterDeck, id: crypto.randomUUID(), starter: true });
-    current = { ...empty(), decks: [deck], collection: collectionFromDecks([deck]) };
-  }
+  else current = starterSave();
   ready = true;
   if (!hasSave) await update(previous => ({ ...previous }));
 }
@@ -163,8 +173,10 @@ function update(change: (previous: SaveData) => SaveData): Promise<void> {
     if (!ready) throw new Error('Save storage has not loaded.');
     const next = change(current);
     if (next === current) return;
-    await writeTextFile('save.json.tmp', JSON.stringify(next, null, 2), options);
-    await rename('save.json.tmp', 'save.json', { oldPathBaseDir: BaseDirectory.AppData, newPathBaseDir: BaseDirectory.AppData });
+    if (!browserPreview) {
+      await writeTextFile('save.json.tmp', JSON.stringify(next, null, 2), options);
+      await rename('save.json.tmp', 'save.json', { oldPathBaseDir: BaseDirectory.AppData, newPathBaseDir: BaseDirectory.AppData });
+    }
     current = next;
   });
   writes = job.catch(() => {});

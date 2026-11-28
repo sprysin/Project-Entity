@@ -18,7 +18,7 @@ Inspired by "no-mana" systems, the game focuses on hand management and tempo rat
 
 ## Playing on Windows
 
-Install the `Project Entity_0.1.0_x64-setup.exe` release, then launch **Project Entity** from the Start menu. The game runs locally, offline, with no website, account, Node.js, or terminal required. The installer installs Microsoft WebView2 if it is missing (internet is required for that first-time prerequisite only).
+Install the `Project Entity_0.1.0_x64-setup.exe` release, then launch **Project Entity** from the Start menu. Singleplayer and Training run offline. In multiplayer, the host's computer runs the match and the other player joins with an invite code. The installer includes the multiplayer runtime and installs Microsoft WebView2 if it is missing.
 
 F11 or Alt+Enter toggles fullscreen. Closing during a match or with unsaved deck edits asks for confirmation. Matches are not saved between sessions.
 
@@ -50,6 +50,17 @@ The executable is `src-tauri/target/release/project-entity.exe`; the installer i
 Run `npm run typecheck` and `npm test` for checks. `npm run icons` regenerates the Windows application icons from `assets/app-icon.svg` and removes Tauri's unused mobile, macOS, and Store variants.
 
 The application opens a single window, restricts navigation, and limits filesystem access to its own save files and files selected in native dialogs. Automatic updates, installer signing, and clean-machine release testing are intentionally deferred.
+
+## Direct multiplayer
+
+1. On the host PC, open **Multiplayer**, choose **Standard Duel** or **Draft Duel**, and click **Host**.
+2. Share the eight-digit internet room code. Your friend chooses **Join**, enters the code and joins the room. Both players need the short-code version of the game.
+
+PeerJS Cloud handles room lookup and WebRTC signaling. The game uses Cloudflare STUN to discover direct routes between the players. Some combinations of firewalls and NATs block all direct paths. If that happens, try another network.
+
+If both players are on the same network, the host can click **Generate same-network invite** to share a single code. The app starts the same-network listener on request and uses local addresses. The host PC runs the duel and keeps the room in memory. Closing the host's game ends the match.
+
+For browser development, run `npm run multiplayer:build`, `npm run multiplayer:start`, and `npm run dev:frontend`. Open two tabs at `http://127.0.0.1:3000` to test invites on one machine. Windows development builds start the runtime automatically through `npm run dev`. Build the Windows installer with `npm run desktop:build`.
 
 ## Project Layout
 

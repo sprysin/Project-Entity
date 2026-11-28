@@ -1,0 +1,247 @@
+.duel-intro {
+  --intro-black: #06080c;
+  --intro-gold: #eab308;
+  --intro-silver: #8a8a8a;
+  --intro-white: #f8fafc;
+  --intro-font: 'Nippo Medium', Orbitron, sans-serif;
+  --intro-ease: cubic-bezier(.15, .83, .24, 1);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--intro-white);
+  background:
+    radial-gradient(ellipse at 25% 50%, #eab30829, transparent 43%),
+    radial-gradient(ellipse at 75% 50%, #8a8a8a29, transparent 43%),
+    var(--intro-black);
+}
+
+.duel-intro::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: url('../../assets/y2k-perspective-grid.png') center bottom / 100% auto no-repeat;
+  filter: invert(1);
+  opacity: .16;
+  mask-image: linear-gradient(transparent 35%, #000);
+}
+
+.duel-intro__stage {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 76px;
+  padding-bottom: 40px;
+}
+
+.duel-intro__stage::before {
+  content: '';
+  position: absolute;
+  inset: 24px;
+  border: 1px solid #8a8a8a42;
+  pointer-events: none;
+}
+
+.duel-intro__stage::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  background: var(--intro-black);
+  clip-path: polygon(120% 0, 150% 0, 140% 100%, 110% 100%);
+  animation: duel-intro-wipe .44s 3.76s cubic-bezier(.72, 0, .35, 1) both;
+}
+
+.duel-intro__title {
+  margin: 0;
+  text-align: center;
+  text-transform: uppercase;
+  text-wrap: balance;
+  font: 500 132px/.98 var(--intro-font);
+  letter-spacing: -.025em;
+  text-shadow: 0 12px 24px #000b;
+  animation: duel-intro-stamp .32s .56s var(--intro-ease) both;
+}
+
+.duel-intro__title:focus { outline: none; }
+
+.duel-intro__title::after {
+  content: '';
+  display: block;
+  width: 78%;
+  height: 2px;
+  margin: 24px auto 0;
+  background: linear-gradient(90deg, transparent, var(--intro-gold) 48%, var(--intro-silver) 52%, transparent);
+}
+
+.duel-intro__matchup {
+  display: grid;
+  grid-template-columns: 520px 244px 520px;
+  align-items: center;
+}
+
+.duel-intro__fighter {
+  --contender-color: var(--intro-gold);
+  --frame-metal: linear-gradient(125deg, #ffe6a2, #eab308 22%, #69501d 45%, #ffe6a2 66%, #c99a4e 89%);
+  --arrival: -110px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: 416px 138px;
+  padding: 4px;
+  min-width: 0;
+  filter: drop-shadow(0 20px 26px #000a);
+  animation: duel-intro-arrive .58s var(--intro-ease) both;
+}
+
+.duel-intro__fighter--opponent {
+  --contender-color: #ddd;
+  --frame-metal: linear-gradient(125deg, #fff, #b7b7b7 18%, #555 37%, #f8fafc 53%, #8a8a8a 72%, #ddd);
+  --arrival: 110px;
+}
+
+.duel-intro__fighter::before,
+.duel-intro__fighter::after {
+  --cut: 30px;
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--frame-metal);
+}
+
+.duel-intro__fighter::after {
+  --cut: 28px;
+  inset: 2px;
+  background: linear-gradient(145deg, #242425, #0d0e10 65%);
+}
+
+.duel-intro__art {
+  --cut: 26px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at center, #ffffff09, #0009),
+    repeating-conic-gradient(#ffffff0c 0% 25%, transparent 0% 50%) center / 88px 88px,
+    #111111;
+}
+
+.duel-intro__fighter::before,
+.duel-intro__fighter::after,
+.duel-intro__art {
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+}
+
+.duel-intro__art:has(> img) {
+  background: #111111;
+}
+
+.duel-intro__art > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.duel-intro__art > i {
+  font-size: 232px;
+  color: var(--contender-color);
+  filter: drop-shadow(0 14px 16px #000b);
+}
+
+.duel-intro__identity {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 28px 10px;
+  text-align: center;
+  border-top: 1px solid #8a8a8a55;
+}
+
+.duel-intro__identity h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font: 500 44px/1.05 var(--intro-font);
+}
+
+.duel-intro__identity p {
+  margin: 0;
+  color: var(--contender-color);
+  font: 700 18px/1.1 Orbitron, sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.duel-intro__versus {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 116px;
+  aspect-ratio: 1;
+  color: var(--intro-gold);
+  font: 500 54px/1 var(--intro-font);
+  animation: duel-intro-hit .42s .35s var(--intro-ease) both;
+}
+
+.duel-intro__versus::before,
+.duel-intro__versus::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.duel-intro__versus::before {
+  border: 2px solid var(--intro-gold);
+  background: linear-gradient(120deg, #242425, #0d0e10 68%);
+  box-shadow: 0 0 22px #eab30838, inset 0 0 18px #eab30824;
+}
+
+.duel-intro__versus::after {
+  border: 1px solid #f7d47e;
+  opacity: 0;
+  animation: duel-intro-impact .58s .43s ease-out both;
+}
+
+@keyframes duel-intro-arrive {
+  from { opacity: .35; transform: translateX(var(--arrival)); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes duel-intro-hit {
+  0% { opacity: 0; transform: scale(1.5, .6); }
+  40% { opacity: 1; transform: scale(.95, 1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes duel-intro-stamp {
+  from { opacity: 0; transform: translateY(-24px) scale(1.08, .85); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes duel-intro-impact {
+  from { opacity: .9; transform: rotate(45deg) scale(.94); }
+  to { opacity: 0; transform: rotate(45deg) scale(1.55); }
+}
+
+@keyframes duel-intro-wipe {
+  from { clip-path: polygon(120% 0, 150% 0, 140% 100%, 110% 100%); }
+  to { clip-path: polygon(0 0, 150% 0, 140% 100%, -35% 100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .duel-intro *, .duel-intro *::after { animation: none; }
+}

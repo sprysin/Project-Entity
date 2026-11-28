@@ -2,11 +2,11 @@ import React, { useEffect, useRef } from 'react';
 import { playSound } from '../../audio';
 import { draftMatchResult, type DraftScore } from '../../game/draftDuel';
 import ProfileAvatar from '../common/ProfileAvatar';
-import './DraftDuelIntro.css';
+import './DraftPortrait.css';
 import './DraftMatchResult.css';
 
-export default function DraftMatchResult({ score, games, username, profileImage, onContinue }: {
-  score: DraftScore; games: number; username: string; profileImage: string | null; onContinue: () => void;
+export default function DraftMatchResult({ score, games, username, profileImage, onContinue, opponentImage, opponentName = 'AI' }: {
+  score: DraftScore; games: number; username: string; profileImage: string | null; onContinue: () => void; opponentName?: string; opponentImage?: string | null;
 }) {
   const result = draftMatchResult(score);
   const title = result === 'victory' ? 'Match Victory' : result === 'defeat' ? 'Match Defeat' : 'Match Draw';
@@ -23,9 +23,9 @@ export default function DraftMatchResult({ score, games, username, profileImage,
       <div className="draft-match-result__arena">
         {[0, 1].map(index => <React.Fragment key={index}>
           {index === 1 && <div className="draft-match-result__score" aria-label={`Final score ${score[0]} to ${score[1]}`}><div><strong>{score[0]}</strong><span>–</span><strong>{score[1]}</strong></div><span className="draft-match-result__score-rule" /></div>}
-          <section className={`draft-match-result__player${(result === 'victory' && index === 0) || (result === 'defeat' && index === 1) ? ' is-winner' : ''}`} aria-label={index === 0 ? username : 'AI'}>
-            <div className={`draft-intro__portrait draft-match-result__portrait${index === 1 ? ' draft-match-result__portrait--ai' : ''}`}>{index === 0 ? <ProfileAvatar image={profileImage} /> : <i className="fa-solid fa-chess-knight" aria-hidden="true" />}</div>
-            <h2>{index === 0 ? username : 'AI'}</h2>
+          <section className={`draft-match-result__player${(result === 'victory' && index === 0) || (result === 'defeat' && index === 1) ? ' is-winner' : ''}`} aria-label={index === 0 ? username : opponentName}>
+            <div className={`draft-portrait draft-match-result__portrait${index === 1 && opponentName === 'AI' ? ' draft-match-result__portrait--ai' : ''}`}>{index === 0 ? <ProfileAvatar image={profileImage} /> : opponentName === 'AI' ? <i className="fa-solid fa-chess-knight" aria-hidden="true" /> : <ProfileAvatar image={opponentImage ?? null} />}</div>
+            <h2>{index === 0 ? username : opponentName}</h2>
             <div className="draft-match-result__points" aria-hidden="true">{[0, 1].map(point => <span key={point} className={score[index] > point ? 'is-earned' : ''} />)}</div>
           </section>
         </React.Fragment>)}

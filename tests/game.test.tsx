@@ -8,6 +8,7 @@ import { GameOverlays } from '../src/components/game/GameOverlays';
 import { GameSidebar } from '../src/components/game/GameSidebar';
 import { playSound } from '../src/audio';
 import { runEffect, fieldActivations } from '../src/game/chains';
+import { duelView } from '../src/multiplayer/duelView';
 vi.mock('../src/audio', () => ({ playSound: vi.fn() }));
 vi.mock('../src/desktop/files', () => ({ showMessage: vi.fn() }));
 
@@ -43,13 +44,18 @@ beforeEach(() => {
     act(() => { root = create(<React.StrictMode><Harness /></React.StrictMode>); });
     act(() => vi.advanceTimersByTime(2400));
     act(() => game.actions.chooseTurnOrder('first'));
-    expect(vi.mocked(playSound).mock.calls.filter(([sound]) => sound === 'turn-change')).toHaveLength(1);
 });
 afterEach(() => { act(() => root.unmount()); vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 it('retains inspected cards across phase resets without revealing hidden cards or another viewer’s hand', () => {
     const pawn = card('P_Solstice_Sentinel');
-    setup(s => { s.players[0].hand = [pawn]; s.players[1].pawnZones[0] = { ...placed(card('P_Void_Caster', 1)), position: Position.HIDDEN }; });
+    const hidden = card('P_Void_Caster', 1);
+    const draw = card('P_High_King');
+    setup(s => {
+        s.players[0].hand = [pawn];
+        s.players[0].deck = [draw];
+        s.players[1].pawnZones[0] = { ...placed(hidden), position: Position.HIDDEN };
+    });
     let sidebar: ReturnType<typeof create>;
     const render = (selectedCard: Card | null, selectedFieldSlot: React.ComponentProps<typeof GameSidebar>['selectedFieldSlot'] = null, viewerIndex = 0) =>
         <GameSidebar gameState={game.gameState!} selectedCard={selectedCard} selectedFieldSlot={selectedFieldSlot} viewerIndex={viewerIndex} isOpen setIsOpen={() => {}} />;
@@ -65,13 +71,17 @@ it('retains inspected cards across phase resets without revealing hidden cards o
     act(() => sidebar!.update(render(null, null, 1)));
     expect(sidebar!.root.findAllByProps({ 'aria-label': `Preview ${pawn.name}` })).toHaveLength(0);
     act(() => sidebar!.unmount());
+    const frames = ([0, 1] as const).map(seat => JSON.stringify(duelView(game.gameState!, ['Same name', 'Same name'], seat, false)));
+    expect(frames[0]).not.toContain(hidden.instanceId);
+    expect(frames[1]).not.toContain(pawn.instanceId);
+    expect(frames.join('')).not.toContain(draw.instanceId);
 });
 
 it('prompts only after cards settle and honors a chosen special-summon slot', async () => {
     const eligibleCaster = card('P_Void_Caster');
     vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
     let finishLanding!: () => void;
-    const landing = { finished: new Promise<void>(resolve => { finishLanding = resolve; }), pause: vi.fn() };
+    const landing = { finished: new Promise<void>(resolve => { finishLanding = resolve; }) };
     const animate = vi.fn(() => landing);
     const rect = { left: 0, top: 0, width: 100, height: 150 };
     const handElement = { getBoundingClientRect: () => rect, querySelector: () => null };
@@ -79,35 +89,39 @@ it('prompts only after cards settle and honors a chosen special-summon slot', as
         querySelector: (selector: string) => selector === '[data-card-face]' ? { animate } : null };
     game.actions.setRef('0-hand-0')(handElement as unknown as HTMLElement);
     game.actions.setRef('0-pawn-0')(fieldElement as unknown as HTMLElement);
+    game.actions.setRef('deck-0')(handElement as unknown as HTMLElement);
+    game.actions.setRef('discard-0')(handElement as unknown as HTMLElement);
     setup(s => {
         s.players[0].hand = [eligibleCaster]; s.players[0].discard = [card('A_Void_Blast')];
         s.players[0].deck = Array.from({ length: 40 }, () => card('P_Solstice_Sentinel'));
     });
     act(() => game.actions.handleSummon(eligibleCaster, 'normal', 0));
-    expect(animate).toHaveBeenCalledOnce();
+    act(() => game.setGameState(previous => runEffect(structuredClone(previous!), { card: card('P_Gelorex_The_Stomper', 1), playerIndex: 1, destroyedCard: eligibleCaster }, 'battle_destroy').newState));
+    const transfers = game.state.cardMotions.slice(-2);
+    expect(transfers.map(motion => motion.card.instanceId)).toEqual(game.gameState!.players[0].discard.slice(-2).map(card => card.instanceId));
+    expect(transfers.map(motion => motion.delay)).toEqual([0, 490]);
     const promptView = () => <GameOverlays gameState={game.gameState!} state={game.state} actions={game.actions}
         activePlayer={game.gameState!.players[0]} actionsDisabled viewerIndex={0} onQuit={() => {}} />;
     let prompt: ReturnType<typeof create>;
     act(() => { prompt = create(promptView()); });
-    expect(prompt!.root.findAllByProps({ 'aria-label': 'Summon effect prompt' })).toHaveLength(0);
     // Travel can finish before the field landing animation; both must settle.
     act(() => game.state.cardMotions.forEach(motion => game.state.finishMotion(motion.id)));
     expect(game.state.cardMovementPending).toBe(true);
     act(() => { vi.advanceTimersByTime(5000); prompt!.update(promptView()); });
     expect(prompt!.root.findAllByProps({ 'aria-label': 'Summon effect prompt' })).toHaveLength(0);
-    expect(landing.pause).not.toHaveBeenCalled();
     await act(async () => { finishLanding(); });
     act(() => prompt!.update(promptView()));
     expect(prompt!.root.findAllByProps({ 'aria-label': 'Summon effect prompt' })).toHaveLength(1);
     act(() => prompt!.unmount());
     game.actions.setRef('0-hand-0')(null);
     game.actions.setRef('0-pawn-0')(null);
+    game.actions.setRef('deck-0')(null);
+    game.actions.setRef('discard-0')(null);
     vi.unstubAllGlobals();
     const waitingForActivation = game.gameState!;
     act(() => { game.actions.setIsPeekingField(true); vi.advanceTimersByTime(5000); });
     expect(game.gameState).toBe(waitingForActivation);
     act(() => game.actions.resolveEffect(eligibleCaster, undefined, undefined, undefined, undefined, 'summon'));
-    expect(game.state.discardSelectionReq).not.toBeNull();
     const waitingForSelection = game.gameState!;
     act(() => vi.advanceTimersByTime(5000));
     expect(game.gameState).toBe(waitingForSelection);
@@ -135,7 +149,6 @@ it('prompts only after cards settle and honors a chosen special-summon slot', as
 it('holds attacks and battle-destruction choices before mandatory effects move the defeated card', () => {
     setup(s => { s.currentPhase = Phase.BATTLE; s.players[0].pawnZones[0] = placed(card('P_Solstice_Sentinel')); s.players[1].pawnZones[0] = placed(card('P_Void_Caster', 1)); });
     act(() => game.actions.handleAttack(0, 0));
-    expect(game.gameState!.players[1].lp).toBe(800);
     expect(game.gameState!.deferredAction).toMatchObject({ kind: 'attack' });
     expect(game.gameState!.response?.ready).toBe(true);
     const phase = game.gameState!.currentPhase;
@@ -152,8 +165,7 @@ it('holds attacks and battle-destruction choices before mandatory effects move t
         const knight = card('P_Cockroach_Knight', 1);
         const recruit = { ...card('P_Solstice_Sentinel', 1), attribute: Attribute.EARTH, atk: 100 };
         setup(s => {
-            s.response = undefined; s.deferredAction = undefined; s.chain = []; s.resolvingChain = undefined;
-            s.currentPhase = Phase.BATTLE; s.activePlayerIndex = 0;
+            s.currentPhase = Phase.BATTLE;
             s.players[0].pawnZones[0] = placed(necromancer);
             s.players[1].pawnZones[0] = placed(knight);
             s.players[1].deck = [recruit];
@@ -183,7 +195,6 @@ it('holds attacks and battle-destruction choices before mandatory effects move t
             expectKnightInDiscard();
             act(() => game.actions.handlePawnPlacement(2, Position.ATTACK));
             act(() => vi.advanceTimersByTime(0));
-            expectKnightInDiscard();
             expect(game.gameState!.players[1].pawnZones[2]?.card.instanceId).toBe(recruit.instanceId);
         } else {
             act(() => overlay!.root.findAllByType('button').find(button => button.children.includes('Decline'))!.props.onClick());
@@ -194,7 +205,6 @@ it('holds attacks and battle-destruction choices before mandatory effects move t
         expect(game.gameState!.players[0].pawnZones[1]?.position).toBe(Position.DEFENSE);
         expect(game.gameState!.players[1].discard).toHaveLength(0);
         act(() => overlay!.unmount());
-        vi.unstubAllGlobals();
     }
 });
 

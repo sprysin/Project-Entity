@@ -1,10 +1,10 @@
 import React, { useState, type CSSProperties } from 'react';
 import { cardRegistry } from '../../cards/CardRegistry';
 import type { CardDefinition } from '../../cards/CardRegistry';
-import { getDraftDeckEdits, type createDraftDuel } from '../../game/draftDuel';
+import { getDraftDeckEdits, type DraftDeckEdits } from '../../game/draftDuel';
 import { CardDetail } from '../cards/CardDetail';
 
-export default function StandbyDeck({ run, onEdit, onInspect }: { run: ReturnType<typeof createDraftDuel>; onEdit: () => void; onInspect: (card: CardDefinition) => void }) {
+export default function StandbyDeck({ run, onEdit, onInspect, editingDisabled }: { run: DraftDeckEdits; onEdit: () => void; onInspect: (card: CardDefinition) => void; editingDisabled?: boolean }) {
   const [selectedId, setSelectedId] = useState(run.deck.cards[0]?.cardId);
   const [selectedCopy, setSelectedCopy] = useState(0);
   const [edits, setEdits] = useState(false);
@@ -41,7 +41,7 @@ export default function StandbyDeck({ run, onEdit, onInspect }: { run: ReturnTyp
           })}</div>
         </section>)}
       </div>
-      <button className="page-back-button" data-sound="select-small" onClick={onEdit}>Edit deck</button>
+      <button className="page-back-button" data-sound="select-small" onClick={onEdit} disabled={editingDisabled}>Edit deck</button>
     </section>
   </div>;
 }

@@ -55,6 +55,172 @@ export function combinations<T>(values: T[], count: number): T[][] {
     return values.flatMap((value, i) => combinations(values.slice(i + 1), count - 1).map(rest => [value, ...rest]));
 }
 
+export interface EffectOption {
+    label: string;
+    chooser?: number;
+    select: (indices: number[]) => CardContext;
+    labels: string[];
+    cards?: (Card | null)[];
+    placements?: { slot: number; position: Position }[];
+    fieldTargets?: CardTarget[];
+    materialGroups?: number[][];
+    confirmLabel?: string;
+    min: number;
+    max: number;
+}
+
+/** Expose one decision at a time so a remote player never needs the full rules state. */
+export function effectOption(state: GameState, context: CardContext, trigger: EffectTrigger, online = false): EffectOption | 'ready' | 'invalid' {
+    const result = runEffect(state, context, trigger);
+    if (result.halted) return 'invalid';
+    const { playerIndex } = context;
+    const choose = <T,>(label: string, values: T[], describe: (value: T) => string, select: (value: T) => CardContext): EffectOption => ({
+        label, labels: values.map(describe), min: 1, max: 1, select: ([index]) => select(values[index])
+    });
+    const multi = <T,>(label: string, values: T[], describe: (value: T) => string, min: number, max: number, select: (values: T[]) => CardContext): EffectOption => ({
+        label, labels: values.map(describe), min, max, select: indices => select(indices.map(index => values[index]))
+    });
+    const describeField = (zone: ReturnType<typeof fieldEntries>[number]['zone'], target: CardTarget, viewer = playerIndex) => {
+        const who = target.playerIndex === viewer ? 'Your' : 'Opponent';
+        const slot = target.type === 'land' ? 'Land' : `${target.type === 'pawn' ? 'Pawn' : 'Action / Condition'} ${target.index + 1}`;
+        return `${who} ${slot} · ${target.playerIndex !== viewer && zone.position === Position.HIDDEN ? 'Face-down card' : zone.card.name}`;
+    };
+    const targetIndex = result.requireTargetIndex ?? 0;
+    const selectedTarget = context.targets?.[targetIndex] ?? (targetIndex === 0 ? context.target : undefined);
+    if (result.requireEffectChoice && !context.effectId) {
+        return choose('Choose an effect', result.requireEffectChoice.filter(choice => !choice.disabled), choice => choice.label,
+            choice => ({ ...context, effectId: choice.id }));
+    }
+    if (result.requirePawnPlacement) {
+        const request = result.requirePawnPlacement;
+        const placements = result.newState.players[request.playerIndex].pawnZones.flatMap((zone, slot) =>
+            (request.slots ? request.slots.includes(slot) : !zone)
+                ? (request.position ? [request.position] : [Position.ATTACK, Position.DEFENSE]).map(position => ({ slot, position })) : []);
+        return { placements, chooser: request.playerIndex, ...choose('Choose a Pawn slot', placements, placement => `Slot ${placement.slot + 1} · ${placement.position}`, placement => {
+            if (request.placementIndex === undefined) return { ...context, pawnPlacement: placement };
+            const pawnPlacements = [...(context.pawnPlacements ?? [])];
+            pawnPlacements[request.placementIndex] = placement;
+            return { ...context, pawnPlacements };
+        }) };
+    }
+    if (result.requireTarget && !selectedTarget) {
+        const targets = fieldEntries(state).filter(({ zone, target }) => {
+            const type = target.type === 'land' ? 'action' : target.type;
+            return (result.requireTarget === 'any' || result.requireTarget === type)
+                && (result.requireTargetScope !== 'active' || target.playerIndex === playerIndex)
+                && (result.requireTargetScope !== 'opponent' || target.playerIndex !== playerIndex)
+                && canTargetWithEffect(zone.card)
+                && (result.requireTargetPosition !== 'hidden' || zone.position === Position.HIDDEN)
+                && (result.requireTargetPosition !== 'faceup' || zone.position !== Position.HIDDEN)
+                && (!result.requireTargetFilter || result.requireTargetFilter(zone.card));
+        });
+        return { ...choose('Choose a target', targets, ({ zone, target }) => describeField(zone, target), ({ target }) => {
+            const selected = [...(context.targets ?? [])];
+            selected[targetIndex] = target;
+            return { ...context, targets: selected, target: selected[0] };
+        }), fieldTargets: targets.map(({ target }) => target) };
+    }
+    if (result.requireHandSelection && context.handIndex === undefined) {
+        const req = result.requireHandSelection;
+        const hand = result.newState.players[req.playerIndex].hand;
+        const changed = hand.map(card => card.instanceId).join('|') !== state.players[req.playerIndex].hand.map(card => card.instanceId).join('|');
+        const candidates = hand.map((card, index) => ({ card, index })).filter(({ card }) => !req.filter || req.filter(card));
+        return {
+            ...choose(req.prompt ?? 'Choose a card from hand', candidates,
+                ({ card, index }) => req.playerIndex === playerIndex ? card.name : `Face-down card ${index + 1}`,
+                ({ card, index }) => ({ ...context, handIndex: index, ...(changed ? { handSelectionId: card.instanceId } : {}) })),
+            cards: candidates.map(({ card }) => req.playerIndex === playerIndex ? card : null),
+            confirmLabel: req.purpose === 'summon' ? 'Choose Pawn' : 'Confirm discard',
+        };
+    }
+    if (result.requirePeekSelection && context.peekIndex === undefined) {
+        const req = result.requirePeekSelection;
+        const cards = (req.cards ?? state.players[req.playerIndex].hand).map((card, index) => ({ card, index }));
+        const field = fieldEntries(state);
+        return { ...choose(req.cards ? 'Choose a card' : 'Choose a card from your hand to reveal', cards, ({ card, index }) => {
+            const entry = req.cards?.length ? field.find(({ zone }) => zone.card.instanceId === card.instanceId) : undefined;
+            return entry ? describeField(entry.zone, entry.target, req.playerIndex) : req.cards ? `Card ${index + 1}` : card.name;
+        }, ({ index }) => ({ ...context, peekIndex: index })), chooser: req.playerIndex,
+            cards: cards.map(({ card }) => {
+                if (!req.cards) return card;
+                const entry = field.find(({ zone }) => zone.card.instanceId === card.instanceId);
+                return entry && (entry.target.playerIndex === req.playerIndex || entry.zone.position !== Position.HIDDEN) ? card : null;
+            }), confirmLabel: req.cards ? 'Select this card' : 'Show this card' };
+    }
+    if (result.requireShuffleSelection && !context.shuffleCardIds) {
+        const req = result.requireShuffleSelection;
+        const field = fieldEntries(state);
+        const candidates = multiSelectionCards(state, req);
+        return { ...multi('Choose cards', candidates, card => {
+            const entry = field.find(({ zone }) => zone.card.instanceId === card.instanceId);
+            return entry ? describeField(entry.zone, entry.target) : req.playerIndex === playerIndex || req.location === 'discard' ? card.name : 'Face-down card';
+        }, req.upTo ? 0 : req.count, Math.min(req.count, candidates.length),
+        cards => ({ ...context, shuffleCardIds: cards.map(card => card.instanceId) })),
+            cards: candidates.map(card => {
+                const entry = field.find(({ zone }) => zone.card.instanceId === card.instanceId);
+                return (entry ? entry.target.playerIndex === playerIndex || entry.zone.position !== Position.HIDDEN
+                    : req.playerIndex === playerIndex || req.location === 'discard') ? card : null;
+            }) };
+    }
+    if (result.requireLevelTribute && !context.materialIds) {
+        const req = result.requireLevelTribute;
+        const zones = state.players[req.playerIndex].pawnZones;
+        const groups = levelTributeChoices(state, req);
+        const option = choose('Choose tribute materials', groups,
+            ids => ids.map(id => {
+                const index = zones.findIndex(zone => zone?.card.instanceId === id);
+                return index < 0 ? '' : describeField(zones[index]!, { playerIndex: req.playerIndex, type: 'pawn', index });
+            }).join(' + '),
+            materialIds => ({ ...context, materialIds }));
+        if (!online) return option;
+        const ids = [...new Set(groups.flat())];
+        const player = state.players[req.playerIndex];
+        return {
+            ...option, label: `Choose Pawns with levels totaling ${req.totalLevel}.`, confirmLabel: 'Confirm materials',
+            cards: ids.map(id => {
+                const zone = zones.find(entry => entry?.card.instanceId === id);
+                return req.playerIndex === playerIndex
+                    ? zone?.card ?? player.hand.find(card => card.instanceId === id) ?? null
+                    : zone && zone.position !== Position.HIDDEN ? zone.card : null;
+            }),
+            materialGroups: groups.map(group => group.map(id => ids.indexOf(id))),
+        };
+    }
+    if (result.requireReserveSelection && context.reserveIndex === undefined) {
+        const req = result.requireReserveSelection;
+        const candidates = state.players[req.playerIndex].reserve.map((card, index) => ({ card, index })).filter(({ card }) => req.filter(card));
+        return { ...choose('Choose a Reserve card', candidates,
+            ({ card }) => req.playerIndex === playerIndex ? card.name : 'Face-down card',
+            ({ index }) => ({ ...context, reserveIndex: index })), cards: candidates.map(({ card }) => req.playerIndex === playerIndex ? card : null), confirmLabel: 'Choose Pawn' };
+    }
+    if (result.requireEffectTribute && !context.tributeIndices) {
+        const req = result.requireEffectTribute;
+        const zones = state.players[req.playerIndex].pawnZones.flatMap((zone, index) => zone && (!req.filter || req.filter(zone.card)) ? [{ zone, index }] : []);
+        return { ...multi('Choose tribute materials', zones, ({ zone, index }) => describeField(zone, { playerIndex: req.playerIndex, type: 'pawn', index }),
+            req.count, req.count, values => ({ ...context, tributeIndices: values.map(({ index }) => index) })),
+            fieldTargets: zones.map(({ index }) => ({ playerIndex: req.playerIndex, type: 'pawn', index })), confirmLabel: 'Sacrifice' };
+    }
+    if (result.requireDiscardSelection) {
+        const req = result.requireDiscardSelection;
+        const candidates = (req.cards ?? result.newState.players[req.playerIndex].discard).map((card, index) => ({ card, index })).filter(({ card }) => req.filter(card));
+        return { ...choose('Choose a card from Discard', candidates,
+            ({ card }) => card.name, ({ card, index }) => {
+                if (req.selectionIndex === undefined) return { ...context, discardIndex: index };
+                const discardCardIds = [...(context.discardCardIds ?? [])];
+                discardCardIds[req.selectionIndex] = card.instanceId;
+                return { ...context, discardCardIds };
+            }), cards: candidates.map(({ card }) => card) };
+    }
+    if (result.requireDeckSelection && context.deckIndex === undefined) {
+        const req = result.requireDeckSelection;
+        const cards = state.players[req.playerIndex].deck.map((card, index) => ({ card, index })).filter(({ card }) => req.filter(card));
+        if (online && req.playerIndex === playerIndex) cards.sort((a, b) => a.card.name.localeCompare(b.card.name));
+        return { ...choose('Choose a card from the deck', cards, ({ card }) => req.playerIndex === playerIndex ? card.name : 'Face-down card',
+            ({ index }) => ({ ...context, deckIndex: index })), cards: cards.map(({ card }, index) => req.playerIndex === playerIndex ? { ...card, instanceId: `deck-choice:${index}` } : null) };
+    }
+    return needsChoice(result) ? 'invalid' : 'ready';
+}
+
 /** Enumerate legal choices through the effect's own requirements, never card-name recipes. */
 export function effectChoices(state: GameState, card: Card, trigger: EffectTrigger, limit = 160, resolutionContext?: CardContext): CardContext[] {
     const controllerIndex = state.players.findIndex(p => p.pawnZones.some(z => z?.card.instanceId === card.instanceId)
@@ -70,76 +236,18 @@ export function effectChoices(state: GameState, card: Card, trigger: EffectTrigg
     let visited = 0;
     const visit = (context: CardContext, depth: number) => {
         if (depth > 12 || choices.length >= limit || visited++ > 2500) return;
-        const result = runEffect(state, context, trigger);
-        if (result.halted) return;
-        const targetIndex = result.requireTargetIndex ?? 0;
-        const selectedTarget = context.targets?.[targetIndex] ?? (targetIndex === 0 ? context.target : undefined);
-        if (result.requireEffectChoice && !context.effectId) {
-            result.requireEffectChoice.filter(choice => !choice.disabled).forEach(choice => visit({ ...context, effectId: choice.id }, depth + 1));
-        } else if (result.requirePawnPlacement) {
-            const req = result.requirePawnPlacement;
-            result.newState.players[req.playerIndex].pawnZones.forEach((zone, slot) => {
-                if (req.slots ? !req.slots.includes(slot) : !!zone) return;
-                for (const position of req.position ? [req.position] : [Position.ATTACK, Position.DEFENSE]) {
-                    const pawnPlacements = [...(context.pawnPlacements ?? [])];
-                    if (req.placementIndex !== undefined) pawnPlacements[req.placementIndex] = { slot, position };
-                    visit({ ...context, ...(req.placementIndex === undefined ? { pawnPlacement: { slot, position } } : { pawnPlacements }) }, depth + 1);
-                }
-            });
-        } else if (result.requireTarget && !selectedTarget) {
-            fieldEntries(state).forEach(({ zone, target }) => {
-                const type = target.type === 'land' ? 'action' : target.type;
-                if (result.requireTarget !== 'any' && type !== result.requireTarget) return;
-                const isOpponent = target.playerIndex !== playerIndex;
-                if (result.requireTargetScope === 'active' && isOpponent || result.requireTargetScope === 'opponent' && !isOpponent) return;
-                if (!canTargetWithEffect(zone.card)) return;
-                if (result.requireTargetPosition === 'hidden' && zone.position !== Position.HIDDEN) return;
-                if (result.requireTargetPosition === 'faceup' && zone.position === Position.HIDDEN) return;
-                if (result.requireTargetFilter && !result.requireTargetFilter(zone.card)) return;
-                const targets = [...(context.targets ?? [])];
-                targets[targetIndex] = target;
-                visit({ ...context, target: targets[0], targets }, depth + 1);
-            });
-        } else if (result.requireHandSelection && context.handIndex === undefined) {
-            const req = result.requireHandSelection;
-            const changedHand = result.newState.players[req.playerIndex].hand.map(card => card.instanceId).join('|')
-                !== state.players[req.playerIndex].hand.map(card => card.instanceId).join('|');
-            result.newState.players[req.playerIndex].hand.forEach((c, handIndex) => {
-                if (!req.filter || req.filter(c)) visit({ ...context, handIndex, ...(changedHand ? { handSelectionId: c.instanceId } : {}) }, depth + 1);
-            });
-        } else if (result.requirePeekSelection && context.peekIndex === undefined) {
-            const req = result.requirePeekSelection;
-            (req.cards ?? state.players[req.playerIndex].hand).forEach((_c, peekIndex) => visit({ ...context, peekIndex }, depth + 1));
-        } else if (result.requireShuffleSelection && !context.shuffleCardIds) {
-            const req = result.requireShuffleSelection;
-            const cardIds = multiSelectionCards(state, req).map(card => card.instanceId);
-            const counts = req.upTo ? Array.from({ length: Math.min(req.count, cardIds.length) + 1 }, (_, index) => index) : [req.count];
-            counts.forEach(count => combinations(cardIds, count).forEach(shuffleCardIds => visit({ ...context, shuffleCardIds }, depth + 1)));
-        } else if (result.requireLevelTribute && !context.materialIds) {
-            levelTributeChoices(state, result.requireLevelTribute).forEach(materialIds => visit({ ...context, materialIds }, depth + 1));
-        } else if (result.requireReserveSelection && context.reserveIndex === undefined) {
-            const req = result.requireReserveSelection;
-            state.players[req.playerIndex].reserve.forEach((card, reserveIndex) => {
-                if (req.filter(card)) visit({ ...context, reserveIndex }, depth + 1);
-            });
-        } else if (result.requireEffectTribute && !context.tributeIndices) {
-            const req = result.requireEffectTribute;
-            const indices = state.players[req.playerIndex].pawnZones.flatMap((z, i) => z && (!req.filter || req.filter(z.card)) ? [i] : []);
-            combinations(indices, req.count).forEach(tributeIndices => visit({ ...context, tributeIndices }, depth + 1));
-        } else if (result.requireDiscardSelection) {
-            const req = result.requireDiscardSelection;
-            (req.cards ?? result.newState.players[req.playerIndex].discard).forEach((c, discardIndex) => {
-                if (!req.filter(c)) return;
-                const discardCardIds = [...(context.discardCardIds ?? [])];
-                if (req.selectionIndex !== undefined) discardCardIds[req.selectionIndex] = c.instanceId;
-                visit({ ...context, ...(req.selectionIndex === undefined ? { discardIndex } : { discardCardIds }) }, depth + 1);
-            });
-        } else if (result.requireDeckSelection && context.deckIndex === undefined) {
-            const req = result.requireDeckSelection;
-            state.players[req.playerIndex].deck.forEach((c, deckIndex) => {
-                if (req.filter(c)) visit({ ...context, deckIndex }, depth + 1);
-            });
-        } else if (!needsChoice(result)) choices.push(context);
+        const option = effectOption(state, context, trigger);
+        if (option === 'ready') { choices.push(context); return; }
+        if (option === 'invalid') return;
+        const pick = (indices: number[], next: number, count: number) => {
+            if (choices.length >= limit || visited > 2500) return;
+            if (!count) { visit(option.select(indices), depth + 1); return; }
+            for (let i = next; i <= option.labels.length - count; i++) {
+                pick([...indices, i], i + 1, count - 1);
+                if (choices.length >= limit || visited > 2500) break;
+            }
+        };
+        for (let count = option.min; count <= option.max; count++) pick([], 0, count);
     };
     visit(resolutionContext ? { ...resolutionContext, execution: 'resolve' } : { card, playerIndex, battleAttacker: state.pendingReactions?.find(entry => entry.card.instanceId === card.instanceId && entry.trigger === trigger)?.battleAttacker }, 0);
     return choices;
@@ -417,7 +525,7 @@ export function queueEventResponses(before: GameState, after: GameState): GameSt
     refreshFieldTypes(after);
     const destructions = after.fieldDestructionEvents?.slice(before.fieldDestructionEvents?.length ?? 0);
     if (destructions?.length) after = { ...after, pendingResponse: {
-        ...after.pendingResponse, timing: after.pendingResponse?.timing ?? 'minor_action',
+        ...after.pendingResponse, timing: 'destruction',
         reason: after.pendingResponse?.reason ?? 'Cards destroyed', fieldDestructions: destructions
     } };
     if ((after.lpGainEvents?.length ?? 0) > (before.lpGainEvents?.length ?? 0)) {
