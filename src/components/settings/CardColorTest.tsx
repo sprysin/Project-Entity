@@ -10,7 +10,7 @@ import './CardColorTest.css';
 const samples = [
   { frame: 'card-token', label: 'Token / Bomb', color: '#9ca3af' },
   { frame: 'card-pawn', label: 'Main deck Pawn', color: '#eebb4f' },
-  { frame: 'card-vassal', label: 'Vassal', color: '#7c2204' },
+  { frame: 'card-vassal', label: 'Vassal', color: '#be3b3b' },
   { frame: 'card-merge', label: 'Merge', color: '#7465ec' },
   { frame: 'card-action', label: 'Action', color: '#20965b' },
   { frame: 'card-condition', label: 'Condition', color: '#d94571' },
@@ -47,11 +47,8 @@ export default function CardColorTest({ onBack }: { onBack: () => void }) {
       <div className="card-color-test__grid">
         {samples.map((sample, index) => {
           const { draft, applied } = colors[index];
-          const originalToken = sample.frame === 'card-token' && applied.toLowerCase() === sample.color;
           return <section key={sample.frame} className="card-color-test__sample" style={{
             '--test-color': applied,
-            '--test-light': originalToken ? '#30343b' : `color-mix(in srgb, ${applied} 24%, #000)`,
-            '--test-dark': originalToken ? '#191c22' : `color-mix(in srgb, ${applied} 12%, #000)`,
           } as CSSProperties} aria-labelledby={`${sample.frame}-label`}>
             <div className="card-color-test__sample-heading">
               <h2 id={`${sample.frame}-label`}>{sample.label}</h2>

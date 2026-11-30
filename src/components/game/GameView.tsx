@@ -3,11 +3,11 @@ import { canTribute, canTributeForSummon, canTargetWithEffect } from '../../game
 import React from 'react';
 import { activationPopupModes } from '../../game/responseTiming';
 import { createPortal } from 'react-dom';
-import { Attribute, CardType, Phase, Position, OpponentMode, PlaytestDebugSettings, GameState, CardTarget } from '../../types';
+import { CardType, Phase, Position, OpponentMode, PlaytestDebugSettings, GameState, CardTarget } from '../../types';
 import { useGameLogic } from '../../hooks/useGameLogic';
 import { checkActivationConditions, hasOnActivateEffect } from '../../game/cardHelpers';
 import { CardDetail } from '../cards/CardDetail';
-import { attributeColors } from '../cards/attributeColors';
+import { CardTravels } from './CardTravels';
 import { LandCardIcon } from '../icons/LandCardIcon';
 import { Pile, DeckPile, PileCounter } from './Pile';
 import { Zone } from './Zone';
@@ -30,8 +30,8 @@ import Settings from '../settings/Settings';
 import { OpeningCoin } from './OpeningCoin';
 import { CardSelectionModal } from './SelectionModals';
 import { XrayOverlay } from './XrayOverlay';
-import { fieldStats } from '../../game/cardHelpers';
-import { SummonReverb, useSummonReverb, VassalRitual } from './SummonReverb';
+import { displayPawnStats } from '../../game/cardHelpers';
+import { SummonReverb, SummonReveal, VassalRitual } from './SummonEffects';
 import { ShatterOverlay } from './ShatterOverlay';
 import type { RemoteDuel } from '../../multiplayer/protocol';
 import { OnlineEffectPrompt } from '../multiplayer/OnlineEffectPrompt';
@@ -115,7 +115,8 @@ const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, quitMessage
 type DuelBoardProps = GameViewProps & Pick<ReturnType<typeof useGameLogic>, 'state' | 'actions'> & { gameState: GameState; onSettings: () => void };
 
 const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit, onComplete, quitMessage, onSettings, initialDecks, opponentMode, debugSettings, remote }) => {
-  const summonReverbs = useSummonReverb(gameState);
+  const summonEffects = state.summonEffects;
+  const ritualFor = (instanceId?: string) => summonEffects.find(event => event.kind === 'vassal' && event.card.instanceId === instanceId);
   const [isQuitConfirmationOpen, setIsQuitConfirmationOpen] = React.useState(false);
   const [viewingLand, setViewingLand] = React.useState(false);
   const [reserveMenuOpen, setReserveMenuOpen] = React.useState(false);
@@ -146,7 +147,7 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
   const availableFieldEffects = React.useMemo(() => remote?.view.field ?? fieldActivations(gameState, viewIndex), [gameState, viewIndex, remote?.view.field]);
   const availableHandEffects = React.useMemo(() => remote?.view.hand ?? handActivations(gameState, viewIndex).map(entry => entry.card), [gameState, viewIndex, remote?.view.hand]);
   const pawnStats = React.useMemo(() => remote?.view.pawnStats ?? gameState.players.map(player =>
-    player.pawnZones.map(zone => zone ? fieldStats(gameState, zone) : undefined)), [gameState, remote?.view.pawnStats]);
+    player.pawnZones.map(zone => zone ? displayPawnStats(gameState, zone) : undefined)), [gameState, remote?.view.pawnStats]);
   const activePlayer = gameState.players[viewIndex];
   const oppIdx = (viewIndex + 1) % 2;
   const opponent = gameState.players[oppIdx];
@@ -205,6 +206,25 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
 
   const onlineChoice = remote?.view.choice;
   const targets = onlineChoice?.fieldTargets;
+  const effectPlacements = onlineChoice?.placements;
+  const localPlacement = state.pawnPlacementReq;
+  const placementPlayer = effectPlacements ? onlineChoice?.placementPlayerIndex ?? viewIndex : localPlacement?.playerIndex;
+  const placementPositions = (slot: number, occupied: boolean) => {
+    if (effectPlacements) return effectPlacements.filter(placement => placement.slot === slot).map(placement => placement.position);
+    if (!localPlacement || (localPlacement.slots ? !localPlacement.slots.includes(slot) : occupied)) return [];
+    return localPlacement.position ? [localPlacement.position] : [Position.ATTACK, Position.DEFENSE];
+  };
+  const effectPlacementMenu = (slot: number, positions: Position[]) => (
+    <ContextMenu title="Pawn position">
+      {positions.map(position => <ContextMenuButton key={position} label={position} onClick={() => {
+        if (effectPlacements && remote) {
+          if (remote.blocked) return;
+          remote.send({ type: 'choose', indices: [effectPlacements.findIndex(placement => placement.slot === slot && placement.position === position)] });
+        } else actions.handlePawnPlacement(slot, position);
+        actions.setSelectedFieldSlot(null);
+      }} tone={position === Position.ATTACK ? 'gold' : undefined} />)}
+    </ContextMenu>
+  );
   const [onlineMaterials, setOnlineMaterials] = React.useState<number[]>([]);
   React.useEffect(() => setOnlineMaterials([]), [onlineChoice?.card.instanceId, onlineChoice?.step, !!targets]);
   const onlineTargetIndex = (playerIndex: number, type: 'pawn' | 'action' | 'land', index: number) =>
@@ -341,10 +361,19 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
                 </div>
                 <div className="game-field-row game-field-row--pawns">
                   <div className="game-field-zones game-field-zones--pawns">
-                    <SummonReverb reverbs={summonReverbs.filter(event => event.playerIndex === oppIdx)} />
-                    {opponent.pawnZones.map((z, i) => (<Zone key={i} card={z} fieldStats={pawnStats[oppIdx][i]} summonRitual={<VassalRitual event={summonReverbs.find(event => event.ritual && event.instanceId === z?.card.instanceId)} />} xray={xray} type="pawn" domRef={actions.setRef(`${oppIdx}-pawn-${i}`)} isVisuallyHidden={!!z && state.visuallyDestroyedCardIds.includes(z.card.instanceId)} isSelected={state.selectedFieldSlot?.playerIndex === oppIdx && state.selectedFieldSlot?.type === 'pawn' && state.selectedFieldSlot?.index === i} isSelectable={targets ? onlineTargetIndex(oppIdx, 'pawn', i) >= 0 : checkIsSelectable(z, 'pawn', oppIdx)} onClick={() => {
+                    <SummonReverb events={summonEffects.filter(event => event.playerIndex === oppIdx)} />
+                    {opponent.pawnZones.map((z, i) => {
+                      const selected = state.selectedFieldSlot?.playerIndex === oppIdx && state.selectedFieldSlot.type === 'pawn' && state.selectedFieldSlot.index === i;
+                      const positions = placementPlayer === oppIdx ? placementPositions(i, !!z) : [];
+                      return <Zone key={i} card={z} fieldStats={pawnStats[oppIdx][i]} summonRitual={<VassalRitual event={ritualFor(z?.card.instanceId)} />} xray={xray} type="pawn" domRef={actions.setRef(`${oppIdx}-pawn-${i}`)} isVisuallyHidden={!!z && state.visuallyDestroyedCardIds.includes(z.card.instanceId)} isSelected={selected} isSelectable={targets ? onlineTargetIndex(oppIdx, 'pawn', i) >= 0 : checkIsSelectable(z, 'pawn', oppIdx)}
+                        isDropTarget={positions.length > 0}
+                        contextualActions={selected && positions.length > 0 ? effectPlacementMenu(i, positions) : undefined} onClick={() => {
                       if (chooseOnlineTarget(oppIdx, 'pawn', i)) return;
                       if (inspectDuringMovement({ playerIndex: oppIdx, type: 'pawn', index: i })) return;
+                      if (placementPlayer === oppIdx) {
+                        actions.setSelectedFieldSlot(positions.length ? { playerIndex: oppIdx, type: 'pawn', index: i } : null);
+                        return;
+                      }
                       if (xray && z?.position === Position.HIDDEN && !state.targetSelectMode) actions.setIsRightPanelOpen(true);
                       if (state.targetSelectMode === 'attack' && state.selectedFieldSlot) {
                         const hasMonsters = opponent.pawnZones.some(mz => mz !== null);
@@ -358,7 +387,8 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
                         if (checkIsSelectable(z, 'pawn', oppIdx)) actions.resolveEffect(state.pendingEffectCard, { playerIndex: oppIdx, type: 'pawn', index: i }, undefined, undefined, undefined, state.pendingTriggerType || 'activate');
                       }
                       else actions.setSelectedFieldSlot({ playerIndex: oppIdx, type: 'pawn', index: i });
-                    }} />))}
+                    }} />;
+                    })}
                   </div>
                   {pilePair(opponent, oppIdx)}
                 </div>
@@ -421,7 +451,7 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
                 </div>
                 <div className="game-field-row game-field-row--pawns">
                   <div className="game-field-zones game-field-zones--pawns">
-                    <SummonReverb reverbs={summonReverbs.filter(event => event.playerIndex === viewIndex)} />
+                    <SummonReverb events={summonEffects.filter(event => event.playerIndex === viewIndex)} />
                     {activePlayer.pawnZones.map((z, i) => {
                       const selected = isSelectedZone('pawn', i);
                       const canChangePosition = canChangePawnPosition(gameState, viewIndex, i);
@@ -429,9 +459,9 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
                       const attackReady = canPawnAttack(i);
                       const selectedCardCanTributeSummon = selectedCard?.type === CardType.PAWN && selectedCard.level >= 5;
                       const canChooseSummonMethod = selectedPawnCanSummon && (!z || selectedCardCanTributeSummon);
-                      const placements = onlineChoice?.placements;
-                      const choosingEffectPlacement = !!placements || state.pawnPlacementReq?.playerIndex === viewIndex;
-                      const effectPlacementAvailable = placements ? placements.some(p => p.slot === i) : state.pawnPlacementReq?.slots ? state.pawnPlacementReq.slots.includes(i) : !z;
+                      const choosingEffectPlacement = placementPlayer === viewIndex;
+                      const positions = choosingEffectPlacement ? placementPositions(i, !!z) : [];
+                      const effectPlacementAvailable = positions.length > 0;
                       const showEffectPlacementMenu = choosingEffectPlacement && selected && effectPlacementAvailable;
                       const showHandSummonMenu = selected && !z && !!handSummonCard;
                       const mergePlacementAvailable = !!mergePlacement && (!z || mergePlacement.materialIds.includes(z.card.instanceId));
@@ -442,7 +472,7 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
                         gameState.currentPhase === Phase.BATTLE
                       );
                       return <Zone key={i} card={z} fieldStats={pawnStats[viewIndex][i]} type="pawn" domRef={actions.setRef(`${viewIndex}-pawn-${i}`)}
-                        summonRitual={<VassalRitual event={summonReverbs.find(event => event.ritual && event.instanceId === z?.card.instanceId)} />}
+                        summonRitual={<VassalRitual event={ritualFor(z?.card.instanceId)} />}
                         isVisuallyHidden={!!z && state.visuallyDestroyedCardIds.includes(z.card.instanceId)}
                         isSelected={selected}
                         isTributeSelected={targets ? onlineMaterials.includes(onlineTargetIndex(viewIndex, 'pawn', i)) : state.tributeSelection.includes(i)}
@@ -452,9 +482,7 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
                         contextualActions={showMergeSummonMenu ? <ContextMenu title="Merge summon position">
                           <ContextMenuButton label="Attack" onClick={() => actions.confirmMergeSummon(i, Position.ATTACK)} tone="gold" />
                           <ContextMenuButton label="Defense" onClick={() => actions.confirmMergeSummon(i, Position.DEFENSE)} />
-                        </ContextMenu> : showEffectPlacementMenu ? <ContextMenu title="Pawn position">
-                          {(placements ? placements.filter(p => p.slot === i).map(p => p.position) : state.pawnPlacementReq?.position ? [state.pawnPlacementReq.position] : [Position.ATTACK, Position.DEFENSE]).map(position => <ContextMenuButton key={position} label={position} onClick={() => { if (placements && remote) remote.send({ type: 'choose', indices: [placements.findIndex(p => p.slot === i && p.position === position)] }); else actions.handlePawnPlacement(i, position); actions.setSelectedFieldSlot(null); }} tone={position === Position.ATTACK ? 'gold' : undefined} />)}
-                        </ContextMenu> : showHandSummonMenu ? <ContextMenu title="Special summon position">
+                        </ContextMenu> : showEffectPlacementMenu ? effectPlacementMenu(i, positions) : showHandSummonMenu ? <ContextMenu title="Special summon position">
                           <ContextMenuButton label="Attack" onClick={() => actions.confirmHandSummon(i, Position.ATTACK)} tone="gold" />
                           <ContextMenuButton label="Defense" onClick={() => actions.confirmHandSummon(i, Position.DEFENSE)} />
                         </ContextMenu> : showHandMenu ? <ContextMenu title="Choose summon method">
@@ -573,35 +601,7 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
           </div>
 
           {/* Render Active Animations (Flying Cards, Vortices, Floating Texts, Shatters) */}
-          {state.cardMotions.map(motion => (
-            <div key={motion.id} className={`card-travel ${motion.mergeMaterial ? 'card-travel--merge-material' : ''} ${motion.ritual ? 'card-travel--ritual' : ''} ${motion.deckFlipDelay !== undefined ? 'card-travel--deck-insertion' : ''} ${motion.activation ? 'card-travel-activation' : ''}`}
-              onAnimationEnd={event => { if (event.target === event.currentTarget && ['card-zone-travel', 'vassal-card-travel', 'merge-material-travel'].includes(event.animationName)) state.finishMotion(motion.id); }}
-              style={{
-                left: (motion.from.left - (arenaBounds?.left ?? 0)) / arenaScale,
-                top: (motion.from.top - (arenaBounds?.top ?? 0)) / arenaScale,
-                width: motion.to.width / arenaScale, height: motion.to.height / arenaScale,
-                animationDelay: `${motion.delay ?? 0}ms`, animationDuration: `${motion.duration ?? 490}ms`,
-                '--travel-x': `${(motion.to.left - motion.from.left) / arenaScale}px`,
-                '--travel-y': `${(motion.to.top - motion.from.top) / arenaScale}px`,
-                '--travel-scale-x': motion.from.width / motion.to.width,
-                '--travel-scale-y': motion.from.height / motion.to.height,
-                '--from-rotation': `${motion.fromRotation}deg`,
-                '--to-rotation': `${motion.rotation}deg`,
-                '--bomb-flip-delay': `${motion.deckFlipDelay ?? 0}ms`,
-                '--material-color': attributeColors[motion.card.attribute ?? Attribute.NORMAL],
-                '--merge-duration': `${motion.duration ?? 0}ms`,
-              } as React.CSSProperties}>
-              <div className="card-travel-face w-full h-full">
-                {motion.deckFlipDelay !== undefined ? <div className="bomb-deck-flip" onAnimationEnd={event => {
-                  if (event.target === event.currentTarget && event.animationName === 'bomb-deck-flip') state.finishMotion(motion.id);
-                }}>
-                  <div className="bomb-deck-flip__front"><CardDetail card={motion.card} className="w-full h-full" /></div>
-                  <div className="bomb-deck-flip__back card-back" />
-                </div> : motion.hidden ? <div className="card-back w-full h-full" /> : <CardDetail card={motion.card} className="w-full h-full" />}
-                {motion.mergeMaterial && <span className="merge-material-color" aria-hidden="true" />}
-              </div>
-            </div>
-          ))}
+          <CardTravels motions={state.cardMotions} origin={arenaBounds} scale={arenaScale} onFinish={state.finishMotion} />
 
           {createPortal(<ShatterOverlay effects={state.shatterEffects} />, document.body)}
 
@@ -615,12 +615,8 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
                 onClick={() => remote.send({ type: 'choose', indices: onlineMaterials })}>
                 Sacrifice [{onlineMaterials.length}/{onlineChoice.min}]
               </button>}
-              {onlineChoice.canGoBack && <button type="button" className="duel-prompt__secondary" disabled={remote.blocked}
-                onClick={() => remote.send({ type: 'previousChoice' })}>Back</button>}
-              {onlineChoice.canCancel && <button type="button" className="duel-prompt__secondary" disabled={remote.blocked}
-                onClick={() => remote.send({ type: 'cancelChoice' })}>Cancel</button>}
             </>} />
-          {remote && !gameState.winner && <OnlineEffectPrompt remote={remote} />}
+          {remote && !gameState.winner && !summonEffects.length && <OnlineEffectPrompt remote={remote} />}
         </div>
 
         <GameSidebar viewerIndex={viewIndex} xray={xray} gameState={gameState} selectedCard={selectedCard} inspectedCard={state.inspectedPileCard} selectedFieldSlot={state.selectedFieldSlot} isOpen={state.isRightPanelOpen} setIsOpen={actions.setIsRightPanelOpen} />
@@ -647,6 +643,7 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
         deckName={activePlayer.deckName ?? (viewIndex === 0 ? initialDecks?.[0]?.name : initialDecks?.[1]?.name) ?? 'Random test deck'}
       />
       </div>
+      {!gameState.winner && <SummonReveal events={summonEffects} />}
       {gameState.winner && (remote
         ? <WinnerModal gameState={gameState} winnerIndex={remote.view.winnerSeat} isDefeat={remote.view.winnerSeat !== remote.seat} continueDisabled={remote.blocked}
             onQuit={() => onComplete?.(gameState)} />

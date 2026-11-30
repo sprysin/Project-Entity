@@ -90,7 +90,7 @@ export const ShuffleSelectionModal: React.FC<{
         .filter(({ zone, target }) => zone.position === Position.HIDDEN && target.playerIndex !== request.playerIndex)
         .map(({ zone }) => zone.card.instanceId) : [];
     return <CardSelectionModal
-        title={`${request.fieldScope === undefined ? `Shuffle from ${request.location}` : 'Select cards on the field'} (${selected.length}/${request.upTo ? 'up to ' : ''}${request.count})`}
+        title={`${request.purpose === 'summon' ? 'Select a card' : request.fieldScope === undefined ? `Shuffle from ${request.location}` : 'Select cards on the field'} (${selected.length}/${request.upTo ? 'up to ' : ''}${request.count})`}
         cards={choices}
         hiddenCardIds={hiddenCardIds}
         cardLabels={request.fieldScope === undefined ? undefined : choices.map(card => {
@@ -108,7 +108,7 @@ export const ShuffleSelectionModal: React.FC<{
         }}
         onConfirmMulti={indices => onConfirm(indices.map(index => choices[index].instanceId))}
         emptyLabel={`No cards in ${request.location}`}
-        confirmLabel={request.fieldScope === undefined ? 'Confirm shuffle' : 'Confirm selection'}
+        confirmLabel={request.fieldScope === undefined && !request.purpose ? 'Confirm shuffle' : 'Confirm selection'}
         searchLabel={`${request.location} selection`}
     />;
 };
@@ -121,7 +121,6 @@ interface CardSelectionModalProps {
     selectedIndex: number | null;
     onSelect: (index: number | null) => void;
     onCancel?: () => void;
-    onBack?: () => void;
     blocked?: boolean;
     onConfirm?: (index: number) => void;
     emptyLabel: string;
@@ -137,7 +136,7 @@ interface CardSelectionModalProps {
 }
 
 export const CardSelectionModal: React.FC<CardSelectionModalProps> = ({
-    title, abovePanel, prompt, cards, selectedIndex, onSelect, onCancel, onBack, blocked, onConfirm,
+    title, abovePanel, prompt, cards, selectedIndex, onSelect, onCancel, blocked, onConfirm,
     emptyLabel, confirmLabel, filter,
     selectedIndices, requiredCount, onConfirmMulti, searchLabel = 'Card selection', confirmDisabled: forcedDisabled, cardLabels, hiddenCardIds
 }) => {
@@ -151,7 +150,6 @@ export const CardSelectionModal: React.FC<CardSelectionModalProps> = ({
         abovePanel={abovePanel}
         peeking={peeking} setPeeking={setPeeking} actions={[
             ...(onCancel ? [{ label: 'Cancel', onClick: onCancel, disabled: blocked, variant: 'secondary' as const }] : []),
-            ...(onBack ? [{ label: 'Back', onClick: onBack, disabled: blocked }] : []),
             {
                 label: confirmLabel, variant: 'primary', disabled: blocked || confirmDisabled, onClick: () => onConfirmMulti
                     ? selectedIndices && onConfirmMulti(selectedIndices)

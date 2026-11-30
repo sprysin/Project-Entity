@@ -12,9 +12,7 @@ export interface DuelChoice {
     context: CardContext;
     trigger: EffectTrigger;
     option: EffectOption;
-    kind: 'voluntary' | 'reaction' | 'required' | 'chain';
     depth: number;
-    previous?: DuelChoice;
 }
 
 const still = (state: GameState): Transition => ({ state, events: [] });
@@ -25,35 +23,29 @@ export const createOnlineDuel = (decks: [SavedDeck, SavedDeck], coinWinner: Seat
     }) as Parameters<typeof createGame>[0], coinWinner);
 
 export const choiceSeat = (choice: DuelChoice) => choice.option.chooser ?? choice.context.playerIndex;
-export const canCancelChoice = (choice: DuelChoice) => choiceSeat(choice) === choice.context.playerIndex
-    && (!choice.previous || canCancelChoice(choice.previous))
-    && (choice.kind === 'voluntary' || choice.kind === 'reaction');
-export const canGoBack = (choice: DuelChoice) => !!choice.previous && choiceSeat(choice.previous) === choiceSeat(choice);
 
 export function choiceView(choice: DuelChoice | undefined, seat: Seat): EffectChoiceView | undefined {
     if (!choice || choiceSeat(choice) !== seat) return;
-    const { label, labels, min, max, cards, placements, fieldTargets, materialGroups, confirmLabel } = choice.option;
-    return { card: choice.context.card, step: choice.depth, label, labels, min, max, cards, placements, fieldTargets, materialGroups, confirmLabel, canCancel: canCancelChoice(choice), canGoBack: canGoBack(choice) };
+    const { label, labels, min, max, cards, placements, placementPlayerIndex, fieldTargets, materialGroups, confirmLabel } = choice.option;
+    return { card: choice.context.card, step: choice.depth, label, labels, min, max, cards, placements, placementPlayerIndex, fieldTargets, materialGroups, confirmLabel };
 }
 
 type EffectDecision = { transition: Transition; choice?: DuelChoice };
-function decide(state: GameState, context: CardContext, trigger: EffectTrigger, kind: DuelChoice['kind'], depth = 0): EffectDecision {
+function decide(state: GameState, context: CardContext, trigger: EffectTrigger, depth = 0): EffectDecision {
     const option = depth < 12 ? effectOption(state, context, trigger, true) : 'invalid';
     if (option === 'ready') return {
-        transition: applyCommand(state, context.playerIndex, kind === 'chain'
+        transition: applyCommand(state, context.playerIndex, context.execution === 'resolve'
             ? { type: 'chainTargets', targets: context.targets ?? [], context } : { type: 'activate', context, trigger })
     };
     if (option === 'invalid' || option.labels.length < option.min) return { transition: still(state) };
-    return { transition: still(state), choice: { context, trigger, option, kind, depth } };
+    return { transition: still(state), choice: { context, trigger, option, depth } };
 }
 
 export function selectEffectOption(state: GameState, choice: DuelChoice, indices: number[]): EffectDecision {
-    const { option, kind, trigger, depth } = choice;
+    const { option, trigger, depth } = choice;
     if (indices.length < option.min || indices.length > option.max || new Set(indices).size !== indices.length
         || indices.some(index => !Number.isInteger(index) || index < 0 || index >= option.labels.length)) return { transition: still(state) };
-    const next = decide(state, option.select(indices), trigger, kind, depth + 1);
-    if (next.choice) next.choice.previous = choice;
-    return next;
+    return decide(state, option.select(indices), trigger, depth + 1);
 }
 
 export const mandatoryReaction = (reaction: NonNullable<GameState['pendingReactions']>[number]) =>
@@ -67,12 +59,11 @@ export function beginEffect(state: GameState, seat: Seat, cardId: string): Effec
     if (state.response && state.response.priority !== seat) return { transition: still(state) };
     const reaction = !state.response ? state.pendingReactions?.[0] : undefined;
     if (reaction) return reaction.playerIndex === seat && reaction.card.instanceId === cardId
-        ? decide(state, { card: reaction.card, playerIndex: seat, battleAttacker: reaction.battleAttacker }, reaction.trigger,
-            mandatoryReaction(reaction) ? 'required' : 'reaction')
+        ? decide(state, { card: reaction.card, playerIndex: seat, battleAttacker: reaction.battleAttacker }, reaction.trigger)
         : { transition: still(state) };
     if (state.pendingHandSummons?.length || (!state.response && state.pendingResponse) || state.attackReplay) return { transition: still(state) };
     const source = [...fieldActivations(state, seat, !!state.response), ...handActivations(state, seat)].find(entry => entry.card.instanceId === cardId);
-    return source ? decide(state, { card: source.card, playerIndex: seat }, source.trigger, 'voluntary') : { transition: still(state) };
+    return source ? decide(state, { card: source.card, playerIndex: seat }, source.trigger) : { transition: still(state) };
 }
 
 export function playCommand(state: GameState, seat: Seat, command: OnlineCommand): EffectDecision {
@@ -89,7 +80,7 @@ export function playCommand(state: GameState, seat: Seat, command: OnlineCommand
     if (transition.state === state || command.type !== 'play' || command.set) return { transition };
     const card = state.players[seat].hand.find(candidate => candidate.instanceId === command.cardId);
     if (!card || isLand(card) || !cardRegistry.getEffect(card.id)?.onActivate) return { transition };
-    const afterPlay = decide(transition.state, { card, playerIndex: seat }, 'activate', 'required');
+    const afterPlay = decide(transition.state, { card, playerIndex: seat }, 'activate');
     return { transition: afterPlay.transition.state === transition.state ? transition : afterPlay.transition, choice: afterPlay.choice };
 }
 
@@ -106,7 +97,7 @@ export function nextDuelStep(state: GameState): { delay: number; run: () => Effe
         const link = state.chain?.at(-1);
         if (!link) return;
         return { delay: 80, run: () => {
-            const next = decide(state, { ...link.context, execution: 'resolve' }, link.trigger, 'chain');
+            const next = decide(state, { ...link.context, execution: 'resolve' }, link.trigger);
             if (next.choice || next.transition.state !== state) return next;
             return { transition: still(resolveChainStep({ ...state, pendingChainTarget: undefined })) };
         } };

@@ -22,6 +22,24 @@ export const useGameAnimationEffects = (
     const previousTurn = useRef<number | null>(null);
     const soundedAttack = useRef<GameState['deferredAction']>();
     const previousDamageCount = useRef(0);
+    const presentedTargets = useRef<{ duelId?: string; count: number }>({ count: 0 });
+
+    useEffect(() => {
+        const events = gameState?.targetEvents ?? [];
+        const previous = presentedTargets.current;
+        const start = previous.duelId === gameState?.duelId && previous.count <= events.length ? previous.count : 0;
+        presentedTargets.current = { duelId: gameState?.duelId, count: events.length };
+        if (typeof document === 'undefined') return;
+        for (const target of events.slice(start)) {
+            const key = target.type === 'land' ? 'land' : `${target.playerIndex}-${target.type}-${target.index}`;
+            const element = animations.zoneRefs.current.get(key);
+            if (!element) continue;
+            const marker = document.createElement('div');
+            marker.className = 'effect-marker effect-target';
+            element.appendChild(marker);
+            schedule(() => marker.remove(), 850);
+        }
+    }, [gameState?.duelId, gameState?.targetEvents, schedule]);
 
     useEffect(() => {
         const coin = gameState?.openingCoin;

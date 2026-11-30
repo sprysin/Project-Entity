@@ -143,29 +143,7 @@
 .duel-screen--light .duel-opponent-hand::before { background: linear-gradient(#e3e5e2cf, #e3e5e200); }
 .duel-screen--light .duel-active-hand::before { background: linear-gradient(#e3e5e200, #e3e5e2cf); }
 
-/* A brief attribute-colored wave travels from a new level 8+ Pawn. */
 .game-field-zones--pawns { position: relative; }
-.summon-reverb { position: absolute; inset: 0; z-index: 25; overflow: hidden; pointer-events: none; }
-.summon-reverb__ring { position: absolute; left: var(--reverb-origin); top: 50%; width: 128px; height: 192px; border: 3px solid var(--reverb-color); border-radius: 2px; box-shadow: 0 0 22px var(--reverb-color), inset 0 0 18px var(--reverb-color); opacity: 0; animation: summon-reverb-ring .72s ease-out forwards; }
-.summon-reverb__ring--two { animation-delay: .11s; }
-.summon-reverb__ring--three { animation-delay: .22s; }
-.summon-reverb__zones { position: absolute; inset: 0; display: flex; gap: 24px; }
-.summon-reverb__zones span { width: 128px; height: 100%; flex: none; opacity: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--reverb-color) 25%, transparent), transparent); box-shadow: inset 0 0 22px var(--reverb-color); animation: summon-reverb-zone .55s ease-out var(--wave-delay) forwards; }
-@keyframes summon-reverb-ring {
-  0% { transform: translate(-50%, -50%) scale(.75); opacity: .85; }
-  100% { transform: translate(-50%, -50%) scale(6, 1.65); opacity: 0; }
-}
-@keyframes summon-reverb-zone { 0% { opacity: .55; } 100% { opacity: 0; } }
-
-/* A Contract seal opens into a circle confined to the summoned Vassal's slot. */
-.vassal-ritual { position: absolute; inset: 0; z-index: 0; pointer-events: none; color: var(--ritual-color); }
-.field-zone:has(.vassal-ritual) > [data-card-face] { z-index: 1; }
-.vassal-ritual__circle { position: absolute; width: 208px; height: 208px; left: calc(50% - 104px); top: calc(50% - 104px); overflow: visible; filter: drop-shadow(0 0 3px currentColor) drop-shadow(0 0 10px currentColor); animation: ritual-circle 1500ms ease-out both; }
-.vassal-ritual__inscription { transform-origin: 80px 80px; animation: ritual-inscription 1500ms ease-out both; }
-.vassal-ritual__draw { stroke-dasharray: 1; animation: ritual-draw 360ms ease-out both; }
-.vassal-ritual__shockwave { transform-origin: 80px 80px; opacity: 0; animation: ritual-impact 520ms ease-out var(--ritual-impact) both; }
-.card-travel.card-travel--ritual { animation-name: vassal-card-travel; transform-origin: center; filter: none; }
-.card-travel--ritual .card-travel-face { animation: none; transform: rotate(var(--to-rotation)); }
 .level-diamonds { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; padding: 5px; color: var(--duel-accent, var(--ui-gold)); }
 .level-diamonds > span {
   position: relative;
@@ -191,29 +169,6 @@
 .level-diamonds.is-overfilled { color: #ff8d83; }
 .duel-prompt__shell:has(> .duel-prompt__above-panel) { position: relative; }
 .duel-prompt__above-panel { position: absolute; bottom: 100%; left: 0; width: 100%; padding: 0 12px 14px; }
-@keyframes ritual-circle {
-  0% { opacity: 0; transform: scale(.7); }
-  24%, 54% { opacity: .95; transform: scale(1); }
-  56% { opacity: 1; transform: scale(1.08); }
-  66% { opacity: .9; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1); }
-}
-@keyframes ritual-inscription {
-  0% { transform: rotate(-25deg); }
-  30%, 56% { transform: rotate(0); }
-  100% { transform: rotate(12deg); }
-}
-@keyframes ritual-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes ritual-impact {
-  0% { opacity: .9; transform: scale(.8); }
-  100% { opacity: 0; transform: scale(1.2); }
-}
-@keyframes vassal-card-travel {
-  0%, 55% { opacity: 0; transform: translate(var(--travel-x), var(--travel-y)) scale(1.035); }
-  60% { opacity: 1; transform: translate(var(--travel-x), var(--travel-y)) scale(1.035); }
-  69.9% { opacity: 1; transform: translate(var(--travel-x), var(--travel-y)) scale(1); }
-  70%, 100% { opacity: 0; transform: translate(var(--travel-x), var(--travel-y)) scale(1); }
-}
 .card-travel.card-travel--merge-material {
   animation-name: merge-material-travel;
   animation-timing-function: ease-in-out;
@@ -256,13 +211,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .card-travel.card-travel--merge-material { display: none; }
-  .vassal-ritual__shockwave { display: none; }
   .level-diamonds > span::after { transition: none; }
-  .vassal-ritual__circle { animation: ritual-fade 1500ms ease-out both; }
-  .vassal-ritual__inscription, .vassal-ritual__draw { animation: none; }
-  .card-travel.card-travel--ritual { visibility: hidden; }
 }
-@keyframes ritual-fade { from { opacity: .65; } to { opacity: 0; } }
 
 /* The opening toss uses the same angular gold chrome without changing the coin sides. */
 .duel-screen .opening-coin { background: radial-gradient(ellipse at center, #27220fe0, #05080cf5 72%); }
@@ -318,10 +268,7 @@
 @media (prefers-reduced-motion: reduce) {
   .duel-screen .opening-coin--ai-choosing .duel-prompt__actions button:disabled { animation: none; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .summon-reverb__ring { display: none; }
-  .summon-reverb__zones span { animation: none; opacity: .16; }
-}
+
 
 /* Shared Land sits in the Reserve column, immediately left of Draw. */
 .duel-screen .game-board .phase-track { grid-template-rows: minmax(0, 1fr); position: relative; z-index: auto; transform: none; margin-left: calc(2 * var(--board-center-offset)); grid-template-columns: calc(var(--reserve-width) + var(--reserve-gap)) repeat(6, minmax(0, 1fr)); }

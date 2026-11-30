@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card, GameState } from '../../types';
 import { getDuelMvp } from '../../game/mvp';
-import { CardDetail } from '../cards/CardDetail';
+import { CardDetail, ScaledCard } from '../cards/CardDetail';
 import { DuelPrompt } from './DuelPrompt';
 import { playSound } from '../../audio';
 
@@ -102,7 +102,11 @@ export const WinnerModal: React.FC<{
                         <p className="duel-result-label">{isDefeat ? 'Opponent’s MVP' : 'MVP'}</p>
                         <div className="duel-mvp-stage">
                             <div className={`duel-mvp-card ${revealed ? 'is-revealed' : ''}`}>
-                                <div className="duel-mvp-face duel-mvp-back card-back" aria-hidden="true" />
+                                <div className="duel-mvp-face duel-mvp-back" aria-hidden="true">
+                                    <ScaledCard className="w-full h-full" baseWidth={128}>
+                                        <div className="card-back w-full h-full" />
+                                    </ScaledCard>
+                                </div>
                                 <div className="duel-mvp-face duel-mvp-front" aria-hidden={!revealed}><CardDetail card={mvp.card} className="w-full h-full" /></div>
                             </div>
                         </div>

@@ -33,8 +33,6 @@ export type RoomAction =
     | { type: 'command'; command: OnlineCommand }
     | { type: 'effect'; cardId: string }
     | { type: 'choose'; indices: number[] }
-    | { type: 'previousChoice' }
-    | { type: 'cancelChoice' }
     | { type: 'dismissPeek'; id: string };
 
 export type ServerMessage =
@@ -52,13 +50,12 @@ export interface EffectChoiceView {
     labels: string[];
     cards?: (Card | null)[];
     placements?: { slot: number; position: import('../types').Position }[];
+    placementPlayerIndex?: number;
     fieldTargets?: CardTarget[];
     materialGroups?: number[][];
     confirmLabel?: string;
     min: number;
     max: number;
-    canCancel: boolean;
-    canGoBack: boolean;
 }
 
 export interface DuelView {

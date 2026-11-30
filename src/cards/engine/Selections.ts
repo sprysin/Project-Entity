@@ -20,11 +20,13 @@ export const chooseCard = (candidates: Dynamic<readonly SelectedCard[]>, chooser
 
 /** One candidate list for effect validation, the picker, and AI enumeration. */
 export function multiSelectionCards(state: GameState, request: ShuffleSelectionRequest): Card[] {
+    const player = state.players[request.playerIndex];
     const cards = request.fieldScope !== undefined ? fieldEntries(state)
         .filter(({ target }) => request.fieldScope === 'both'
             || (target.playerIndex === request.playerIndex) === (request.fieldScope === 'active'))
         .map(({ zone }) => zone.card)
-        : cardsAtLocation(state.players[request.playerIndex], request.location, state).map(entry => entry.card);
+        : request.location === 'hand or discard' ? [...player.hand, ...player.discard]
+            : cardsAtLocation(player, request.location, state).map(entry => entry.card);
     return cards.filter(request.filter);
 }
 

@@ -2,7 +2,7 @@ import { GameState, Phase, Player, Position } from '../types';
 import { checkVictory } from './finishEffect';
 import { cardRegistry } from '../cards/CardRegistry';
 import { destroyFieldCard } from './attachments';
-import { fieldStats, canPawnAttack, canAttackDirectly, canTargetForAttack, spendCancelledAttack } from './cardHelpers';
+import { battleAttack, fieldStats, canPawnAttack, canAttackDirectly, canTargetForAttack, spendCancelledAttack } from './cardHelpers';
 
 const quote = (value: string) => `"${value}"`;
 const lpLoss = (player: Player, amount: number) => `${quote(player.name)} -${amount} LP.`;
@@ -30,7 +30,7 @@ export function resolveCombat(gameState: GameState, attackerIndex: number, targe
     const activePlayer = players[activeIndex];
     const opponent = players[opponentIndex];
     const attackingPawn = { ...activePlayer.pawnZones[attackerIndex]! };
-    const attackingAtk = fieldStats(gameState, attackingPawn).atk;
+    const attackingAtk = battleAttack(gameState, attackingPawn, targetIndex === 'direct' ? undefined : opponent.pawnZones[targetIndex]);
     let destroyedByAttacker: typeof attackingPawn.card | undefined;
     const battleDestroyed: typeof attackingPawn.card[] = [];
     const victories: { pawnId: string; target: typeof attackingPawn.card }[] = [];
@@ -119,11 +119,20 @@ export function resolveCombat(gameState: GameState, attackerIndex: number, targe
     }
     if (destroyedByAttacker) {
         const handler = cardRegistry.getEffect(attackingPawn.card.id)?.onBattleDestroy;
-        if (handler && activePlayer.pawnZones.some(z => z?.card.instanceId === attackingPawn.card.instanceId)) {
+        if (handler && !cardRegistry.getEffect(attackingPawn.card.id)?.battleDestroyReaction
+            && activePlayer.pawnZones.some(z => z?.card.instanceId === attackingPawn.card.instanceId)) {
             next.pendingTriggers = [...(next.pendingTriggers ?? []), {
                 context: { card: attackingPawn.card, playerIndex: activeIndex, destroyedCard: destroyedByAttacker },
                 trigger: 'battle_destroy'
             }];
+        }
+    }
+    for (const { pawnId, target } of victories) {
+        const playerIndex = players.findIndex(player => player.pawnZones.some(zone => zone?.card.instanceId === pawnId));
+        if (playerIndex < 0) continue;
+        const card = players[playerIndex].pawnZones.find(zone => zone?.card.instanceId === pawnId)!.card;
+        if (cardRegistry.getEffect(card.id)?.battleDestroyReaction) {
+            next.pendingReactions = [...(next.pendingReactions ?? []), { card, playerIndex, trigger: 'battle_destroy', destroyedCard: target }];
         }
     }
     const rewards = (next.battleRewards ?? []).filter(reward => reward.turn === next.turnNumber);

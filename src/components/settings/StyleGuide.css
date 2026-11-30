@@ -526,23 +526,72 @@
   margin-top: auto;
 }
 
+.style-guide__summon-stage {
+  display: flex;
+  justify-content: safe center;
+  overflow: auto;
+  margin-top: 24px;
+  padding: 64px 32px;
+  border: 1px solid #45413a;
+  background: radial-gradient(ellipse at center, #27231a, #101114 74%);
+}
+
+.style-guide__summon-stage .game-field-zones { flex: none; }
+.style-guide__summon-stage .field-zone { cursor: default; }
+
+.style-guide__summon-stage--merge .field-zone--occupied > [data-card-face] {
+  animation: guide-summon-arrival 180ms ease-out var(--guide-summon-impact) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .style-guide__summon-stage--merge .card-travel--merge-material {
+    display: block;
+    animation-name: guide-material-fade;
+  }
+
+  .style-guide__summon-stage--merge .card-travel-face { animation: none; }
+  .style-guide__summon-stage--merge .merge-material-color { display: none; }
+  .style-guide__summon-stage--merge .field-zone--occupied > [data-card-face] { animation-name: guide-summon-fade; }
+}
+
+@keyframes guide-material-fade {
+  0%, 80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes guide-summon-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes guide-summon-arrival {
+  from { opacity: 0; transform: scale(1.03); }
+  to { opacity: 1; transform: scale(1); }
+}
+
 .style-guide__cards {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 18px;
 }
 
-.style-guide__cards>button {
+.style-guide__cards > div {
   min-width: 0;
+}
+
+.style-guide__cards > div > button:first-child {
+  width: 100%;
   text-align: left;
 }
 
-.style-guide__cards.style-guide__cards--beta {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
-  max-width: 1014px;
+.style-guide__artwork-button {
+  width: 100%;
+  margin-top: 8px;
+  padding-inline: 8px;
+  white-space: normal;
 }
 
-.style-guide__cards>button>span {
+.style-guide__cards > div > button > span {
   display: block;
   margin-top: 12px;
   color: #a4b1c0;
@@ -657,372 +706,10 @@
   }
 }
 
-
-
-
 @font-face {
   font-family: 'Nippo Medium';
   src: url('../../assets/fonts/nippo/Nippo-Medium.otf') format('opentype');
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-}
-
-.style-guide__test-toggles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.style-guide__test-toggle {
-  justify-content: space-between;
-  min-width: 160px;
-  gap: 20px;
-}
-
-.style-guide__test-toggle>span {
-  font-variant-numeric: tabular-nums;
-}
-
-.style-guide__settings-preview {
-  padding: 28px 32px;
-  border: 1px solid var(--page-border);
-  background: #0b0c0e;
-}
-
-.style-guide__settings-preview>.settings-panel {
-  margin-top: 24px;
-}
-
-.style-guide__settings-preview>.style-guide__feedback:empty {
-  padding: 0;
-}
-
-.style-guide__settings-preview>.style-guide__feedback:not(:empty) {
-  margin-top: 16px;
-}
-
-/* Test UI colors for muted text, panels, and the grid. */
-.style-guide[data-test-palette="true"] {
-  --test-black: var(--ui-background);
-  --test-gold: var(--ui-gold);
-  --test-silver: var(--ui-silver);
-  --test-ink: var(--ui-text);
-  --test-muted: #bcbdb8;
-  --test-panel: #1b1e22;
-  --test-rule: color-mix(in srgb, var(--test-silver) 44%, transparent);
-  --page-grid-row-color: color-mix(in srgb, var(--ui-gold) 2.35%, transparent);
-  --page-grid-column-color: color-mix(in srgb, var(--ui-gold) 1.96%, transparent);
-  --test-cut: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
-  color: var(--test-ink);
-
-  &>.entity-topbar .page-brand__copy strong {
-    color: var(--test-ink);
-  }
-
-  &>.entity-topbar .page-brand__copy small {
-    color: var(--test-muted);
-  }
-
-  &>.style-guide__body>.settings-header h1 {
-    color: var(--test-ink);
-  }
-
-  &>.style-guide__body>.settings-header h1 em {
-    color: var(--test-gold);
-  }
-
-  & .style-guide__test-toggle {
-    border-color: var(--test-rule);
-    background: linear-gradient(105deg, #35383b, #1a1d21 75%);
-    color: var(--test-ink);
-  }
-
-  & .style-guide__test-toggle[aria-pressed="true"]>span {
-    color: var(--test-gold);
-  }
-
-  & .style-guide__nav button {
-    border-color: transparent;
-    border-bottom-color: #85888a38;
-    color: var(--test-muted);
-  }
-
-  & .style-guide__nav button:hover {
-    background: var(--test-panel);
-    color: var(--test-ink);
-  }
-
-  & .style-guide__nav button[aria-selected="true"] {
-    border-color: #a88952;
-    background: linear-gradient(105deg, #432f1a, #211e1d 75%);
-    color: var(--test-ink);
-  }
-
-  & :is(.style-guide__nav button, .style-guide__test-toggle):focus-visible {
-    outline-color: var(--test-gold);
-  }
-}
-
-.style-guide__content[data-test-examples="true"] {
-  color: var(--test-ink);
-  caret-color: var(--test-ink);
-
-  & :focus-visible {
-    outline-color: var(--test-gold);
-  }
-
-  & ::selection {
-    background: var(--test-gold);
-    color: #21191e;
-  }
-
-  & .style-guide__section>header h2 {
-    color: var(--test-gold);
-  }
-
-  & .style-guide__section h3:not(:where(.card-title-box *)) {
-    color: var(--test-ink);
-  }
-
-  & :is(.style-guide__section > header p, .style-guide__direction p, .style-guide__note, .style-guide__rules p, .style-guide__type-row p, .style-guide__palette figcaption p, .style-guide__scroll-vertical p) {
-    color: var(--test-muted);
-  }
-
-  & :is(.style-guide__section code, .style-guide__source, .style-guide__swatches figcaption, .style-guide__cards > button > span, .style-guide__icons > span, .style-guide__scroll-horizontal span) {
-    color: var(--test-muted);
-  }
-
-  & :is(.style-guide__rules > section, .style-guide__type-row) {
-    border-color: #45494a;
-  }
-
-  & .style-guide__swatches figure>span {
-    border-color: var(--test-rule);
-  }
-
-  & .style-guide__cards>button>span {
-    border-color: var(--test-rule);
-  }
-
-
-  & .style-guide__settings-preview {
-    border-color: var(--test-rule);
-    border-top-color: var(--ui-gold-border);
-    background: linear-gradient(112deg, #2d261c, #14171d 62%);
-  }
-
-  & .settings-heading h1 {
-    color: var(--test-ink);
-  }
-
-  & .settings-heading h1 em {
-    color: var(--test-gold);
-  }
-
-  & .settings-header {
-    border-color: var(--test-rule);
-  }
-
-  & :is(.settings-panel, .style-guide__scroll-examples > div, .style-guide__feedback) {
-    border-color: var(--test-rule);
-    background: var(--test-panel);
-  }
-
-  & .settings-panel {
-    border-top-color: #a5a6a080;
-  }
-
-  & .settings-row {
-    border-bottom-color: #4a4d4e;
-  }
-
-  & :is(.settings-copy label, .settings-copy h2) {
-    color: var(--test-ink);
-  }
-
-  & .settings-copy p {
-    color: var(--test-muted);
-  }
-
-  & :is(.settings-text-input, .settings-switch, .settings-toggle) {
-    border-color: #777e7a;
-    background: #2d3133;
-    color: var(--test-ink);
-  }
-
-  & .settings-text-input {
-    caret-color: var(--test-ink);
-  }
-
-  & .settings-volume input {
-    accent-color: #d2a85e;
-  }
-
-  & :is(.settings-volume output, .settings-switch > span) {
-    color: var(--test-ink);
-  }
-
-  & :is(.settings-switch:has(:checked), .settings-toggle:checked) {
-    border-color: #a88952;
-    background: #362b20;
-  }
-
-  & .settings-toggle:checked::before {
-    background: var(--test-gold);
-  }
-
-  & :is(.settings-switch:has(:checked) > span, .settings-volume output) {
-    color: var(--test-gold);
-  }
-
-  & .style-guide__feedback {
-    color: var(--test-muted);
-  }
-
-  & :is(.settings-actions > .settings-save, .deck-primary, .catalog-filters__search) {
-    border-color: #edcc86;
-    background: linear-gradient(110deg, #ebcb88, #c69b52);
-    color: #23190d;
-  }
-
-  & :is(.deck-secondary, .page-back-button, .deck-icon-button, .catalog-pagination button, .catalog-filters > button, .catalog-filters__close, .catalog-filters__clear) {
-    border-color: var(--test-rule);
-    background: linear-gradient(115deg, #34383c, #1a1d21 76%);
-    color: var(--test-ink);
-  }
-
-  & .catalog-filters__menu {
-    border-color: var(--test-rule);
-    background: var(--test-panel);
-    color: var(--test-ink);
-  }
-
-  & .catalog-filters__tabs button[aria-selected="true"] {
-    border-color: #a88952;
-    color: var(--test-gold);
-  }
-
-  & .style-guide__context>div {
-    border-color: #a88952;
-    background: var(--test-panel);
-  }
-}
-
-.style-guide[data-test-palette="true"] {
-  background-color: var(--test-black);
-  background-image:
-    radial-gradient(ellipse at 100% 0%, #33241a, transparent 55%),
-    var(--page-grid-rows),
-    var(--page-grid-columns);
-
-  &>.entity-topbar .page-brand__copy small {
-    font-size: 13px;
-    font-weight: 700;
-  }
-
-  &>.entity-topbar .page-back-button {
-    font-size: 13px;
-  }
-
-  & .style-guide__test-toggle {
-    min-height: 44px;
-    border-radius: 0;
-    font-size: 14px;
-  }
-
-  & .style-guide__nav button {
-    font-size: 15px;
-  }
-
-  & :is(.style-guide__nav button[aria-selected="true"], .style-guide__test-toggle) {
-    clip-path: var(--test-cut);
-  }
-
-  & :is(.style-guide__nav button[aria-selected="true"], .style-guide__test-toggle):focus-visible {
-    outline-offset: -5px;
-  }
-}
-
-[data-test-palette="true"] .style-guide__content[data-test-examples="true"] {
-  color-scheme: dark;
-
-  & :focus-visible {
-    outline: 2px solid var(--test-gold);
-    outline-offset: 3px;
-  }
-
-  & .style-guide__section>header h2 {
-    font-size: 28px;
-  }
-
-  & .style-guide__section h3:not(:where(.card-title-box *)) {
-    font-size: 19px;
-  }
-
-  & :is(.style-guide__section > header p, .style-guide__direction p, .style-guide__note, .style-guide__rules p, .style-guide__type-row p, .style-guide__palette figcaption p, .style-guide__scroll-vertical p) {
-    font-size: 16px;
-    font-weight: 400;
-    line-height: 1.6;
-  }
-
-  & :is(.style-guide__section code, .style-guide__source, .style-guide__swatches figcaption, .style-guide__cards > button > span, .style-guide__icons > span, .style-guide__scroll-horizontal span) {
-    font-size: 15px;
-  }
-
-  & .style-guide__cards>button>span {
-    border-top: 1px solid var(--test-rule);
-    padding: 8px 0;
-  }
-
-  & :is(.settings-copy label, .settings-copy h2, .settings-text-input, .settings-volume output, .settings-switch > span) {
-    font-size: 18px;
-  }
-
-  & .settings-copy p {
-    font: 400 16px/1.55 var(--font-card-text);
-  }
-
-  & .settings-text-input {
-    font-weight: 600;
-  }
-
-  & .style-guide__feedback {
-    font: 400 16px/1.5 var(--font-card-text);
-  }
-
-  & :is(.settings-actions > .settings-save, .deck-primary, .catalog-filters__search) {
-    border-radius: 0;
-    clip-path: var(--test-cut);
-    box-shadow: none;
-    font-size: 15px;
-  }
-
-  & :is(.deck-secondary, .page-back-button, .deck-icon-button, .catalog-pagination button, .catalog-filters > button, .catalog-filters__close, .catalog-filters__clear) {
-    border-radius: 0;
-    font-size: 14px;
-  }
-
-  & :is(.settings-save, .deck-primary, .deck-secondary, .page-back-button, .deck-icon-button, .catalog-pagination button, .catalog-filters > button):hover:not(:disabled) {
-    filter: brightness(1.2);
-  }
-
-  & :is(.settings-save, .deck-primary, .catalog-filters__search, .page-back-button):focus-visible {
-    outline-offset: -5px;
-  }
-
-  & .style-guide__context button {
-    font-size: 12px;
-  }
-}
-
-@media (max-width: 1050px) {
-  .style-guide__settings-preview .settings-row {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-
-  .style-guide__settings-preview .settings-header {
-    flex-wrap: wrap;
-  }
 }

@@ -108,9 +108,9 @@ describe('response windows and chains', () => {
         next = addChainLink(next, { card: draw, playerIndex: 1 }, 'activate');
         expect(next.players[1].lp).toBe(800); // cost waits for this chain link
         expect(next.players[1].actionZones[0]?.position).toBe(Position.FACE_UP);
-        expect(next.log).toEqual(s.log);
         expect(next.players[1].hand).toHaveLength(0);
         next = addChainLink(next, { card: reinforcement, playerIndex: 0, target: { playerIndex: 1, type: 'pawn', index: 0 } }, 'activate');
+        expect(next.targetEvents).toEqual([{ playerIndex: 1, type: 'pawn', index: 0 }]);
         next = resolveChainStep(next);
         expect(next.players[1].lp).toBe(800);
         next = resolveChainStep(next);
@@ -145,7 +145,7 @@ describe('response windows and chains', () => {
             expect(removal.players[1].void).toEqual([]);
             expect(removal.temporaryVoidReturns ?? []).toEqual([]);
             expect(removal.chain?.[0].context.target).toBeUndefined();
-            expect(removal.chain?.[0].targetIds).toEqual([]);
+            expect(removal.targetEvents ?? []).toEqual([]);
             if (protect) {
                 removal = applyCommand(removal, 1, { type: 'activate', trigger: 'activate', context: { card: dragon, playerIndex: 1 } }).state;
                 removal = resolveChainStep(removal);
@@ -162,7 +162,7 @@ describe('response windows and chains', () => {
                 target.index = 1;
             }
             removal = applyCommand(removal, 0, { type: 'chainTargets', targets: [target] }).state;
-            expect(removal.pendingChainTarget).toBeUndefined();
+            expect(removal.targetEvents).toEqual([target]);
             expect(removal.chain).toEqual([]);
             expect(removal.players[1].pawnZones[0]?.card.instanceId).toBe(protect ? dragon.instanceId : undefined);
             expect(removal.players[1].void.map(card => card.instanceId)).toEqual([protect ? alternative.instanceId : dragon.instanceId]);

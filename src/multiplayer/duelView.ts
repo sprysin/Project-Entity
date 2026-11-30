@@ -1,6 +1,6 @@
 import { canAttack, canPlayCard, type GameEvent } from '../game/engine';
 import { fieldActivations, handActivations } from '../game/chains';
-import { canAttackDirectly, canTargetForAttack, fieldStats } from '../game/cardHelpers';
+import { canAttackDirectly, canTargetForAttack, displayPawnStats } from '../game/cardHelpers';
 import { CardType, Position, type Card, type GameState, type PlacedCard, type Player } from '../types';
 import type { DuelView, EffectChoiceView, Seat } from './protocol';
 
@@ -106,7 +106,7 @@ export function duelView(
         players, duelId: state.duelId, activePlayerIndex: state.activePlayerIndex, currentPhase: state.currentPhase, turnNumber: state.turnNumber,
         winner: winner === null ? state.winner : names[winner], isDraw: state.isDraw, resultReason: state.resultReason,
         openingCoin: state.openingCoin, drawProgress: state.drawProgress, pendingEffects: [], landStack: state.landStack,
-        response, resolvingChain: state.resolvingChain,
+        response, resolvingChain: state.resolvingChain, targetEvents: state.targetEvents,
         chain: state.chain?.map(link => ({ trigger: link.trigger, context: { card: link.context.card, playerIndex: link.context.playerIndex } })),
         deferredAction: state.deferredAction?.kind === 'attack'
             ? { ...state.deferredAction, targetId: fieldAliases.get(state.deferredAction.targetId) ?? state.deferredAction.targetId } : state.deferredAction,
@@ -130,7 +130,7 @@ export function duelView(
         plays: mine.hand.filter(card => state.activePlayerIndex === viewer && canPlayCard(state, card)).map(card => card.instanceId),
         directAttacks: mine.pawnZones.flatMap((zone, index) => zone && canAttack(state, viewer, index) && canAttackDirectly(state, viewer, zone.card) ? [index] : []),
         attackTargets,
-        pawnStats: state.players.map((player, index) => player.pawnZones.map(zone => zone && (zone.position !== Position.HIDDEN || index === viewer) ? fieldStats(state, zone) : null)),
+        pawnStats: state.players.map((player, index) => player.pawnZones.map(zone => zone && (zone.position !== Position.HIDDEN || index === viewer) ? displayPawnStats(state, zone) : null)),
         events: events.flatMap(event => exposed.has(event.card.instanceId) ? [event] : []),
     };
 }

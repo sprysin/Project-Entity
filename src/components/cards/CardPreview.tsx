@@ -20,7 +20,7 @@ export function CardDescription({ card, onClose }: { card: CardDefinition; onClo
   </div>;
 }
 
-export function CardPreview({ card, packColor, onClose, showOriginalStats, betaLayout }: { card: CardDefinition; packColor?: string; onClose: () => void; showOriginalStats?: boolean; betaLayout?: boolean }) {
+export function CardPreview({ card, packColor, onClose, showOriginalStats, legacyLayout, artworkUrl }: { card: CardDefinition; packColor?: string; onClose: () => void; showOriginalStats?: boolean; legacyLayout?: boolean; artworkUrl?: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
@@ -30,7 +30,7 @@ export function CardPreview({ card, packColor, onClose, showOriginalStats, betaL
   const dismissOutside = (event: React.MouseEvent) => { if (event.target === event.currentTarget) onClose(); };
   return <dialog className="shop-inspector" ref={dialog} style={tone(packColor ?? rarityColor(card.rarity))} onCancel={onClose} onClick={dismissOutside} aria-label={card.name}>
     <div className="shop-inspector__layout" onClick={dismissOutside}>
-      <div className="shop-inspector__card" style={tone(rarityColor(card.rarity))}><CardDetail card={asCard(card)} showOriginalStats={showOriginalStats} betaLayout={betaLayout} /></div>
+      <div className="shop-inspector__card" style={tone(rarityColor(card.rarity))}><CardDetail card={asCard(card)} showOriginalStats={showOriginalStats} legacyLayout={legacyLayout} artworkUrl={artworkUrl} /></div>
       <CardDescription card={card} onClose={onClose} />
     </div>
   </dialog>;

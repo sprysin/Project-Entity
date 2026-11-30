@@ -11,7 +11,7 @@ import { levelTributeCandidates, levelTributeChoices } from './levelTributes';
 import { needsChoice } from '../cards/engine/Builder';
 import { multiSelectionCards } from '../cards/engine/Selections';
 import { notifyPawnSummoned } from './summonReactions';
-import { queueRevealedSwitches } from './switches';
+import { queuePositionReactions } from './switches';
 
 export function runEffect(state: GameState, context: CardContext, trigger: EffectTrigger): EffectResult {
     context = { ...context, battleDamage: context.battleDamage ?? state.response?.battleDamage, lpGain: context.lpGain ?? state.response?.lpGain, fieldDestructions: context.fieldDestructions ?? state.response?.fieldDestructions };
@@ -30,13 +30,16 @@ export function runEffect(state: GameState, context: CardContext, trigger: Effec
     const effect = cardRegistry.getEffect(context.card.id);
     context = { ...context, battleAttacker: context.battleAttacker ?? state.pendingReactions?.find(entry => entry.card.instanceId === context.card.instanceId && entry.trigger === trigger)?.battleAttacker };
     if (trigger === 'battle_destroy') {
-        if (!context.destroyedCard || context.execution === 'costs' || context.execution === 'reserve') return { newState: state };
-        return effect?.onBattleDestroy?.(state, { ...context, destroyedCard: context.destroyedCard }) ?? { newState: state };
+        const destroyedCard = state.pendingReactions?.find(entry => entry.card.instanceId === context.card.instanceId
+            && entry.playerIndex === context.playerIndex && entry.trigger === trigger)?.destroyedCard ?? context.destroyedCard;
+        if (!destroyedCard || context.execution === 'costs' || context.execution === 'reserve') return { newState: state };
+        return effect?.onBattleDestroy?.(state, { ...context, destroyedCard }) ?? { newState: state };
     }
     const fn = trigger === 'hand_activate' ? effect?.onHandActivate
         : trigger === 'hand_return' ? effect?.onHandReturn
         : trigger === 'summon' ? effect?.onSummon
         : trigger === 'switch' ? effect?.onSwitch
+        : trigger === 'position_changed' ? effect?.onPositionChanged
         : trigger === 'destroyed' ? effect?.onDestroyed
         : trigger === 'battle_destroyed' ? effect?.onBattleDestroyed
         : trigger === 'attack_completed' ? effect?.onAttackCompleted
@@ -62,6 +65,7 @@ export interface EffectOption {
     labels: string[];
     cards?: (Card | null)[];
     placements?: { slot: number; position: Position }[];
+    placementPlayerIndex?: number;
     fieldTargets?: CardTarget[];
     materialGroups?: number[][];
     confirmLabel?: string;
@@ -96,7 +100,7 @@ export function effectOption(state: GameState, context: CardContext, trigger: Ef
         const placements = result.newState.players[request.playerIndex].pawnZones.flatMap((zone, slot) =>
             (request.slots ? request.slots.includes(slot) : !zone)
                 ? (request.position ? [request.position] : [Position.ATTACK, Position.DEFENSE]).map(position => ({ slot, position })) : []);
-        return { placements, chooser: request.playerIndex, ...choose('Choose a Pawn slot', placements, placement => `Slot ${placement.slot + 1} · ${placement.position}`, placement => {
+        return { placements, placementPlayerIndex: request.playerIndex, ...choose('Choose a Pawn slot', placements, placement => `Slot ${placement.slot + 1} · ${placement.position}`, placement => {
             if (request.placementIndex === undefined) return { ...context, pawnPlacement: placement };
             const pawnPlacements = [...(context.pawnPlacements ?? [])];
             pawnPlacements[request.placementIndex] = placement;
@@ -151,7 +155,7 @@ export function effectOption(state: GameState, context: CardContext, trigger: Ef
         const req = result.requireShuffleSelection;
         const field = fieldEntries(state);
         const candidates = multiSelectionCards(state, req);
-        return { ...multi('Choose cards', candidates, card => {
+        return { ...multi(req.purpose === 'summon' && req.count === 1 ? 'Choose Pawn' : 'Choose cards', candidates, card => {
             const entry = field.find(({ zone }) => zone.card.instanceId === card.instanceId);
             return entry ? describeField(entry.zone, entry.target) : req.playerIndex === playerIndex || req.location === 'discard' ? card.name : 'Face-down card';
         }, req.upTo ? 0 : req.count, Math.min(req.count, candidates.length),
@@ -160,7 +164,7 @@ export function effectOption(state: GameState, context: CardContext, trigger: Ef
                 const entry = field.find(({ zone }) => zone.card.instanceId === card.instanceId);
                 return (entry ? entry.target.playerIndex === playerIndex || entry.zone.position !== Position.HIDDEN
                     : req.playerIndex === playerIndex || req.location === 'discard') ? card : null;
-            }) };
+            }), confirmLabel: req.purpose === 'summon' ? 'Confirm selection' : undefined };
     }
     if (result.requireLevelTribute && !context.materialIds) {
         const req = result.requireLevelTribute;
@@ -274,6 +278,8 @@ export function fieldActivations(state: GameState, playerIndex: number, respondi
     const pending = new Set(state.chain?.map(link => link.context.card.instanceId));
     return fieldEntries(state).filter(entry => entry.target.type === 'land' || entry.target.playerIndex === playerIndex).flatMap(({ zone, target: { type, index } }) => {
         if (!zone || pending.has(zone.card.instanceId)) return [];
+        if (zone.card.type === CardType.CONDITION && (state.response?.blocksConditions
+            || state.deferredAction?.kind === 'attack' && state.deferredAction.blocksConditions)) return [];
         const effect = cardRegistry.getEffect(zone.card.id);
         if (type === 'pawn' && (zone.position === Position.HIDDEN || (responding ? effect?.timing !== 'quick' : !main && effect?.timing !== 'quick'))) return [];
         if (zone.card.type === CardType.ACTION && (responding || !main) && effect?.timing !== 'quick') return [];
@@ -307,7 +313,11 @@ function appendChainLink(state: GameState, context: CardContext, trigger: Effect
     if (state.winner || state.resolvingChain || state.pendingVoidReturns?.length || state.pendingVoidSelections?.length || state.chain?.some(link => link.context.card.instanceId === context.card.instanceId)) return state;
     if (trigger === 'summon' && !cardRegistry.getEffect(context.card.id)?.onSummon) return state;
     if (trigger === 'hand_activate' && !handActivations(state, context.playerIndex).some(entry => entry.card.instanceId === context.card.instanceId)) return state;
-    if (['switch', 'battle_destroyed', 'destroyed', 'attack_completed', 'sent_discard', 'hand_return'].includes(trigger) && !state.pendingReactions?.some(entry => entry.card.instanceId === context.card.instanceId && entry.playerIndex === context.playerIndex && entry.trigger === trigger)) return state;
+    const reaction = state.pendingReactions?.find(entry => entry.card.instanceId === context.card.instanceId
+        && entry.playerIndex === context.playerIndex && entry.trigger === trigger);
+    if (!reaction && (['switch', 'position_changed', 'battle_destroyed', 'destroyed', 'attack_completed', 'sent_discard', 'hand_return'].includes(trigger)
+        || trigger === 'battle_destroy' && !buildingTriggers)) return state;
+    if (trigger === 'battle_destroy' && reaction) context = { ...context, destroyedCard: reaction.destroyedCard };
     if (!buildingTriggers && state.response && state.response.priority !== context.playerIndex) return state;
     if (!buildingTriggers && state.response && !fieldActivations(state, context.playerIndex, true).some(a => a.card.instanceId === context.card.instanceId && a.trigger === trigger)) return state;
     const effect = cardRegistry.getEffect(context.card.id);
@@ -323,10 +333,7 @@ function appendChainLink(state: GameState, context: CardContext, trigger: Effect
     if (reserved.halted || needsChoice(reserved)) return state;
     let next = structuredClone(reserved.newState);
     const p = next.players[context.playerIndex];
-    if (['summon', 'switch', 'battle_destroyed', 'destroyed', 'attack_completed', 'sent_discard', 'hand_return'].includes(trigger)) {
-        const index = next.pendingReactions?.findIndex(entry => entry.card.instanceId === context.card.instanceId && entry.trigger === trigger) ?? -1;
-        if (index >= 0) next.pendingReactions!.splice(index, 1);
-    }
+    if (reaction) next.pendingReactions!.splice(state.pendingReactions!.indexOf(reaction), 1);
     if (trigger === 'hand_activate') {
         next.peekEvents = [...(next.peekEvents ?? []), { id: `${context.card.instanceId}:activation:${state.turnNumber}`,
             card: { ...context.card }, ownerPlayerIndex: context.playerIndex,
@@ -358,11 +365,13 @@ function appendChainLink(state: GameState, context: CardContext, trigger: Effect
         peekCardId: context.peekIndex === undefined ? undefined : (peekRequest?.cards ?? state.players[1 - context.playerIndex].hand)[context.peekIndex]?.instanceId,
         peekFieldSelection: !!peekRequest?.cards,
     };
+    next.targetEvents = [...(next.targetEvents ?? []), ...targets];
     next.chain = [...(state.chain ?? []), link];
     // An accepted activation interrupts the End Phase request; the turn player can reconsider.
     if (state.deferredAction?.kind === 'end') next.deferredAction = undefined;
     next.pendingResponse = undefined;
     next.response = { priority: 1 - context.playerIndex, passes: 0, reason: `${context.card.name} activated`, timing: 'activation', battleDamage: state.response?.battleDamage, lpGain: state.response?.lpGain, fieldDestructions: state.response?.fieldDestructions };
+    if (state.response?.blocksConditions || state.pendingResponse?.blocksConditions) next.response.blocksConditions = true;
     next = notifyFieldEvent(next, 'onEffectActivated', { activatedCard: context.card, activatingPlayerIndex: context.playerIndex });
     next = checkVictory(notifyAttachedActivation(state, next, context.card));
     return buildingTriggers ? next : autoPass(next);
@@ -434,6 +443,7 @@ export function resolveChainStep(state: GameState, selection?: CardTarget[] | Ca
                 context.target = selectedTargets[0];
                 const preview = runEffect(next, context, link.trigger);
                 if (preview.halted || needsChoice(preview)) return state;
+                next = { ...next, targetEvents: [...(next.targetEvents ?? []), ...selectedTargets] };
             } else if (!selectedTargets && effectChoices(next, context.card, link.trigger, 1, context).length) {
                 return { ...next, pendingChainTarget: true };
             }
@@ -481,6 +491,9 @@ export function resolveChainStep(state: GameState, selection?: CardTarget[] | Ca
     const remaining = state.chain!.slice(0, -1);
     next = queueEventResponses(state, next);
     if (!remaining.length && !next.winner && !next.pendingResponse) next = { ...next, pendingResponse: { timing: 'chain_resolved', reason: 'Chain resolved' } };
+    if (next.pendingResponse && state.response?.blocksConditions) {
+        next = { ...next, pendingResponse: { ...next.pendingResponse, blocksConditions: true } };
+    }
     const finished = { ...next, chain: remaining, resolvingChain: remaining.length && !next.winner
         ? { total: state.resolvingChain?.total ?? state.chain!.length, current: (state.resolvingChain?.current ?? 0) + 1, cardName: remaining.at(-1)!.context.card.name }
         : undefined, response: remaining.length && !next.winner ? state.response
@@ -516,6 +529,13 @@ export function autoPass(state: GameState): GameState {
 export function openResponse(state: GameState, action: NonNullable<GameState['deferredAction']>, reason: string,
     timing: ResponseTiming = action.kind === 'attack' ? 'attack' : state.currentPhase === Phase.END ? 'turn_end' : 'phase_exit'): GameState {
     if (isDrawingForTurn(state) || state.response || state.winner || state.pendingVoidReturns?.length || state.pendingVoidSelections?.length) return state;
+    if (action.kind === 'attack' && !action.battleStep) {
+        const { attackerId } = action;
+        const attacker = state.players[state.activePlayerIndex].pawnZones.find(zone => zone?.card.instanceId === attackerId);
+        if (attacker && cardRegistry.getEffect(attacker.card.id)?.preventsConditionsDuringAttack) {
+            action = { ...action, blocksConditions: true };
+        }
+    }
     return autoPass({ ...state, pendingResponse: undefined, deferredAction: action, chain: [], response: { priority: 1 - state.activePlayerIndex, passes: 0, reason, timing } });
 }
 
@@ -558,13 +578,13 @@ export function queueEventResponses(before: GameState, after: GameState): GameSt
                 after.pendingReactions = [...(after.pendingReactions ?? []), { card, playerIndex, trigger: 'summon' }];
             }
         }
-        return { ...queueRevealedSwitches(before, after), pendingResponse: { fieldDestructions: after.pendingResponse?.fieldDestructions, timing: 'summon', reason: summoned.map(entry => entry.card.name).join(', ') + ' summoned' } };
+        return { ...queuePositionReactions(before, after), pendingResponse: { fieldDestructions: after.pendingResponse?.fieldDestructions, timing: 'summon', reason: summoned.map(entry => entry.card.name).join(', ') + ' summoned' } };
     }
     if (before.currentPhase !== after.currentPhase || before.turnNumber !== after.turnNumber) {
         if (after.currentPhase === Phase.DRAW) return { ...after, pendingResponse: undefined };
-        return { ...after, pendingResponse: { fieldDestructions: after.pendingResponse?.fieldDestructions, timing: 'phase_entry', reason: `Entered ${after.currentPhase}` } };
+        return { ...queuePositionReactions(before, after), pendingResponse: { fieldDestructions: after.pendingResponse?.fieldDestructions, timing: 'phase_entry', reason: `Entered ${after.currentPhase}` } };
     }
-    return after;
+    return queuePositionReactions(before, after);
 }
 
 /** Trigger decisions and full chain resolution always precede optional quick effects. */

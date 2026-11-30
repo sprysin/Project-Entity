@@ -26,7 +26,7 @@ export const CardReveal: React.FC<{
         return () => { clearTimeout(destroyTimer); clearTimeout(dismissTimer); };
     }, [card.instanceId, revealed, !!onDestroy]);
     return <div className={`card-reveal ${revealed ? 'is-revealing' : ''} ${destroyed ? 'invisible' : ''}`}>
-        <div className="card-reveal-face card-reveal-back card-back rounded shadow-2xl border-2 border-slate-300">{back}</div>
+        <div className="card-reveal-face card-reveal-back card-back shadow-2xl">{back}</div>
         <div ref={faceRef} className="card-reveal-face card-reveal-front rounded shadow-2xl"><CardDetail card={card} className="h-full w-full" /></div>
     </div>;
 };

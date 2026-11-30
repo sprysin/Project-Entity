@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { cardRegistry } from '../../cards/CardRegistry';
 import { rarityColor } from '../../cards/rarity';
 import { createGame } from '../../game/engine';
-import { Attribute, CARD_RARITIES, type Card, type GameState } from '../../types';
+import { Attribute, CARD_RARITIES, Position, type Card, type GameState } from '../../types';
+import { playSound } from '../../audio';
+import { MERGE_CONVERGENCE_MS, MERGE_SUMMON_MS, VASSAL_IMPACT_MS, type CardMotion, type SummonEffect } from '../../hooks/useCardMotion';
 import { CardDetail, cardFrameClass } from '../cards/CardDetail';
 import { CardPreview } from '../cards/CardPreview';
 import { attributeColors } from '../cards/attributeColors';
@@ -11,10 +13,13 @@ import CatalogPagination from '../catalog/CatalogPagination';
 import BackToHubButton from '../common/BackToHubButton';
 import PageBrand from '../common/PageBrand';
 import ProfileAvatar from '../common/ProfileAvatar';
+import { CardTravels } from '../game/CardTravels';
 import { DeckViewModal, PileViewModal } from '../game/CollectionModals';
 import { ContextMenu, ContextMenuButton } from '../game/ContextMenu';
 import { DuelPrompt } from '../game/DuelPrompt';
 import { OpeningCoin } from '../game/OpeningCoin';
+import { SummonReverb, SummonReveal, VassalRitual } from '../game/SummonEffects';
+import { Zone } from '../game/Zone';
 import { HealthHud } from '../game/HealthHud';
 import { LevelDiamonds } from '../game/LevelDiamonds';
 import { QuitDuelDialog, WinnerModal } from '../game/MatchModals';
@@ -30,7 +35,7 @@ import '../decks/DeckCreator.css';
 import '../game/GameView.css';
 import './StyleGuide.css';
 
-const sections = ['Style guide breakdown', 'Typography', 'Colors', 'Buttons', 'Controls', 'Modals', 'Cards', 'Beta Cards', 'Game UI', 'Duel Report', 'Test UI'] as const;
+const sections = ['Style guide breakdown', 'Typography', 'Colors', 'Buttons', 'Controls', 'Modals', 'Legacy Cards', 'Current Cards', 'Game UI', 'Summon Animations', 'Duel Report'] as const;
 const interfaceSwatches = [
   { label: 'Black', token: '--ui-background', use: 'Use for backgrounds. Separate panels with charcoal rather than a new accent color.' },
   { label: 'Gold', token: '--ui-gold', use: 'Use for primary actions and emphasis. Keep secondary controls less prominent.' },
@@ -44,13 +49,18 @@ const cardAccentPalette = [
 ];
 const frames = ['card-pawn', 'card-vassal', 'card-merge', 'card-action', 'card-condition', 'card-token'];
 const cards: Card[] = frames.flatMap(frame => {
-  const definition = cardRegistry.getAllCards().find(card => cardFrameClass(card) === frame);
+  const definition = frame === 'card-pawn'
+    ? cardRegistry.getCard('P_Zombie_Necromancer')
+    : cardRegistry.getAllCards().find(card => cardFrameClass(card) === frame);
   return definition ? [{ ...definition, instanceId: `style-guide-${frame}`, ownerId: 'guide' }] : [];
 });
-const betaCards: Card[] = ['P_Zombie_Necromancer', 'P_United_Army_Of_Soldiers', 'A_Demonic_Recipe', 'C_Signal_Routing'].flatMap(id => {
+const extraCards = ['P_United_Army_Of_Soldiers', 'P_Force_Fire_Sparkling_Commander'].flatMap(id => {
   const definition = cardRegistry.getCard(id);
-  return definition ? [{ ...definition, instanceId: `beta-${id}`, ownerId: 'guide' }] : [];
+  return definition && !cards.some(card => card.id === id)
+    ? [{ ...definition, instanceId: `style-guide-${id}`, ownerId: 'guide' }]
+    : [];
 });
+const cardExamples = [...cards, ...extraCards];
 const sampleGame = createGame([
   { id: 'guide', name: 'Sample player', deck: cards },
   { id: 'guide-opponent', name: 'Sample opponent', deck: cards },
@@ -62,7 +72,6 @@ const modalExamples = [
   { id: 'prompt', title: 'Effect prompt', detail: 'Shared duel prompt · primary and secondary actions', source: 'game/DuelPrompt.tsx' },
   { id: 'selection', title: 'Card selection', detail: 'Single selection · preview and confirm', source: 'game/SelectionModals.tsx' },
   { id: 'multi', title: 'Multiple cards', detail: 'Shared selection · choose two cards', source: 'game/SelectionModals.tsx' },
-  { id: 'empty', title: 'Empty selection', detail: 'Shared selection · no available cards', source: 'game/SelectionModals.tsx' },
   { id: 'deck', title: 'Deck viewer', detail: 'Card grid and detailed inspection', source: 'game/CollectionModals.tsx' },
   { id: 'pile', title: 'Pile drawer', detail: 'Discard, Void, Reserve, and Land share this drawer', source: 'game/CollectionModals.tsx' },
   { id: 'quit', title: 'Quit confirmation', detail: 'Destructive action · cancel and confirm', source: 'game/MatchModals.tsx' },
@@ -78,7 +87,99 @@ const reportExamples = [
   { id: 'report-defeat', title: 'Defeat', detail: 'No victory bonus' },
   { id: 'report-combo', title: 'Combo', detail: 'Overkill · multi-level XP' },
 ] as const;
+const summonExamples = [
+  { kind: 'pawn', label: 'Level 8–10 Pawn reveal' },
+  { kind: 'vassal', cardId: 'P_Thunder_Cracken', label: 'Vassal summon' },
+  { kind: 'vassal', cardId: 'P_Thunder_Cracken', label: 'Vassal summon (Defense)', position: Position.DEFENSE },
+  { kind: 'merge', cardId: 'P_Arc_Angel_Tangent', label: 'Merge summon' },
+] as const;
+const pawnRevealCards = ['P_Void_Arch_Magnis', 'P_Gilded_Glass_Paladin', 'P_High_Voltage_Charged_Dragon', 'P_Gelorex_The_Stomper'];
 type Preview = typeof modalExamples[number]['id'] | typeof reportExamples[number]['id'] | null;
+
+function SummonAnimationExamples() {
+  const [preview, setPreview] = useState<{ event: SummonEffect; materials: CardMotion[]; position: Position }>();
+  const serial = useRef(0);
+  const nextPawn = useRef(0);
+  const row = useRef<HTMLDivElement>(null);
+  const event = preview?.event;
+  const fieldPreview = event && event.kind !== 'pawn' ? event : undefined;
+
+  useEffect(() => {
+    if (!event) return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const impact = event.kind === 'merge' ? event.fieldDelay : event.kind === 'vassal' && !reducedMotion ? VASSAL_IMPACT_MS : 0;
+    if (!impact) {
+      playSound('high-effect');
+      return;
+    }
+    const timer = window.setTimeout(() => playSound('high-effect'), impact);
+    return () => window.clearTimeout(timer);
+  }, [event]);
+
+  const replay = (example: typeof summonExamples[number]) => {
+    const { kind } = example;
+    const cardId = example.kind === 'pawn' ? pawnRevealCards[nextPawn.current++ % pawnRevealCards.length] : example.cardId;
+    const definition = cardRegistry.getCard(cardId);
+    if (!definition) return;
+    const id = ++serial.current;
+    const slot = 2;
+    const card = { ...definition, instanceId: `guide-${cardId}`, ownerId: 'guide' };
+    const materials: CardMotion[] = [];
+    let fieldDelay = kind === 'vassal' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? VASSAL_IMPACT_MS : 0;
+    if (kind === 'merge') {
+      const zones = row.current?.querySelectorAll<HTMLElement>(':scope > .field-zone');
+      const bounds = (zone?: HTMLElement) => zone && new DOMRect(zone.offsetLeft, zone.offsetTop, zone.offsetWidth, zone.offsetHeight);
+      const to = bounds(zones?.[slot]);
+      const sourceSlots = [0, 4];
+      const definitions = cardRegistry.getAllCards();
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const duration = reducedMotion ? 900 : MERGE_SUMMON_MS;
+      const names = card.mergeMaterials ?? [];
+      names.forEach((name, index) => {
+        const material = definitions.find(candidate => candidate.name === name);
+        const from = bounds(zones?.[sourceSlots[index]]);
+        if (!material || !from || !to) return;
+        materials.push({
+          id: `guide-merge-${id}-${index}`, card: { ...material, instanceId: `guide-material-${index}`, ownerId: 'guide' },
+          hidden: false, from, to, rotation: 0, fromRotation: 0, duration, mergeMaterial: true
+        });
+      });
+      if (materials.length === names.length && materials.length) fieldDelay = duration * (MERGE_CONVERGENCE_MS / MERGE_SUMMON_MS);
+      else materials.length = 0;
+    }
+    setPreview({
+      event: {
+        id, kind, card, playerIndex: 0, slot, fieldDelay,
+        revealDelay: kind === 'pawn' ? 0 : fieldDelay + 340
+      }, materials,
+      position: 'position' in example ? example.position : Position.ATTACK
+    });
+  };
+
+  return <>
+    <div className="style-guide__button-row">
+      {summonExamples.map(example => <button key={example.label} type="button" className="deck-secondary"
+        onClick={() => replay(example)}>{example.label}</button>)}
+    </div>
+    <div className={`style-guide__summon-stage${event?.kind === 'merge' ? ' style-guide__summon-stage--merge' : ''}`}
+      style={{ '--guide-summon-impact': `${event?.kind === 'merge' ? event.fieldDelay : VASSAL_IMPACT_MS}ms` } as CSSProperties}>
+      <div ref={row} className="game-field-zones game-field-zones--pawns">
+        <SummonReverb events={fieldPreview ? [fieldPreview] : []} />
+        {Array.from({ length: 5 }, (_, slot) => {
+          const placement = fieldPreview?.slot === slot ? fieldPreview : undefined;
+          return <Zone key={placement ? `summon-${placement.id}` : slot} type="pawn"
+            card={placement && preview ? {
+              card: placement.card, position: preview.position, hasAttacked: false,
+              hasChangedPosition: false, summonedTurn: 1, isSetTurn: false
+            } : null}
+            summonRitual={placement?.kind === 'vassal' ? <VassalRitual event={placement} /> : undefined} />;
+        })}
+        {preview && <CardTravels motions={preview.materials} />}
+      </div>
+    </div>
+    {event && <SummonReveal events={[event]} />}
+  </>;
+}
 
 function sampleResult(preview: Preview): GameState {
   return {
@@ -110,11 +211,14 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
       color: theme.getPropertyValue(swatch.token).trim().toUpperCase(),
     }));
   });
-  const [testPalette, setTestPalette] = useState(false);
-  const [testFeedback, setTestFeedback] = useState('');
   const [activeSection, setActiveSection] = useState<typeof sections[number]>('Style guide breakdown');
+  const legacyCards = activeSection === 'Legacy Cards';
   const [preview, setPreview] = useState<Preview>(null);
   const [inspected, setInspected] = useState<Card | null>(null);
+  const [artwork, setArtwork] = useState<Record<string, string>>({});
+  const artworkUrls = useRef(new Map<string, string>());
+  const artworkInput = useRef<HTMLInputElement>(null);
+  const artworkCardId = useRef<string>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [multi, setMulti] = useState<number[]>([]);
   const [peeking, setPeeking] = useState(false);
@@ -145,6 +249,32 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
     return () => previous?.focus();
   }, [preview]);
 
+  useEffect(() => {
+    const urls = artworkUrls.current;
+    return () => {
+      urls.forEach(url => URL.revokeObjectURL(url));
+      urls.clear();
+    };
+  }, []);
+
+  const chooseArtwork = (cardId: string) => {
+    artworkCardId.current = cardId;
+    artworkInput.current?.click();
+  };
+
+  const updateArtwork = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    const cardId = artworkCardId.current;
+    if (!cardId || !file?.type.startsWith('image/')) return;
+
+    const urls = artworkUrls.current;
+    const previous = urls.get(cardId);
+    urls.set(cardId, URL.createObjectURL(file));
+    if (previous) URL.revokeObjectURL(previous);
+    setArtwork(Object.fromEntries(urls));
+  };
+
   const handlePreviewKeyDown = (event: ReactKeyboardEvent) => {
     if (event.defaultPrevented) return;
     if (event.key === 'Escape') {
@@ -165,16 +295,11 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
   };
 
   return <>
-    <main className="style-guide entity-page flex-1 min-h-0 font-mono" data-test-palette={testPalette} inert={preview !== null}>
+    <main className="style-guide entity-page flex-1 min-h-0 font-mono" inert={preview !== null}>
       <div className="entity-topbar"><PageBrand section="SETTINGS / UI STYLE GUIDE" /><BackToHubButton label="Back to settings" onClick={onBack} /></div>
       <div className="style-guide__body">
         <header className="settings-header">
           <div className="settings-heading"><h1>UI <em>STYLE GUIDE</em></h1></div>
-          <div className="style-guide__test-toggles">
-            <button type="button" className="deck-secondary style-guide__test-toggle" aria-pressed={testPalette} onClick={() => setTestPalette(current => !current)}>
-              Test UI <span aria-hidden="true">{testPalette ? 'On' : 'Off'}</span>
-            </button>
-          </div>
         </header>
         <div className="style-guide__layout">
           <div className="style-guide__nav" role="tablist" aria-label="Style guide sections" aria-orientation="vertical">
@@ -191,8 +316,7 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
                 document.getElementById(`guide-tab-${next}`)?.focus();
               }}>{section}</button>)}
           </div>
-          <div key={activeSection} id="guide-panel" className="style-guide__content" role="tabpanel" aria-labelledby={`guide-tab-${sections.indexOf(activeSection)}`} tabIndex={0}
-            data-test-examples={testPalette && activeSection !== 'Modals' && activeSection !== 'Duel Report'}>
+          <div key={activeSection} id="guide-panel" className="style-guide__content" role="tabpanel" aria-labelledby={`guide-tab-${sections.indexOf(activeSection)}`} tabIndex={0}>
             <GuideSection title="Style guide breakdown" active={activeSection === 'Style guide breakdown'}>
               <div className="style-guide__direction">
                 <h3>Neon Punk</h3>
@@ -263,30 +387,6 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
               <div className="style-guide__type-row"><code>System monospace</code><code>Body · 16px</code><p>Draw a card, plan your turn, and build your strategy.<br />ABCDEFGHIJKLMNOPQRSTUVWXYZ · 0123456789</p></div>
               <div className="style-guide__type-row"><code>System monospace</code><code>Card text · 16px</code><p className="font-card-text">Once per turn: You can activate this effect.<br />ATK 120 / DEF 100</p></div>
             </GuideSection>
-            <GuideSection title="Test UI" active={activeSection === 'Test UI'}>
-              <div className="style-guide__settings-preview">
-                <div className="settings-header">
-                  <div className="settings-heading"><h1>GAME <em>SETTINGS</em></h1></div>
-                  <div className="settings-actions"><button type="button" className="settings-save" disabled={!text.trim()} onClick={() => setTestFeedback('Save example completed. No settings were changed.')}>Save settings</button></div>
-                </div>
-                <div className="settings-panel">
-                  <div className="settings-row">
-                    <div className="settings-copy"><label htmlFor="test-ui-name">Username</label><p id="test-ui-name-help">Your name in matches · up to 24 characters</p></div>
-                    <input id="test-ui-name" className="settings-text-input" aria-describedby="test-ui-name-help" maxLength={24} value={text} onChange={event => setText(event.target.value)} />
-                  </div>
-                  <div className="settings-row">
-                    <div className="settings-copy"><label htmlFor="test-ui-volume">Sound volume</label><p id="test-ui-volume-help">Adjust game audio to your liking</p></div>
-                    <div className="settings-volume"><input id="test-ui-volume" type="range" aria-describedby="test-ui-volume-help" min={0} max={100} value={volume} onChange={event => setVolume(Number(event.target.value))} /><output htmlFor="test-ui-volume">{volume}%</output></div>
-                  </div>
-                  <div className="settings-row">
-                    <div className="settings-copy"><label htmlFor="test-ui-board">Blue-green duel board</label><p id="test-ui-board-help">Use the original cool-toned board instead of black and charcoal.</p></div>
-                    <label className="settings-switch"><input id="test-ui-board" className="settings-toggle" type="checkbox" aria-describedby="test-ui-board-help" checked={enabled} onChange={event => setEnabled(event.target.checked)} /><span aria-hidden="true">{enabled ? 'On' : 'Off'}</span></label>
-                  </div>
-                </div>
-                <p className="style-guide__feedback" role="status">{testFeedback}</p>
-              </div>
-            </GuideSection>
-
             <GuideSection title="Colors" active={activeSection === 'Colors'} description="Attribute and rarity swatches read directly from the shared palettes.">
               <h3>Attributes</h3><div className="style-guide__swatches">{Object.entries(attributeColors).map(([label, color]) => <figure key={label}><span style={{ background: color }} /><figcaption>{label}<code>{color}</code></figcaption></figure>)}</div>
               <h3>Rarities</h3><div className="style-guide__swatches">{CARD_RARITIES.map(rarity => <figure key={rarity}><span style={{ background: rarityColor(rarity) }} /><figcaption>{rarity}<code>{rarityColor(rarity)}</code></figcaption></figure>)}</div>
@@ -331,14 +431,18 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
               <p className="style-guide__source">The filter dialog is under Controls. Card inspection is under Cards. Selection variants share the same prompt shell.</p>
             </GuideSection>
 
-            <GuideSection title="Cards" active={activeSection === 'Cards'} description="Current card frames and typography, rendered with CardDetail. Select a card to open its inspection dialog.">
-              <div className="style-guide__cards">{cards.map(card => <button key={card.id} aria-label={`Inspect ${card.name}`} onClick={() => setInspected(card)}><CardDetail card={card} className="w-full aspect-[2/3]" /><span>{cardFrameClass(card) === 'card-token' ? 'Token/Bomb' : cardFrameClass(card).replace('card-', '')}</span></button>)}</div>
-              <p className="style-guide__source">cards/CardDetail.tsx · cards/CardPreview.tsx · styles/game.css. Use Card color test in Settings to experiment with frame colors.</p>
-            </GuideSection>
-
-            <GuideSection title="Beta Cards" active={activeSection === 'Beta Cards'}>
-              <div className="style-guide__cards style-guide__cards--beta">{betaCards.map(card => <button key={card.id} aria-label={`Inspect ${card.name}`} onClick={() => setInspected(card)}><CardDetail card={card} className="w-full aspect-[2/3]" betaLayout /><span>{cardFrameClass(card).replace('card-', '')}</span></button>)}</div>
-            </GuideSection>
+            {(legacyCards || activeSection === 'Current Cards') && <GuideSection title={activeSection} active>
+              <input ref={artworkInput} type="file" accept="image/*" hidden onChange={updateArtwork} />
+              <div className="style-guide__cards">{cardExamples.map(card => <div key={card.id}>
+                <button type="button" aria-label={`Inspect ${card.name}`} onClick={() => setInspected(card)}>
+                  <CardDetail card={card} className="w-full aspect-[2/3]" legacyLayout={legacyCards} artworkUrl={artwork[card.id]} />
+                  <span>{cardFrameClass(card) === 'card-token' ? 'Token/Bomb' : cardFrameClass(card).replace('card-', '')}</span>
+                </button>
+                <button type="button" className="deck-secondary style-guide__artwork-button"
+                  aria-label={`Add a temp card artwork: ${card.name}`} onClick={() => chooseArtwork(card.id)}>Add a temp card artwork</button>
+              </div>)}</div>
+              {activeSection === 'Current Cards' && <p className="style-guide__source">cards/CardDetail.tsx · cards/CardPreview.tsx · styles/game.css. Use Card color test in Settings to experiment with frame colors.</p>}
+            </GuideSection>}
 
             <GuideSection title="Game UI" active={activeSection === 'Game UI'} description="Player identity, life points, tribute progress, context actions, and the app’s icon vocabulary.">
               <div className="style-guide__hud"><HealthHud player={sampleGame.players[0]} flash={null} position="active" /><HealthHud player={sampleGame.players[1]} flash={null} position="opponent" /></div>
@@ -349,6 +453,9 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
                 {['gear', 'magnifying-glass', 'layer-group', 'plus', 'trash', 'xmark', 'arrow-left', 'power-off'].map(icon => <span key={icon}><i className={`fa-solid fa-${icon}`} aria-hidden="true" />{icon}</span>)}
               </div>
               <p className="style-guide__source">game/HealthHud.tsx · game/LevelDiamonds.tsx · game/ContextMenu.tsx · icons/ · Font Awesome Solid</p>
+            </GuideSection>
+            <GuideSection title="Summon Animations" active={activeSection === 'Summon Animations'}>
+              <SummonAnimationExamples />
             </GuideSection>
             <GuideSection title="Duel Report" active={activeSection === 'Duel Report'}>
               <div className="style-guide__reports">
@@ -366,7 +473,7 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
         </div>
       </div>
     </main>
-    {inspected && <CardPreview card={inspected} onClose={() => setInspected(null)} betaLayout={activeSection === 'Beta Cards'} />}
+    {inspected && <CardPreview card={inspected} onClose={() => setInspected(null)} legacyLayout={legacyCards} artworkUrl={artwork[inspected.id]} />}
     {preview && <div ref={previewHost} className="style-guide__preview duel-screen font-mono" onKeyDown={handlePreviewKeyDown}>
       {preview === 'coin' && <OpeningCoin gameState={{ ...sampleGame, openingCoin: { winnerIndex: 0, stage: coinFlipping ? 'flipping' : 'choosing' } }} opponentMode="self" onChoose={order => finish(`Coin flip preview completed. Chose to go ${order}.`)} />}
       {preview.startsWith('draft-') && <DraftMatchResult score={preview === 'draft-defeat' ? [0, 2] : preview === 'draft-draw' ? [2, 2] : [2, 1]} games={preview === 'draft-defeat' ? 2 : 3} username="Sample player" profileImage={null} onContinue={close} />}
@@ -375,7 +482,7 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
       </WinnerModal>}
       {preview === 'quit' && <QuitDuelDialog onCancel={close} onConfirm={() => finish('Quit confirmation preview completed.')} />}
       {preview === 'prompt' && <DuelPrompt ariaLabel="Style guide effect prompt" title={<>Activate this card’s <strong>effect</strong>?</>} peeking={peeking} setPeeking={setPeeking} onBackdropClick={close} actions={[{ label: 'Cancel', onClick: close }, { label: 'Activate effect', variant: 'primary', onClick: () => finish('Effect prompt preview completed.') }]} />}
-      {['selection', 'multi', 'empty'].includes(preview) && <CardSelectionModal title={preview === 'multi' ? 'Select two cards' : 'Select a card'} cards={preview === 'empty' ? [] : cards} selectedIndex={selected} onSelect={index => { if (preview === 'multi' && index !== null) setMulti(current => current.includes(index) ? current.filter(value => value !== index) : current.length < 2 ? [...current, index] : current); else setSelected(index); }} selectedIndices={preview === 'multi' ? multi : undefined} requiredCount={preview === 'multi' ? 2 : undefined} onConfirmMulti={preview === 'multi' ? () => finish('Multiple card selection preview completed.') : undefined} onCancel={close} onConfirm={() => finish('Card selection preview completed.')} emptyLabel="No cards available." confirmLabel="Confirm selection" />}
+      {(preview === 'selection' || preview === 'multi') && <CardSelectionModal title={preview === 'multi' ? 'Select two cards' : 'Select a card'} cards={cards} selectedIndex={selected} onSelect={index => { if (preview === 'multi' && index !== null) setMulti(current => current.includes(index) ? current.filter(value => value !== index) : current.length < 2 ? [...current, index] : current); else setSelected(index); }} selectedIndices={preview === 'multi' ? multi : undefined} requiredCount={preview === 'multi' ? 2 : undefined} onConfirmMulti={preview === 'multi' ? () => finish('Multiple card selection preview completed.') : undefined} onCancel={close} onConfirm={() => finish('Card selection preview completed.')} emptyLabel="No cards available." confirmLabel="Confirm selection" />}
       {preview === 'deck' && <DeckViewModal isOpen onClose={close} deck={cards} playerName="Sample player" deckName="Style guide sample deck" />}
       {preview === 'pile' && <PileViewModal viewingDiscardIdx={0} viewingVoidIdx={null} gameState={sampleGame} setViewingDiscardIdx={close} setViewingVoidIdx={close} onSelectCard={card => { close(); setInspected(card); }} />}
     </div>}

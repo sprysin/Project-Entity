@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { PlacedCard, Position, CardType } from '../../types';
+import { Attribute, PlacedCard, Position, CardType } from '../../types';
+import { attributeColors } from '../cards/attributeColors';
 import { CardDetail } from '../cards/CardDetail';
 import { useManagedTimeout } from '../../hooks/useManagedTimeout';
 import { LandCardIcon } from '../icons/LandCardIcon';
@@ -106,7 +107,8 @@ export const Zone: React.FC<{
             {/* Floating Card Content */}
             {!isVisuallyHidden && summonRitual}
             {visibleCard && (
-                <div key={visibleCard.card.instanceId} data-card-face className="absolute inset-0">
+                <div key={visibleCard.card.instanceId} data-card-face className="absolute inset-0"
+                    style={summonRitual ? { '--ritual-color': attributeColors[visibleCard.card.attribute ?? Attribute.NORMAL] } as React.CSSProperties : undefined}>
                 <div data-field-card-id={visibleCard.card.instanceId} data-attached-to={visibleCard.position !== Position.HIDDEN ? visibleCard.attachedToInstanceIds?.length ? JSON.stringify(visibleCard.attachedToInstanceIds) : undefined : undefined} className={`absolute inset-0 w-full h-full transition-all duration-700 z-20 ${visibleCard.position === Position.HIDDEN ? 'card-back' : ''} ${(visibleCard.position === Position.DEFENSE || (visibleCard.position === Position.HIDDEN && visibleCard.card.type === CardType.PAWN)) ? 'rotate-90' : ''}`}>
                     {visibleCard.position !== Position.HIDDEN && (
                         <CardDetail

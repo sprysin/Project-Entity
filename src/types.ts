@@ -115,6 +115,8 @@ export interface PlacedCard {
   counters?: Record<string, number>;
   effectUsedTurn?: Record<string, number>;
   returnToOwnerEndPhase?: boolean;
+  returnToHandEndPhaseTurn?: number;
+  voidOnLeave?: boolean;
   /** Field identities tracked by an Attach card. */
   attachedToInstanceIds?: string[];
   attachmentStatBonuses?: { sourceInstanceId: string; atk: number; def: number }[];
@@ -165,6 +167,7 @@ export type ResponseTiming = 'destruction' | 'summon' | 'attack' | 'activation' 
 export interface FieldDestructionEvent { card: Card; controllerIndex: number; }
 
 export interface ResponseWindow {
+  blocksConditions?: boolean;
   fieldDestructions?: FieldDestructionEvent[];
   lpGain?: { playerIndex: number; amount: number };
   timing: ResponseTiming;
@@ -195,23 +198,26 @@ export interface GameState {
   attackReplay?: { attackerId: string; choosingTarget?: boolean };
   pendingVoidSelections?: { source: Card; playerIndex: number; pilePlayerIndex: number }[];
   pendingHandSummons?: { sourceId: string; playerIndex: number; mandatory?: boolean }[];
-  pendingReactions?: { card: Card; playerIndex: number; trigger: 'summon' | 'switch' | 'battle_destroyed' | 'destroyed' | 'attack_completed' | 'sent_discard' | 'hand_return'; battleAttacker?: Card }[];
+  pendingReactions?: { card: Card; playerIndex: number; trigger: 'summon' | 'switch' | 'position_changed' | 'battle_destroy' | 'battle_destroyed' | 'destroyed' | 'attack_completed' | 'sent_discard' | 'hand_return'; battleAttacker?: Card; destroyedCard?: Card }[];
+  fieldEffectUses?: { turn: number; counts: Record<string, number> };
   /** Triggered effects wait until the current chain and deferred action have finished. */
   pendingTriggers?: { context: CardContext; trigger: Extract<EffectTrigger, 'summon' | 'phase' | 'discard' | 'tribute' | 'battle_destroy'> }[];
   drawProgress?: { turn: number; remaining: number };
-  response?: { priority: number; passes: number; reason: string; timing?: ResponseTiming; ready?: boolean; battleDamage?: ResponseWindow['battleDamage']; lpGain?: ResponseWindow['lpGain']; fieldDestructions?: FieldDestructionEvent[] };
+  response?: Omit<ResponseWindow, 'timing'> & { priority: number; passes: number; timing?: ResponseTiming; ready?: boolean };
   /** Event responses wait for trigger choices and the entire resolving chain. */
   pendingResponse?: ResponseWindow;
   /** The top resolving link is waiting for its controller's target selection. */
   pendingChainTarget?: boolean;
   chain?: ChainLink[];
   resolvingChain?: { total: number; current: number; cardName: string };
-  deferredAction?: { kind: 'phase' | 'end' } | { kind: 'attack'; attackerId: string; targetId: string | 'direct'; battleStep?: boolean };
+  deferredAction?: { kind: 'phase' | 'end' } | { kind: 'attack'; attackerId: string; targetId: string | 'direct'; battleStep?: boolean; blocksConditions?: boolean };
   players: [Player, Player];
   activePlayerIndex: number;
   openingCoin?: { winnerIndex: 0 | 1; stage: 'flipping' | 'choosing'; aiOrder?: 'first' | 'second' };
   currentPhase: Phase;
   turnNumber: number;
+  /** Public field locations targeted by accepted card effects. */
+  targetEvents?: CardTarget[];
   damageEvents?: { card: Card; playerIndex: number; amount: number; kind: 'battle' | 'effect' }[];
   lpGainEvents?: { playerIndex: number; amount: number; sourcePlayerIndex?: number }[];
   effectDamageTaken?: number[];
@@ -268,7 +274,8 @@ export interface ShuffleSelectionRequest {
   fieldScope?: TargetSelectScope;
   upTo?: boolean;
   playerIndex: number;
-  location: ShuffleLocation;
+  location: ShuffleLocation | 'hand or discard';
+  purpose?: 'summon';
   count: number;
   filter: CardFilter;
 }
@@ -306,7 +313,7 @@ export interface LevelTributeSelectionRequest {
   filter?: CardFilter;
 }
 
-export type EffectTrigger = 'destroyed' | 'summon' | 'switch' | 'battle_destroy' | 'battle_destroyed' | 'attack_completed' | 'sent_discard' | 'hand_return' | 'hand_activate' | 'activate' | 'phase' | 'field_activate' | 'discard' | 'tribute';
+export type EffectTrigger = 'destroyed' | 'summon' | 'switch' | 'position_changed' | 'battle_destroy' | 'battle_destroyed' | 'attack_completed' | 'sent_discard' | 'hand_return' | 'hand_activate' | 'activate' | 'phase' | 'field_activate' | 'discard' | 'tribute';
 export type TargetSelectMode = 'attack' | 'tribute' | 'effect' | 'place_pawn' | 'place_action' | null;
 export type TargetSelectType = 'pawn' | 'action' | 'any';
 export type TargetSelectPosition = 'hidden' | 'faceup' | 'both';
@@ -390,6 +397,11 @@ export interface IEffect {
   canAttack?(state: GameState, context: CardContext, placement: PlacedCard): boolean;
   canAttackDirectly?(state: GameState, context: CardContext): boolean;
   canManuallyChangePosition?(state: GameState, context: CardContext, placement: PlacedCard): boolean;
+  preventsManualPositionChanges?: boolean;
+  preventsConditionsDuringAttack?: boolean;
+  battleAttackModifier?(state: GameState, context: CardContext, attacker: PlacedCard, defender: PlacedCard): number;
+  /** Offer the battle destruction effect through the reaction chooser. */
+  battleDestroyReaction?: boolean;
   preventsBattleDestructionOfOpponent?: boolean;
   /** Reactions without optional wording must be completed when legal choices exist. */
   mandatoryReactions?: boolean | readonly EffectTrigger[];
@@ -421,6 +433,7 @@ export interface IEffect {
   // Triggered when a Pawn is summoned face-up, including Special Summons.
   onSummon?(state: GameState, context: CardContext): EffectResult;
   onSwitch?(state: GameState, context: CardContext): EffectResult;
+  onPositionChanged?(state: GameState, context: CardContext): EffectResult;
   onBattleDestroy?(state: GameState, context: CardContext & { destroyedCard: Card }): EffectResult;
   /** Optional reaction after this Pawn is destroyed by battle and reaches its owner's Discard. */
   onBattleDestroyed?(state: GameState, context: CardContext): EffectResult;

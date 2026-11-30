@@ -54,29 +54,36 @@ export const Effect = {
         }
     },
     /** Select several identities, then choose each Pawn's position and zone. */
-    SpecialSummonCards: (location: 'hand' | 'discard', filter: CardFilter, maximum: number): EffectStep => (state, context) => {
+    SpecialSummonCards: (location: 'hand' | 'discard' | 'hand or discard', filter: CardFilter, maximum: number, upTo = true): EffectStep => (state, context) => {
         const player = state.players[context.playerIndex];
-        const pile = player[location];
-        const eligible = (card: Card) => card.type === CardType.PAWN && (location === 'discard' || !isReservePawn(card)) && filter(card);
+        const piles = location === 'hand or discard' ? [player.hand, player.discard] : [player[location]];
+        const eligible = (card: Card) => card.type === CardType.PAWN && filter(card)
+            && (!isReservePawn(card) || player.discard.some(discarded => discarded.instanceId === card.instanceId));
+        const available = piles.flatMap(pile => pile.filter(eligible));
+        const freeSlots = player.pawnZones.filter(zone => !zone).length;
+        if (!upTo && Math.min(freeSlots, available.length) < maximum) return { halt: true };
         const ids = context.shuffleCardIds;
-        if (!ids) return { requireShuffleSelection: { playerIndex: context.playerIndex, location, count: Math.min(maximum, player.pawnZones.filter(zone => !zone).length), upTo: true, filter: eligible } };
-        if (ids.length > maximum || new Set(ids).size !== ids.length) return { halt: true };
+        if (!ids) return { requireShuffleSelection: { playerIndex: context.playerIndex, location, count: Math.min(maximum, freeSlots), upTo, filter: eligible, purpose: 'summon' } };
+        if ((upTo ? ids.length > maximum : ids.length !== maximum) || new Set(ids).size !== ids.length) return { halt: true };
         const placements = context.pawnPlacements ?? [];
         for (let index = 0; index < ids.length; index++) {
-            const card = pile.find(card => card.instanceId === ids[index] && eligible(card));
-            if (!card) { if (context.execution === 'resolve') continue; return { halt: true }; }
+            if (!available.some(card => card.instanceId === ids[index])) {
+                if (upTo && context.execution === 'resolve') continue;
+                return { halt: true };
+            }
             const slots = player.pawnZones.flatMap((zone, slot) => !zone && !placements.slice(0, index).some(value => value?.slot === slot) ? [slot] : []);
             const placement = placements[index];
             if (!placement) return { requirePawnPlacement: { playerIndex: context.playerIndex, slots, placementIndex: index } };
             if (!slots.includes(placement.slot) || ![Position.ATTACK, Position.DEFENSE].includes(placement.position)) return { halt: true };
         }
         for (let index = 0; index < ids.length; index++) {
-            const slot = pile.findIndex(card => card.instanceId === ids[index] && eligible(card));
-            if (slot < 0) continue;
+            const pile = piles.find(pile => pile.some(card => card.instanceId === ids[index] && eligible(card)));
+            if (!pile) continue;
+            const slot = pile.findIndex(card => card.instanceId === ids[index]);
             const [card] = pile.splice(slot, 1), placement = placements[index];
             player.pawnZones[placement.slot] = {
                 card, position: placement.position, hasAttacked: false, hasChangedPosition: false,
-                summonedTurn: state.turnNumber, isSetTurn: false, specialSummoned: true, summonedFromDiscard: location === 'discard'
+                summonedTurn: state.turnNumber, isSetTurn: false, specialSummoned: true, summonedFromDiscard: pile === player.discard
             };
         }
     },
@@ -164,6 +171,13 @@ export const Effect = {
         removeFieldIdentity(state, zone.card.instanceId);
         Object.assign(state, destroyOrphanedAttachments(state));
     },
+    ReturnTargetAtNextEndPhase: (targetIndex = 0): EffectStep => (state, context) => {
+        const target = getEffectTarget(context, targetIndex);
+        const zone = target?.type === 'pawn' && targetZone(state, target);
+        if (!zone) return { halt: true };
+        const due = state.turnNumber + (state.currentPhase === Phase.END ? 1 : 0);
+        zone.returnToHandEndPhaseTurn = Math.min(zone.returnToHandEndPhaseTurn ?? due, due);
+    },
     SpecialSummonSelfFromHand: (): EffectStep => (state, context) => {
         const index = state.players[context.playerIndex].hand.findIndex(card => card.instanceId === context.card.instanceId);
         if (index < 0) return { halt: true };
@@ -247,31 +261,44 @@ export const Effect = {
         };
     },
     /** Choose placement before sampling, so suspended effects do not reroll a selection. */
-    RequirePawnPlacement: (position?: Position): EffectStep => (state, context) => {
-        const player = state.players[context.playerIndex];
+    RequirePawnPlacement: (position?: Position, playerIndex: Dynamic<number> = (_state, context) => context.playerIndex): EffectStep => (state, context) => {
+        const destination = resolveDynamic(playerIndex, state, context);
+        const player = state.players[destination];
         if (!player.pawnZones.includes(null)) return { halt: true };
         const placement = context.pawnPlacement;
-        if (!placement) return { requirePawnPlacement: { playerIndex: context.playerIndex, position, slots: player.pawnZones.flatMap((zone, slot) => zone ? [] : [slot]) } };
+        if (!placement) return { requirePawnPlacement: { playerIndex: destination, position, slots: player.pawnZones.flatMap((zone, slot) => zone ? [] : [slot]) } };
         if (!Number.isInteger(placement.slot) || placement.slot < 0 || placement.slot >= player.pawnZones.length
             || player.pawnZones[placement.slot] || (position ? placement.position !== position
                 : ![Position.ATTACK, Position.DEFENSE].includes(placement.position))) return { halt: true };
     },
     /** Summon a previously selected Pawn from any off-field pile. */
-    SummonSelected: (position: Position.ATTACK | Position.DEFENSE, selectionIndex = 0): EffectStep => (state, context) => {
+    SummonSelected: (position?: Position.ATTACK | Position.DEFENSE, selectionIndex = 0, options?: {
+        playerIndex?: Dynamic<number>; voidOnLeave?: boolean;
+    }): EffectStep => (state, context) => {
         const selection = context.selections?.[selectionIndex];
         const placement = context.pawnPlacement;
-        const player = state.players[context.playerIndex];
+        const player = state.players[options?.playerIndex === undefined ? context.playerIndex : resolveDynamic(options.playerIndex, state, context)];
         if (!selection || selection.location === 'field' || selection.card.type !== CardType.PAWN
             || !placement || !Number.isInteger(placement.slot) || placement.slot < 0
             || placement.slot >= player.pawnZones.length || player.pawnZones[placement.slot]
-            || placement.position !== position) return { halt: true };
+            || (position ? placement.position !== position : ![Position.ATTACK, Position.DEFENSE].includes(placement.position))) return { halt: true };
         const card = takeSelectedCard(state, context, selectionIndex);
         if (!card) return { halt: true };
         player.pawnZones[placement.slot] = {
-            card, position, hasAttacked: false,
-            hasChangedPosition: false, summonedTurn: state.turnNumber, isSetTurn: false, specialSummoned: true, summonedFromDiscard: selection.location === 'discard'
+            card, position: placement.position, hasAttacked: false,
+            hasChangedPosition: false, summonedTurn: state.turnNumber, isSetTurn: false, specialSummoned: true, summonedFromDiscard: selection.location === 'discard',
+            ...(options?.voidOnLeave ? { voidOnLeave: true } : {})
         };
         if (selection.location === 'deck') shuffleDeck(state.players[selection.playerIndex].deck);
+    },
+    SpecialSummonSelfFromDiscard: (options?: { playerIndex?: Dynamic<number>; voidOnLeave?: boolean }): EffectStep => (state, context) => {
+        const card = state.players[context.playerIndex].discard.find(card => card.instanceId === context.card.instanceId);
+        if (!card) return { halt: true };
+        const placement = Effect.RequirePawnPlacement(undefined, options?.playerIndex)(state, context);
+        if (placement) return placement;
+        return Effect.SummonSelected(undefined, 0, options)(state, {
+            ...context, selections: [{ card, location: 'discard', playerIndex: context.playerIndex, isTarget: false }]
+        });
     },
     /** Move a selection to its owner's pile; deck moves shuffle by default. */
     MoveSelectedTo: (destination: 'deck' | 'hand' | 'discard' | 'void', selectionIndex = 0, shuffle = destination === 'deck'): EffectStep => (state, context) => {
@@ -326,12 +353,12 @@ export const Effect = {
         if ((upTo ? cardIds.length > count : cardIds.length !== count) || new Set(cardIds).size !== cardIds.length
             || cardIds.some(id => !candidates.some(entry => entry.card.instanceId === id && filter(entry.card)))) return { halt: true };
         const selected = cardIds.map(id => candidates.find(entry => entry.card.instanceId === id)!);
+        for (const { card } of selected) sendToOwnerPile(state, card, 'deck');
         for (const index of selected.map(entry => entry.index).sort((a, b) => b - a)) {
             if (location === 'hand') player.hand.splice(index, 1);
             else if (location === 'discard') player.discard.splice(index, 1);
             else removeFieldIdentity(state, selected.find(entry => entry.index === index)!.card.instanceId);
         }
-        for (const { card } of selected) sendToOwnerPile(state, card, 'deck');
         for (const ownerId of new Set(selected.map(entry => entry.card.ownerId))) {
             const owner = state.players.find(candidate => candidate.id === ownerId);
             if (owner) shuffleDeck(owner.deck);
@@ -516,14 +543,19 @@ export const Effect = {
         source.attachedToInstanceIds = [...new Set([...(source.attachedToInstanceIds ?? []), destination.card.instanceId])];
     },
     /** Changes every Pawn in a player scope to the requested position. */
-    ChangeAllPawnPositions: (scope: TargetSelectScope, newPosition: Position): EffectStep => (draftState, context) => {
+    ChangeAllPawnPositions: (scope: TargetSelectScope, newPosition: Position, onChanged?: (count: number) => EffectStep): EffectStep => (draftState, context) => {
+        let count = 0;
         draftState.players.forEach((player, playerIndex) => {
             const isOpponent = playerIndex !== context.playerIndex;
             if (scope === 'active' && isOpponent || scope === 'opponent' && !isOpponent) return;
             player.pawnZones.forEach(zone => {
-                if (zone) setPawnPosition(zone, newPosition);
+                if (!zone) return;
+                const prior = zone.position;
+                setPawnPosition(zone, newPosition);
+                if (zone.position !== prior) count++;
             });
         });
+        return onChanged?.(count)(draftState, context);
     },
 
     /** Modifies every Pawn in a player scope, optionally restoring its prior stats at a future End Phase. */
@@ -544,16 +576,25 @@ export const Effect = {
     },
 
     /** Changes the position of the targeted pawn. */
-    ChangeTargetPosition: (newPosition: Position, targetIndex = 0): EffectStep => (draftState, context) => {
+    ChangeTargetPosition: (position: Position | 'toggle', targetIndex = 0): EffectStep => (draftState, context) => {
         const target = getEffectTarget(context, targetIndex);
         if (target) {
             const player = draftState.players[target.playerIndex];
             const targetPawn = player.pawnZones[target.index];
+            const newPosition = position === 'toggle' ? targetPawn?.position === Position.ATTACK ? Position.DEFENSE : Position.ATTACK : position;
             if (targetPawn && targetPawn.position !== newPosition) {
                 if (newPosition === Position.HIDDEN && !canSetPawn(targetPawn.card)) return { halt: true };
                 setPawnPosition(targetPawn, newPosition);
             }
         }
+    },
+
+    /** Limit a field effect per source instance across the whole turn. */
+    UseFieldEffect: (limit: number): EffectStep => (state, context) => {
+        const uses = state.fieldEffectUses?.turn === state.turnNumber ? state.fieldEffectUses.counts : {};
+        const count = uses[context.card.instanceId] ?? 0;
+        if (count >= limit) return { halt: true };
+        state.fieldEffectUses = { turn: state.turnNumber, counts: { ...uses, [context.card.instanceId]: count + 1 } };
     },
 
     /** Modifies the targeted Pawn's stats. */

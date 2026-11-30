@@ -84,6 +84,27 @@ const FittedEffect = ({ text }: { text: string }) => {
     </div>;
 };
 
+const FittedCardLabel = ({ name, className }: { name: string; className: string }) => {
+    const plate = useRef<HTMLSpanElement>(null);
+    const label = useRef<HTMLSpanElement>(null);
+    useLayoutEffect(() => {
+        const container = plate.current;
+        const text = label.current;
+        if (!container || !text) return;
+        const fit = () => {
+            const scale = Math.min(1, container.clientWidth / Math.max(1, text.offsetWidth));
+            text.style.transform = `scaleX(${scale})`;
+        };
+        fit();
+        const observer = new ResizeObserver(fit);
+        observer.observe(container);
+        observer.observe(text);
+        return () => observer.disconnect();
+    }, [name]);
+
+    return <span className={`card-fitted-label ${className}`} ref={plate}><span ref={label}>{name}</span></span>;
+};
+
 interface CardDetailProps {
     card: Omit<Card, 'instanceId' | 'ownerId'>;
     counters?: Record<string, number>;
@@ -93,7 +114,8 @@ interface CardDetailProps {
     highlightAtk?: boolean;
     highlightDef?: boolean;
     showOriginalStats?: boolean;
-    betaLayout?: boolean;
+    legacyLayout?: boolean;
+    artworkUrl?: string;
     domRef?: (el: HTMLElement | null) => void;
 }
 
@@ -101,8 +123,9 @@ interface CardDetailProps {
  * CardDetail Sub-component: A high-fidelity representation of a card.
  * Used in the Hand, the Sidebar, and the Database Gallery.
  */
-export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, className = '', onClick, highlightAtk, highlightDef, showOriginalStats, betaLayout, domRef }) => {
-    const betaPawn = betaLayout && card.type === CardType.PAWN;
+export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, className = '', onClick, highlightAtk, highlightDef, showOriginalStats, legacyLayout, artworkUrl, domRef }) => {
+    const currentLayout = !legacyLayout;
+    const isPawn = card.type === CardType.PAWN;
     const artworkSubtype = cardSubtype(card);
     const framedArtwork = artworkSubtype !== null;
     const visibleCounters = Object.entries<number>(counters ?? {}).filter(([, count]) => count > 0);
@@ -130,6 +153,23 @@ export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, c
     const pawnType = <span className={changedPawnType ? 'text-[var(--increased-stat-color)]' : undefined}
         aria-label={changedPawnType ? `${card.pawnType} type (changed)` : undefined}>{card.pawnType || 'Unknown'}</span>;
 
+    const typeLine = <div className="card-face-type relative z-10 shrink-0 border-b border-white/10 pb-1 mb-1 min-h-[20px] flex items-center">
+        {isPawn ? (
+            <div className="flex items-center space-x-1 w-full">
+                {!currentLayout && attributeBadge}
+                <span className={`text-[9px] font-orbitron text-slate-300 font-bold uppercase tracking-wider`}>
+                    {currentLayout ? '' : '['}{pawnType}/{cardTypeLabel(card)}{currentLayout ? '' : ']'}
+                </span>
+            </div>
+        ) : (
+            <div className="w-full text-left pl-1">
+                <span className="card-type-label text-[9px] font-orbitron font-bold uppercase tracking-widest block">
+                    {currentLayout ? cardTypeLabel(card) : `[${cardTypeLabel(card)}]`}
+                </span>
+            </div>
+        )}
+    </div>;
+
     // Handle hidden state for opponent's Set cards (Sidebar view)
     if (isSet) return (
         <ScaledCard className={className} onClick={onClick} domRef={domRef}>
@@ -144,13 +184,15 @@ export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, c
     return (
         <ScaledCard className={className} onClick={onClick} domRef={domRef}>
         <div
-            className={`p-2 border-4 w-full h-full rounded shadow-[0_0_40px_rgba(0,0,0,0.5)] flex flex-col space-y-1 relative overflow-hidden transition-all aspect-[2/3] ${cardFrameClass(card)} ${isGeneratedCard(card) || isReservePawn(card) ? '' : card.type === CardType.PAWN ? 'glow-gold' : card.type === CardType.ACTION ? 'glow-green' : 'glow-pink'}`}
+            className={`p-2 border-4 w-full h-full rounded-[var(--printed-card-corner)] shadow-[0_0_40px_rgba(0,0,0,0.5)] flex flex-col ${currentLayout ? 'card-current' : 'space-y-1'} relative overflow-hidden transition-all aspect-[2/3] ${cardFrameClass(card)} ${isGeneratedCard(card) || isReservePawn(card) ? '' : card.type === CardType.PAWN ? 'glow-gold' : card.type === CardType.ACTION ? 'glow-green' : 'glow-pink'}`}
         >
             {/* Header: Name + Level */}
-            <div className="card-inner-border"></div>
-            <div className={`relative ${betaLayout ? 'card-beta-header' : 'z-10'} flex shrink-0 h-8 gap-[1px]`}>
+            {!currentLayout && <div className="card-inner-border" />}
+            <div className={`relative card-face-header z-10 flex shrink-0 h-8 gap-[1px]`}>
                 <div className="card-title-box flex-grow p-1 flex items-center">
-                    <h3 className="text-[10px] font-orbitron font-bold leading-tight tracking-tight text-ui-text line-clamp-2">{card.name}</h3>
+                    <h3 className={`text-[10px] font-orbitron font-bold leading-tight tracking-tight text-ui-text ${currentLayout ? 'w-full' : 'line-clamp-2'}`}>
+                        {currentLayout ? <FittedCardLabel className="card-fitted-title" name={card.name} /> : card.name}
+                    </h3>
                 </div>
                 {card.type === CardType.PAWN && (
                     <div className="card-title-box w-8 flex-shrink-0 flex items-center justify-center">
@@ -160,32 +202,12 @@ export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, c
                         </span>
                     </div>
                 )}
-                {betaLayout && <div className="card-beta-type uppercase">
-                    {betaPawn ? <>{pawnType}{card.pawnSubtype && `/${card.pawnSubtype}`}</> : cardTypeLabel(card)}
-                </div>}
             </div>
 
-            {/* Sub-Header: Attribute/Type OR Action/Condition Status */}
-            {!betaLayout && <div className={`relative z-10 shrink-0 border-b border-white/10 pb-1 mb-1 min-h-[20px] flex items-center`}>
-                {card.type === CardType.PAWN ? (
-                    <div className="flex items-center space-x-1 w-full">
-                        {attributeBadge}
-                        <span className={`text-[9px] font-orbitron text-slate-300 font-bold uppercase tracking-wider`}>
-                            [{pawnType}/{cardTypeLabel(card)}]
-                        </span>
-                    </div>
-                ) : (
-                    <div className="w-full text-left pl-1">
-                        <span className="card-type-label text-[9px] font-orbitron font-bold uppercase tracking-widest block">
-                            [{cardTypeLabel(card)}]
-                        </span>
-                    </div>
-                )}
-            </div>}
+            {legacyLayout && typeLine}
 
-            {/* Artwork placeholder: shared symbols keep the classification recognizable. */}
             <div className="card-artwork">
-                <div className={`card-artwork-symbol${framedArtwork ? ' card-artwork-symbol--framed' : ''}`} data-subtype={artworkSubtype ?? undefined} aria-hidden="true">
+                {artworkUrl ? <img className="card-artwork-image" src={artworkUrl} alt="" /> : <div className={`card-artwork-symbol${framedArtwork ? ' card-artwork-symbol--framed' : ''}`} data-subtype={artworkSubtype ?? undefined} aria-hidden="true">
                     {framedArtwork && <svg className="card-artwork-subtype-frame" viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="3">
                         {artworkSubtype === 'Attach' ? <polygon points="50,4 97,94 3,94" strokeLinejoin="round" />
                             : artworkSubtype === 'Land' ? <polygon points="26,4 74,4 98,50 74,96 26,96 2,50" strokeLinejoin="round" />
@@ -200,7 +222,7 @@ export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, c
                     ) : (
                         <i className="fa-solid fa-hourglass-half" />
                     )}
-                </div>
+                </div>}
                 {visibleCounters.length > 0 && <div className="field-pawn-overlay field-counter-overlay">
                     {visibleCounters.map(([name, count]) => <div key={name} className="field-pawn-overlay__level field-counter-overlay__count" title={name} aria-label={`${name}: ${count}`}>
                         <i className="fa-solid fa-circle-dot" aria-hidden="true" /><strong>{count}</strong>
@@ -208,18 +230,24 @@ export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, c
                 </div>}
             </div>
 
+            {currentLayout && typeLine}
+
             {card.mergeMaterials?.length ? <div className="card-materials" aria-label={`Merge materials: ${card.mergeMaterials.join(' + ')}`}>
-                {card.mergeMaterials.map(name => `"${name}"`).join(' + ')}
+                {currentLayout
+                    ? card.mergeMaterials.map((name, index) => <React.Fragment key={index}>
+                        {index > 0 && <span className="card-material-join">+</span>}
+                        <FittedCardLabel className="card-material-name" name={name} />
+                    </React.Fragment>)
+                    : card.mergeMaterials.map(name => `"${name}"`).join(' + ')}
             </div> : null}
 
             {/* Body: Effect Text */}
             <FittedEffect text={card.effectText} />
 
-            {/* Footer: Stats (Entities only) */}
-            {card.type === CardType.PAWN && (
-                <div className={betaPawn ? 'card-beta-stats relative z-10 shrink-0' : 'flex shrink-0 justify-between items-center px-4 py-1 mt-auto bg-black/50 border border-white/10 rounded-sm relative z-10'}>
+            {isPawn && (
+                <div className={currentLayout ? 'card-current__footer' : 'flex shrink-0 justify-between items-center px-4 py-1 mt-auto bg-black/50 border border-white/10 rounded-sm relative z-10'}>
                     <span className={`font-orbitron font-bold ${getStatColor(displayedAtk, originalStats?.atk)} text-xs transition-all duration-300 ${highlightAtk && !showOriginalStats ? 'scale-125' : ''}`}><span className="card-value-label">ATK:</span> {displayedAtk}</span>
-                    {betaPawn && <div className="card-beta-attribute">{attributeBadge}</div>}
+                    {currentLayout && <div className="card-stat-attribute" style={{ color: attributeColor }}>{attributeBadge}</div>}
                     <span className={`font-orbitron font-bold ${getStatColor(displayedDef, originalStats?.def)} text-xs transition-all duration-300 ${highlightDef && !showOriginalStats ? 'scale-125' : ''}`}><span className="card-value-label">DEF:</span> {displayedDef}</span>
                 </div>
             )}

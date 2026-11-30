@@ -5,16 +5,27 @@ import type { ShatterSource } from './useAnimations';
 import { isContract } from '../game/cardHelpers';
 import { useManagedTimeout } from './useManagedTimeout';
 
-export const VASSAL_SUMMON_MS = 1200;
-export const VASSAL_IMPACT_MS = 840;
+export const VASSAL_IMPACT_MS = 1250;
 export const CONTRACT_ACTIVATION_MS = 1000;
 export const MERGE_SUMMON_MS = 2600;
 export const MERGE_CONVERGENCE_MS = MERGE_SUMMON_MS * .8;
+export const SUMMON_REVEAL_MS = 1550;
+const SUMMON_REVEAL_DELAY = { pawn: 620, vassal: VASSAL_IMPACT_MS + 340, merge: 440 };
+
+export type SummonEffect = {
+    id: number;
+    kind: keyof typeof SUMMON_REVEAL_DELAY;
+    card: Card;
+    playerIndex: number;
+    slot: number;
+    fieldDelay: number;
+    revealDelay: number;
+};
 
 type Location = { key: string; card: Card; hidden: boolean; rotation: number; rect?: DOMRect; shatter?: ShatterSource; attached?: boolean };
-export type CardMotion = { id: string; card: Card; hidden: boolean; from: DOMRect; to: DOMRect; rotation: number; fromRotation: number; delay?: number; duration?: number; activation?: boolean; deckFlipDelay?: number; ritual?: boolean; mergeMaterial?: boolean };
+export type CardMotion = { id: string; card: Card; hidden: boolean; from: DOMRect; to: DOMRect; rotation: number; fromRotation: number; delay?: number; duration?: number; activation?: boolean; deckFlipDelay?: number; mergeMaterial?: boolean };
 
-/** Observe committed zone changes only. Animation never delays or mutates game state. */
+/** Observe committed zone changes and track when their presentation settles. */
 export function useCardMotion(game: GameState | null, refs: RefObject<Map<string, HTMLElement>>, viewerIndex?: number, suppressedCardIds: string[] = [], onActionDestroyed?: (key: string, source: ShatterSource) => void, motionSources?: Record<string, string>) {
     const previous = useRef<Map<string, Location>>(new Map());
     const playedSources = useRef<Record<string, string> | undefined>(undefined);
@@ -23,6 +34,10 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
     const activated = useRef(new Set<string>());
     const [motions, setMotions] = useState<CardMotion[]>([]);
     const [landings, setLandings] = useState<Animation[]>([]);
+    const [summons, setSummons] = useState<SummonEffect[]>([]);
+    const summonSerial = useRef(0);
+    const revealEndsAt = useRef(0);
+    const presentedSummons = useRef(new Set<string>());
     const [contractActivations, setContractActivations] = useState<string[]>([]);
     const presentedContracts = useRef(new Set<string>());
     const schedule = useManagedTimeout();
@@ -44,7 +59,15 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
         };
     }, [refs]);
     useLayoutEffect(() => {
-        if (!game) { previous.current.clear(); previousGame.current = null; return; }
+        if (!game || previousGame.current && previousGame.current.duelId !== game.duelId) {
+            previous.current.clear();
+            previousGame.current = null;
+            revealEndsAt.current = 0;
+            presentedSummons.current.clear();
+            setSummons(current => current.length ? [] : current);
+        }
+        if (!game) return;
+        if (previousGame.current?.turnNumber !== game.turnNumber) presentedSummons.current.clear();
         const next = new Map<string, Location>();
         // A pile may contain many cards, but all share one visible location.
         const measured = new Map<string, DOMRect | undefined>();
@@ -82,13 +105,32 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
         const newActivations = new Set((game.chain ?? []).filter(link => !previousGame.current?.chain?.some(previous =>
             previous.context.card.instanceId === link.context.card.instanceId)).map(link => link.context.card.instanceId));
         const batch: CardMotion[] = [];
-        const reducedMotion = typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const summonBatch: SummonEffect[] = [];
+        const reducedMotion = typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const pawns = new Map(game.players.flatMap((player, playerIndex) => player.pawnZones.flatMap((zone, slot) =>
+            zone ? [[zone.card.instanceId, { zone, playerIndex, slot }] as const] : [])));
+        const featuredSummons = new Set<string>();
+        if (previousGame.current) for (const [id, { zone, playerIndex }] of pawns) {
+            const sourceKey = sources?.[id] ?? sourceFor(id)?.key ?? '';
+            if (zone.position === Position.HIDDEN || zone.summonedTurn !== game.turnNumber || /^\d+-pawn-\d+$/.test(sourceKey)) continue;
+
+            // A face-up level 8–10 Pawn played from hand requires tributes.
+            const highLevel = zone.card.level >= 8 && zone.card.level <= 10;
+            const tributeOrSpecial = zone.specialSummoned || /^\d+-hand-\d+$/.test(sourceKey);
+            if (!zone.summonOrigin && !(highLevel && tributeOrSpecial)) continue;
+
+            const key = `${playerIndex}:${zone.card.id}`;
+            if (presentedSummons.current.has(key)) continue;
+            presentedSummons.current.add(key);
+            featuredSummons.add(id);
+        }
         const mergePawns = new Set<string>();
         const mergeMaterials = new Set<string>();
-        if (previousGame.current && !reducedMotion) {
-            for (const player of game.players) for (const zone of player.pawnZones) {
-                if (zone?.summonOrigin?.type !== 'merge' || zone.position === Position.HIDDEN) continue;
-                const id = zone.card.instanceId, source = sourceFor(id), destination = next.get(id);
+        if (!reducedMotion) {
+            for (const id of featuredSummons) {
+                const zone = pawns.get(id)?.zone;
+                if (zone?.summonOrigin?.type !== 'merge') continue;
+                const source = sourceFor(id), destination = next.get(id);
                 if (!source || /^\d+-pawn-\d+$/.test(source.key) || !destination?.rect) continue;
                 const materials = zone.summonOrigin.materialIds.map(id => previous.current.get(id));
                 if (!materials.length || materials.some(source => !source?.rect || !/^\d+-pawn-\d+$/.test(source.key))) continue;
@@ -145,18 +187,32 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
         const pileDepartures = new Map<string, number>();
         next.forEach((dest, id) => {
             const src = sourceFor(id);
-            const placement = game.players.flatMap(player => player.pawnZones).find(zone => zone?.card.instanceId === id);
-            const ritual = !dest.hidden && placement?.summonOrigin?.type === 'vassal' && !!src && /^reserve-\d+$/.test(src.key)
-                && /^\d+-pawn-\d+$/.test(dest.key);
+            const pawn = pawns.get(id);
+            const origin = pawn?.zone.summonOrigin?.type;
+            const featured = featuredSummons.has(id);
+            const ritual = featured && origin === 'vassal' && !!src && /^reserve-\d+$/.test(src.key);
             const merge = mergePawns.has(id);
-            if (previousGame.current && dest.card.type === CardType.PAWN && !dest.hidden
-                && /^\d+-pawn-\d+$/.test(dest.key) && (!src || !/^\d+-pawn-\d+$/.test(src.key))) {
+            const sourceKey = sources?.[id] ?? src?.key ?? '';
+            if (previousGame.current && pawn && !dest.hidden && !/^\d+-pawn-\d+$/.test(sourceKey)) {
                 if (merge) schedule(() => playSound('high-effect'), MERGE_CONVERGENCE_MS);
                 else if (ritual && !reducedMotion) schedule(() => playSound('high-effect'), VASSAL_IMPACT_MS);
-                else playSound(ritual ? 'high-effect' : 'toggle');
+                else playSound(featured && origin ? 'high-effect' : 'toggle');
+
+                if (featured) {
+                    const kind = origin ?? 'pawn';
+                    const fieldDelay = reducedMotion ? 0 : merge ? MERGE_CONVERGENCE_MS : kind === 'vassal' ? VASSAL_IMPACT_MS : 0;
+                    const leadIn = reducedMotion ? 140 : (kind === 'merge' ? fieldDelay : 0) + SUMMON_REVEAL_DELAY[kind];
+                    const now = performance.now();
+                    const revealDelay = Math.max(leadIn, revealEndsAt.current - now);
+                    revealEndsAt.current = now + revealDelay + SUMMON_REVEAL_MS;
+                    summonBatch.push({ id: ++summonSerial.current, kind, card: dest.card,
+                        playerIndex: pawn.playerIndex, slot: pawn.slot, fieldDelay, revealDelay });
+                    if (kind === 'pawn') schedule(() => playSound('high-effect'), revealDelay);
+                }
             }
             if (src && !src.attached && dest.attached) playSound('attach');
             if (suppressedCardIds.includes(id)) return;
+            if (ritual) return;
             if (mergeMaterials.has(id)) return;
             // A hand index changing is reflow, not a zone transfer.
             if (previousGame.current && motionSources && src?.key === dest.key && dest.rect && !dest.hidden
@@ -199,30 +255,24 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
                 batch.push({
                     id: token, card: dest.card, hidden: dest.hidden,
                     from: src.rect, to: dest.rect, rotation: dest.rotation, fromRotation: src.rotation, activation,
-                    delay, ritual, duration: ritual ? VASSAL_SUMMON_MS : undefined
+                    delay
                 });
             }
             const el = refs.current.get(dest.key);
-            if (el && /-(pawn|action)-/.test(dest.key) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            if (el && /-(pawn|action)-/.test(dest.key) && !reducedMotion) {
                 const face = el.querySelector<HTMLElement>('[data-card-face]');
                 const landing = face?.animate?.(merge ? [
                     { opacity: 0, transform: 'scale(.96)' },
                     { opacity: 0, transform: 'scale(.96)', offset: .8 },
                     { opacity: 1, transform: 'scale(1.03)', offset: .9 },
                     { opacity: 1, transform: 'scale(1)' }
-                ] : ritual ? [
-                    { opacity: 0, transform: 'translateY(0) scale(1)' },
-                    { opacity: 0, transform: 'translateY(0) scale(1)', offset: .699 },
-                    { opacity: 1, transform: 'scale(.97)', offset: .7 },
-                    { opacity: 1, transform: 'translateY(0) scale(1)', offset: .84 },
-                    { opacity: 1, transform: 'translateY(0) scale(1)' }
                 ] : [
                     { opacity: 0, transform: 'translateY(-18px) scale(1.07)' },
                     { opacity: 0, transform: 'translateY(-18px) scale(1.07)', offset: .65 },
                     { opacity: 1, transform: 'translateY(-14px) scale(1.06)', offset: .72 },
                     { opacity: 1, transform: 'translateY(3px) scale(.98)', offset: .85 },
                     { opacity: 1, transform: 'translateY(0) scale(1)' }
-                ], { duration: merge ? MERGE_SUMMON_MS : ritual ? VASSAL_SUMMON_MS : waypoint ? 1350 : 700, easing: merge || ritual ? 'linear' : 'ease-out' });
+                ], { duration: merge ? MERGE_SUMMON_MS : waypoint ? 1350 : 700, easing: merge ? 'linear' : 'ease-out' });
                 if (landing) {
                     setLandings(current => [...current, landing]);
                     const finish = () => setLandings(current => current.filter(animation => animation !== landing));
@@ -234,14 +284,20 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
         previousGame.current = game;
         waypoints.current.clear();
         activated.current.clear();
+        if (summonBatch.length) {
+            setSummons(current => [...current, ...summonBatch]);
+            summonBatch.forEach(event => schedule(() => setSummons(current => current.filter(item => item.id !== event.id)),
+                event.revealDelay + SUMMON_REVEAL_MS));
+        }
         if (!batch.length || reducedMotion) return;
         setMotions(current => [...current, ...batch]);
     }, [game, refs, viewerIndex, suppressedCardIds, schedule, motionSources]);
     return {
         motions,
+        summons,
         contractActivations,
-        // Existing travel finishes before any decision UI opens. Rules remain locked meanwhile.
-        isMoving: motions.length > 0 || landings.length > 0 || contractActivations.length > 0,
+        // Keep decision controls quiet until card travel and summon presentations finish.
+        isMoving: motions.length > 0 || landings.length > 0 || contractActivations.length > 0 || summons.length > 0,
         // Preserve temporary field stops that React batches away during instant effects.
         recordMovement: (_source: string, target: string, _type: 'discard' | 'void' | 'retrieve', card?: Card) => {
             if (!card) return;

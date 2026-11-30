@@ -1,5 +1,5 @@
 import { CardType } from '../src/types';
-import { CardRegistry } from '../src/cards/CardRegistry';
+import { CardRegistry, cardRegistry } from '../src/cards/CardRegistry';
 import { LEGACY_CARD_IDS } from '../src/cards/legacyIds';
 import { act, create } from 'react-test-renderer';
 import CatalogPagination, { useCatalogPage } from '../src/components/catalog/CatalogPagination';
@@ -7,7 +7,7 @@ import { useCatalogFilters } from '../src/components/catalog/CatalogFilters';
 import { expect, it } from 'vitest';
 import { newDeck, parseDeck, sortedCards, canAddCard, isDeckPlayable, createRuntimeDeck, createRuntimeReserve, isDeckInPool } from '../src/decks';
 import { isReservePawn } from '../src/game/cardHelpers';
-import { cardRegistry } from '../src/cards/CardRegistry';
+import { PACK_SIZE } from '../src/shop/PackLogic';
 import { createDraftDuel } from '../src/game/draftDuel';
 
 it('paginates a large catalog and validates deck copy limits and legacy IDs', () => {
@@ -97,7 +97,7 @@ it('enforces deck, Reserve and draft ownership limits and rejects malformed impo
     expect(new Set(draft.packs.map(pack => pack.id)).size).toBe(2);
     expect(draft.packs.some(pack => pack.id === 'master' || pack.id === 'debug')).toBe(false);
     expect(draft.batches.map(batch => batch.pack.id)).toEqual([...Array(5).fill(draft.packs[0].id), ...Array(5).fill(draft.packs[1].id)]);
-    expect(draft.batches.every(batch => batch.cards.length === 5 && batch.opponentCards.length === 5)).toBe(true);
+    expect(draft.batches.every(batch => batch.cards.length === PACK_SIZE && batch.opponentCards.length === PACK_SIZE)).toBe(true);
     const expected = Object.fromEntries(draft.deck.cards.map(entry => [entry.cardId, entry.quantity]));
     for (const { cards } of draft.batches) for (const card of cards) expected[card.id] = (expected[card.id] ?? 0) + 1;
     expect(draft.pool).toEqual(expected);

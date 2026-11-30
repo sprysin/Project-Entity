@@ -1,4 +1,4 @@
-import { activeLand, hasLand, isLand, sourceZone } from './field';
+import { activeLand, fieldEntries, hasLand, isLand, sourceZone } from './field';
 import { handSummonCandidates, handSummonSource, notifyPawnSummoned } from './summonReactions';
 import { canTributeForSummon, isToken, isBomb, isReservePawn, canPawnAttack, canAttackDirectly, canTargetForAttack, spendCancelledAttack, isMandatoryReaction } from './cardHelpers';
 import { Card, CardContext, CardTarget, CardType, EffectTrigger, GameState, Phase, Player, Position } from '../types';
@@ -9,7 +9,6 @@ import { formatSummonLog } from './effectLog';
 import { resolveCombat } from './combat';
 import { advancePhaseState, isDrawingForTurn, stepDraw } from './phases';
 import { sendToOwnerPile } from './cardOwnership';
-import { queueRevealedSwitches } from './switches';
 import { prepareVoidReturn } from './voidReturns';
 import { isAwaitingDecision } from './decisions';
 import { mergeMaterialSets } from './mergeSummons';
@@ -72,6 +71,8 @@ export function canMergeSummon(state: GameState, actor: number, card: Card): boo
 export function canChangePosition(state: GameState, actor: number, index: number): boolean {
     const zone = state.players[actor]?.pawnZones[index];
     return isMain(state, actor) && !!zone && !zone.hasAttacked && !zone.hasChangedPosition && zone.summonedTurn !== state.turnNumber
+        && !fieldEntries(state).some(({ zone: source }) => source.position !== Position.HIDDEN
+            && cardRegistry.getEffect(source.card.id)?.preventsManualPositionChanges)
         && (cardRegistry.getEffect(zone.card.id)?.canManuallyChangePosition?.(state, { card: zone.card, playerIndex: actor }, zone) ?? true);
 }
 
@@ -272,7 +273,7 @@ function reduceCommand(state: GameState, actor: number, command: GameCommand): G
             const pendingReaction = state.pendingReactions?.find(entry => entry.card.instanceId === command.context.card.instanceId && entry.playerIndex === actor && entry.trigger === command.trigger);
             if (!source && !pendingReaction) return state;
             const context = { ...command.context, card: source?.card ?? pendingReaction!.card };
-            if (['switch', 'battle_destroyed', 'destroyed', 'attack_completed', 'sent_discard', 'hand_return'].includes(command.trigger)) {
+            if (['switch', 'position_changed', 'battle_destroy', 'battle_destroyed', 'destroyed', 'attack_completed', 'sent_discard', 'hand_return'].includes(command.trigger)) {
                 if (!pendingReaction) return state;
             } else if (command.trigger === 'summon') {
                 if (state.response || !pendingReaction && actor !== state.activePlayerIndex
@@ -286,12 +287,10 @@ function reduceCommand(state: GameState, actor: number, command: GameCommand): G
         }
         case 'cancelEffect': {
             if (state.response) return state;
-            const mandatory = state.pendingReactions?.find(entry => entry.card.instanceId === command.cardId && entry.playerIndex === actor);
-            if (mandatory && isMandatoryReaction(mandatory.card, mandatory.trigger) && effectChoices(state, mandatory.card, mandatory.trigger, 1).length) return state;
-            if (state.pendingReactions?.some(entry => entry.card.instanceId === command.cardId && entry.playerIndex === actor)) return {
-                ...state, pendingReactions: state.pendingReactions.filter(entry => entry.card.instanceId !== command.cardId)
-            };
-            return state;
+            const reaction = state.pendingReactions?.find(entry => entry.card.instanceId === command.cardId && entry.playerIndex === actor);
+            if (!reaction || isMandatoryReaction(reaction.card, reaction.trigger)
+                && effectChoices(state, reaction.card, reaction.trigger, 1).length) return state;
+            return { ...state, pendingReactions: state.pendingReactions!.filter(entry => entry !== reaction) };
         }
         case 'attackReplay': {
             if (!state.attackReplay || actor !== state.activePlayerIndex) return state;
@@ -340,10 +339,10 @@ export function applyCommand(state: GameState, actor: number, command: GameComma
         if (actor !== pending.playerIndex || cardId !== pending.cardId) return { state, events: [] };
         const unlocked = { ...state, pendingActivation: undefined };
         const next = reduceCommand(unlocked, actor, command);
-        return { state: next === unlocked ? state : startPendingTriggers(queueEventResponses(unlocked, queueRevealedSwitches(unlocked, next))), events: [] };
+        return { state: next === unlocked ? state : startPendingTriggers(queueEventResponses(unlocked, next)), events: [] };
     }
     const next = reduceCommand(state, actor, command);
-    return { state: next === state ? state : startPendingTriggers(queueEventResponses(state, queueRevealedSwitches(state, next))), events: [] };
+    return { state: next === state ? state : startPendingTriggers(queueEventResponses(state, next)), events: [] };
 }
 
 /** A local adapter or server drives these steps; animation delay is entirely its choice. */
@@ -394,8 +393,9 @@ export function applySystemCommand(state: GameState, command: SystemCommand): Tr
         const attacker = state.players[state.activePlayerIndex].pawnZones.find(zone => zone?.card.instanceId === action.attackerId)?.card;
         next.pendingResponse = {
             timing: 'battle_step', reason: 'Battle finished',
+            blocksConditions: action.blocksConditions,
             battleDamage: damage && attacker ? { amount: damage.amount, playerIndex: 1 - damage.playerIndex, attacker: { ...attacker } } : undefined
         };
     }
-    return { state: startPendingTriggers(queueEventResponses(state, queueRevealedSwitches(state, next))), events };
+    return { state: startPendingTriggers(queueEventResponses(state, next)), events };
 }

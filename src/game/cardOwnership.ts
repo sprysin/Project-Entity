@@ -6,10 +6,11 @@ import { notifyFieldEvent } from './fieldEvents';
 /** Cards keep their original owner even while controlled by the other player. */
 export function sendToOwnerPile(state: GameState, card: Card, pile: 'discard' | 'void' | 'hand' | 'deck'): void {
     if (isGeneratedCard(card)) return;
-    const destination = isReservePawn(card) && (pile === 'hand' || pile === 'deck') ? 'reserve' : pile;
     const owner = state.players.find(player => player.id === card.ownerId);
     const placement = state.players.flatMap(player => [...player.pawnZones, ...player.actionZones])
         .find(zone => zone?.card.instanceId === card.instanceId);
+    const destination = placement?.voidOnLeave ? 'void'
+        : isReservePawn(card) && (pile === 'hand' || pile === 'deck') ? 'reserve' : pile;
     const bonuses = placement?.attachmentStatBonuses ?? [];
     const cleared = { ...clearFieldReduction(card) };
     const temporaryStats = state.pendingEffects.filter(effect => effect.targetInstanceId === card.instanceId);
@@ -22,7 +23,7 @@ export function sendToOwnerPile(state: GameState, card: Card, pile: 'discard' | 
         atk: Math.max(0, cleared.atk - bonuses.reduce((sum, bonus) => sum + bonus.atk, 0)),
         def: Math.max(0, cleared.def - bonuses.reduce((sum, bonus) => sum + bonus.def, 0))
     } : cleared);
-    if (owner && pile === 'discard' && cardRegistry.getEffect(card.id)?.onSentToDiscard) {
+    if (owner && destination === 'discard' && cardRegistry.getEffect(card.id)?.onSentToDiscard) {
         state.pendingReactions = [...(state.pendingReactions ?? []), {
             card: cleared, playerIndex: state.players.indexOf(owner), trigger: 'sent_discard'
         }];

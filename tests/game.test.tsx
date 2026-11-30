@@ -150,7 +150,7 @@ it('holds attacks and battle-destruction choices before mandatory effects move t
     setup(s => { s.currentPhase = Phase.BATTLE; s.players[0].pawnZones[0] = placed(card('P_Solstice_Sentinel')); s.players[1].pawnZones[0] = placed(card('P_Void_Caster', 1)); });
     act(() => game.actions.handleAttack(0, 0));
     expect(game.gameState!.deferredAction).toMatchObject({ kind: 'attack' });
-    expect(game.gameState!.response?.ready).toBe(true);
+    expect(duelView(game.gameState!, ['Player 1', 'Player 2'], 1, false).game.targetEvents ?? []).toEqual([]);
     const phase = game.gameState!.currentPhase;
     act(() => { game.actions.nextPhase(); vi.advanceTimersByTime(1499); });
     expect(game.gameState!.currentPhase).toBe(phase);

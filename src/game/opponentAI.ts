@@ -1,5 +1,5 @@
 import { isLand } from './field';
-import { canTributeForSummon, fieldStats, canPawnAttack, canAttackDirectly, canTargetForAttack, isMandatoryReaction } from './cardHelpers';
+import { battleAttack, canTributeForSummon, fieldStats, canPawnAttack, canAttackDirectly, canTargetForAttack, isMandatoryReaction } from './cardHelpers';
 import { Card, CardContext, CardType, EffectTrigger, GameState, Phase, Position } from '../types';
 import { cardRegistry } from '../cards/CardRegistry';
 import { addChainLink, combinations, effectChoices, fieldActivations, handActivations, resolveChain, resolveChainStep, runEffect } from './chains';
@@ -188,7 +188,7 @@ function breakthroughTradeBonus(state: GameState, action: Extract<AIDecision, { 
     if (action.target === 'direct') return 0;
     const own = state.players[state.activePlayerIndex], opp = state.players[1 - state.activePlayerIndex];
     const attacker = own.pawnZones[action.index], defender = opp.pawnZones[action.target];
-    if (!attacker || !defender || defender.position !== Position.ATTACK || fieldStats(state, attacker).atk !== fieldStats(state, defender).atk) return 0;
+    if (!attacker || !defender || defender.position !== Position.ATTACK || battleAttack(state, attacker, defender) !== fieldStats(state, defender).atk) return 0;
     const ownCount = own.pawnZones.filter(Boolean).length, opposingCount = opp.pawnZones.filter(Boolean).length;
     if (opposingCount !== 1 || ownCount <= opposingCount) return 0;
     const followUpPower = own.pawnZones.reduce((total, zone, index) => total + (

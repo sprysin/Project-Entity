@@ -1,4 +1,4 @@
-import { fieldEntries } from './field';
+import { fieldEntries, removeFieldIdentity } from './field';
 import { GameState, Phase, Player, Position } from '../types';
 import { needsChoice } from '../cards/engine/Builder';
 import { notifyAttachedActivation } from './attachments';
@@ -175,7 +175,15 @@ export const advancePhaseState = (prev: GameState, destination?: Phase.END): Gam
         updatedLog = [`Turn ${turnNumber}`, ...updatedLog].slice(0, 50);
     }
 
-    return checkVictory({ ...prev, currentPhase: nextPhase, activePlayerIndex: activeIndex, turnNumber, players: updatedPlayers as [Player, Player], pendingEffects: currentPendingEffects, log: updatedLog });
+    const next: GameState = { ...prev, currentPhase: nextPhase, activePlayerIndex: activeIndex, turnNumber, players: updatedPlayers as [Player, Player], pendingEffects: currentPendingEffects, log: updatedLog };
+    if (nextPhase === Phase.END && prev.currentPhase !== Phase.END) {
+        for (const { zone } of fieldEntries(next)) {
+            if (zone.returnToHandEndPhaseTurn === undefined || zone.returnToHandEndPhaseTurn > turnNumber) continue;
+            sendToOwnerPile(next, zone.card, 'hand');
+            removeFieldIdentity(next, zone.card.instanceId);
+        }
+    }
+    return checkVictory(next);
 };
 
 

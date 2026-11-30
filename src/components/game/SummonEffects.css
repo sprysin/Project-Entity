@@ -1,0 +1,232 @@
+.summon-reverb {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.summon-reverb__ring {
+  position: absolute;
+  left: var(--reverb-origin);
+  top: 50%;
+  width: 128px;
+  height: 192px;
+  border: 3px solid var(--reverb-color);
+  border-radius: 2px;
+  box-shadow: 0 0 22px var(--reverb-color), inset 0 0 18px var(--reverb-color);
+  opacity: 0;
+  animation: summon-reverb-ring 720ms ease-out calc(var(--reverb-delay) + var(--ring-delay, 0ms)) forwards;
+}
+
+.summon-reverb__ring--two { --ring-delay: 110ms; }
+.summon-reverb__ring--three { --ring-delay: 220ms; }
+.summon-reverb__zones { position: absolute; inset: 0; display: flex; gap: 24px; }
+.summon-reverb__zones span {
+  width: 128px;
+  height: 100%;
+  flex: none;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--reverb-color) 25%, transparent), transparent);
+  box-shadow: inset 0 0 22px var(--reverb-color);
+  animation: summon-reverb-zone 550ms ease-out calc(var(--reverb-delay) + var(--wave-delay)) forwards;
+}
+
+@keyframes summon-reverb-ring {
+  from { transform: translate(-50%, -50%) scale(.75); opacity: .85; }
+  to { transform: translate(-50%, -50%) scale(6, 1.65); opacity: 0; }
+}
+@keyframes summon-reverb-zone { from { opacity: .55; } to { opacity: 0; } }
+
+/* A Contract seal opens into a circle confined to the summoned Vassal's slot. */
+.vassal-ritual { position: absolute; inset: 0; z-index: 0; pointer-events: none; color: var(--ritual-color); }
+.field-zone:has(.vassal-ritual) > [data-card-face] { z-index: 1; }
+.vassal-ritual__circle { position: absolute; width: 208px; height: 208px; left: calc(50% - 104px); top: calc(50% - 104px); overflow: visible; filter: drop-shadow(0 0 3px currentColor) drop-shadow(0 0 10px currentColor); animation: ritual-circle calc(var(--ritual-impact) + 550ms) ease-out both; }
+.vassal-ritual__inscription { transform-origin: 80px 80px; animation: ritual-inscription var(--ritual-impact) ease-out both; }
+.vassal-ritual__draw { stroke-dasharray: 1; animation: ritual-draw 780ms ease-in-out both; }
+.vassal-ritual__shockwave { transform-origin: 80px 80px; opacity: 0; animation: ritual-impact 520ms ease-out var(--ritual-impact) forwards; }
+@keyframes ritual-circle {
+  0% { opacity: 0; transform: scale(.7); }
+  48%, 68% { opacity: .95; transform: scale(1); }
+  72% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@keyframes ritual-inscription {
+  0% { transform: rotate(-25deg); }
+  100% { transform: rotate(0); }
+}
+@keyframes ritual-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes ritual-impact {
+  0% { opacity: .9; transform: scale(.8); }
+  100% { opacity: 0; transform: scale(1.2); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vassal-ritual + [data-card-face] .card-scale-face::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--ritual-color) 76%, white);
+    box-shadow: 0 0 26px var(--ritual-color), inset 0 0 32px #fff9;
+    animation: vassal-light-form 1030ms cubic-bezier(.42, 0, .32, 1) 220ms both,
+      vassal-light-ignite 160ms ease-out 220ms both,
+      vassal-light-fade 120ms ease-out 1250ms forwards;
+  }
+
+  .vassal-ritual + [data-card-face] :is(.card-scale-face > div, .field-pawn-overlay) {
+    animation: vassal-card-appear 120ms ease-out 1250ms both;
+  }
+}
+
+@keyframes vassal-light-form {
+  from { transform: scale(.07, .047); border-radius: 50%; }
+  to { transform: scale(1); border-radius: var(--printed-card-corner); }
+}
+
+@keyframes vassal-light-ignite { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vassal-light-fade { from { opacity: 1; } to { opacity: 0; } }
+@keyframes vassal-card-appear { from { opacity: 0; } to { opacity: 1; } }
+
+.summon-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 185;
+  pointer-events: none;
+  overflow: hidden;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 42%, #08090c50 18%, #06070be8 76%);
+  opacity: 0;
+  animation: summon-reveal var(--summon-duration) linear var(--summon-delay) both;
+}
+
+.summon-reveal__light {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--summon-color) 32%, transparent), transparent 68%);
+  animation: summon-light var(--summon-duration) cubic-bezier(.16, 1, .3, 1) var(--summon-delay) both;
+}
+
+.summon-reveal__radiance {
+  position: absolute;
+  width: min(82cqw, 35cqh, 420px);
+  aspect-ratio: 2 / 3;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--summon-color);
+  z-index: -1;
+}
+
+.summon-reveal__rays {
+  position: absolute;
+  width: 250vmax;
+  height: 250vmax;
+  left: calc(50% - 125vmax);
+  top: calc(50% - 125vmax);
+  background: repeating-conic-gradient(from 4deg, transparent 0deg 9deg, color-mix(in srgb, currentColor 24%, transparent) 9deg 12deg, transparent 12deg 18deg);
+  mask-image: radial-gradient(circle, transparent 1%, #000 12%, #0008 48%, transparent 70%);
+  animation: summon-rays var(--summon-duration) ease-out var(--summon-delay) both;
+}
+
+.summon-reveal__orbit {
+  position: absolute;
+  width: 170%;
+  aspect-ratio: 1;
+  left: -35%;
+  top: 50%;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 22px color-mix(in srgb, currentColor 28%, transparent);
+  animation: summon-orbit var(--summon-duration) cubic-bezier(.16, 1, .3, 1) var(--summon-delay) both;
+}
+
+.summon-reveal__orbit--outer {
+  width: 255%;
+  left: -77.5%;
+  border-style: dashed;
+  opacity: .65;
+}
+
+@keyframes summon-rays {
+  from { opacity: 0; transform: rotate(-9deg) scale(.85); }
+  28% { opacity: 1; }
+  to { opacity: .65; transform: rotate(9deg) scale(1); }
+}
+
+@keyframes summon-orbit {
+  from { opacity: 0; transform: translateY(-50%) scale(.55); }
+  28%, 100% { opacity: .8; transform: translateY(-50%) scale(1); }
+}
+
+.summon-reveal__composition {
+  position: relative;
+  isolation: isolate;
+  width: 84%;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: clamp(18px, 3cqh, 38px);
+}
+
+.summon-reveal__card {
+  width: min(82cqw, 35cqh, 420px);
+  aspect-ratio: 2 / 3;
+  animation: summon-card var(--summon-duration) cubic-bezier(.16, 1, .3, 1) var(--summon-delay) both;
+}
+
+.summon-reveal__card .card-scale-face::before {
+  --backing-bleed: 4px;
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--backing-bleed));
+  border-radius: calc(var(--printed-card-corner) + var(--backing-bleed));
+  z-index: -1;
+  background: var(--summon-color);
+  box-shadow: 0 14px 38px #000b, 0 0 16px var(--summon-color),
+    0 0 56px color-mix(in srgb, var(--summon-color) 74%, transparent);
+}
+
+.summon-reveal__name {
+  width: fit-content;
+  max-width: 100%;
+  border-block: 1px solid color-mix(in srgb, var(--summon-color) 68%, transparent);
+  background: linear-gradient(90deg, transparent, #07090eee 18% 82%, transparent);
+  color: #fffaf1;
+  padding: .23em clamp(12px, 4cqw, 78px) .3em;
+  font: 700 clamp(22px, min(4.25cqw, 6.1cqh), 76px)/1.14 Orbitron, sans-serif;
+  letter-spacing: -.02em;
+  text-wrap: balance;
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-shadow: 0 3px 18px #000;
+  animation: summon-name var(--summon-duration) cubic-bezier(.16, 1, .3, 1) var(--summon-delay) both;
+}
+
+@keyframes summon-reveal {
+  0%, 100% { opacity: 0; }
+  15%, 82% { opacity: 1; }
+}
+@keyframes summon-light {
+  0% { opacity: 0; transform: scaleX(.38); }
+  26%, 100% { opacity: 1; transform: scaleX(1); }
+}
+@keyframes summon-card {
+  0% { opacity: 0; transform: translateY(12%); }
+  30%, 100% { opacity: 1; transform: none; }
+}
+@keyframes summon-name {
+  0%, 8% { opacity: 0; transform: translateY(12px); }
+  28%, 100% { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .summon-reverb__ring, .vassal-ritual__shockwave { display: none; }
+  .summon-reverb__zones span { animation-delay: var(--reverb-delay); }
+  .vassal-ritual__circle, .summon-reveal { animation-name: summon-reveal; }
+  .vassal-ritual__inscription, .vassal-ritual__draw, .summon-reveal__light, .summon-reveal__card, .summon-reveal__name { animation: none; }
+  .summon-reveal__rays { animation: none; opacity: .35; }
+  .summon-reveal__orbit { animation: none; transform: translateY(-50%); }
+}

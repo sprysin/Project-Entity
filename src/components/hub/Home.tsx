@@ -48,7 +48,7 @@ const HomeCard: React.FC<{ card: CardDefinition; placement: string; frame: strin
 
   return <div className={`home-card home-card--${placement} ${frame}`}>
     <div className="card-reveal home-flip" data-revealed={revealed} aria-hidden="true">
-      <div className="card-reveal-face card-back rounded" />
+      <div className="card-reveal-face card-back" />
       <div className="card-reveal-face card-reveal-front">
         <CardDetail card={card} className="h-full w-full" />
       </div>

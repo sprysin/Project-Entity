@@ -24,10 +24,11 @@ export function PackOpening({ pack, cards, onInspect, onContinue, newBatch = fal
 }) {
   const [ready, setReady] = useState(false);
   const [revealed, setRevealed] = useState<number[]>([]);
+  const [settled, setSettled] = useState<number[]>([]);
   const revealedRef = useRef<number[]>([]);
   const sweepRevealed = useRef(false);
   useEffect(() => {
-    setReady(false); setRevealed([]); revealedRef.current = []; sweepRevealed.current = false;
+    setReady(false); setRevealed([]); setSettled([]); revealedRef.current = []; sweepRevealed.current = false;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const timer = window.setTimeout(() => setReady(true), newBatch ? reduced ? 1000 : 2600 : 850);
     return () => window.clearTimeout(timer);
@@ -64,7 +65,7 @@ export function PackOpening({ pack, cards, onInspect, onContinue, newBatch = fal
             }
           }}>{cards.map((card, index) => {
             const shown = revealed.includes(index);
-            return <button key={index} type="button" disabled={!ready} className={`pack-reveal ${shown ? 'is-revealed' : ''}`} data-rarity-tier={shown ? CARD_RARITY_TIERS[card.rarity] : undefined} style={{ ...tone(rarityColor(card.rarity)), '--reveal-delay': `${index * 70}ms` } as React.CSSProperties}
+            return <button key={index} type="button" disabled={!ready} className={`pack-reveal ${shown ? 'is-revealed' : ''}${shown && settled.includes(index) ? ' is-settled' : ''}`} data-rarity-tier={shown ? CARD_RARITY_TIERS[card.rarity] : undefined} style={{ ...tone(rarityColor(card.rarity)), '--reveal-delay': `${index * 70}ms` } as React.CSSProperties}
               aria-label={shown ? `Inspect ${card.name}, ${card.rarity}` : `Reveal card ${index + 1}`}
               onMouseDown={event => {
                 if (event.button !== 0) return;
@@ -75,7 +76,11 @@ export function PackOpening({ pack, cards, onInspect, onContinue, newBatch = fal
               onMouseEnter={event => { if (event.buttons & 1) reveal(index, false); }}
               onDragStart={event => event.preventDefault()}
               onClick={() => reveal(index)}>
-              <div className="pack-reveal__stage"><div className="pack-reveal__flip"><div className="pack-reveal__back"><ScaledCard className="w-full h-full" baseWidth={128}><div className="card-back w-full h-full rounded border-2 border-slate-400 shadow-xl" /></ScaledCard></div>
+              <div className="pack-reveal__stage"><div className="pack-reveal__flip" onTransitionEnd={event => {
+                if (event.target === event.currentTarget && event.propertyName === 'transform' && shown) {
+                  setSettled(previous => [...previous, index]);
+                }
+              }}><div className="pack-reveal__back"><ScaledCard className="w-full h-full" baseWidth={128}><div className="card-back w-full h-full" /></ScaledCard></div>
                 <div className="pack-reveal__face">{shown && <CardDetail card={asCard(card, index)} />}</div></div>
                 {shown && CARD_RARITY_TIERS[card.rarity] >= 3 && <span className="pack-reveal__burst" aria-hidden="true"><span /></span>}
               </div>

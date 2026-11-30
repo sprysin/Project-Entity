@@ -24,16 +24,12 @@ function Choice({ option, remote }: { option: EffectChoiceView; remote: RemoteDu
             selectedIndex={null} selectedIndices={selected} onSelect={index => { if (index !== null) toggle(index); }}
             blocked={remote.blocked} confirmDisabled={materialGroup === undefined ? selected.length < option.min : materialGroup < 0}
             confirmLabel={option.confirmLabel ?? 'Confirm selection'} emptyLabel="No eligible cards"
-            onCancel={option.canCancel ? () => remote.send({ type: 'cancelChoice' }) : undefined}
-            onBack={option.canGoBack ? () => remote.send({ type: 'previousChoice' }) : undefined}
             onConfirmMulti={indices => remote.send({ type: 'choose', indices: materialGroup === undefined ? indices : [materialGroup] })} />;
     }
     return <DuelPrompt className="duel-prompt--effect-choice" ariaLabel={option.label} title={option.card.name}
         peeking={peeking} setPeeking={setPeeking} actions={[
             ...option.labels.map((label, index) => ({ label, variant: 'primary' as const, disabled: remote.blocked,
                 onClick: () => remote.send({ type: 'choose', indices: [index] }) })),
-            ...(option.canGoBack ? [{ label: 'Back', onClick: () => remote.send({ type: 'previousChoice' }) }] : []),
-            ...(option.canCancel ? [{ label: 'Cancel', onClick: () => remote.send({ type: 'cancelChoice' }) }] : []),
         ]} />;
 }
 

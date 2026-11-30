@@ -37,8 +37,8 @@
 .deck-preview { padding: 22px; border-right: 1px solid color-mix(in srgb, var(--ui-gold) 13.33%, transparent); background: linear-gradient(180deg, #13150eaa, #07090ef5 60%); overflow-y: auto; }
 .deck-preview-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 34px; }
 .deck-preview-face { display: block; width: 100%; max-width: 300px; margin: auto; cursor: pointer; text-align: left; }
-.deck-preview-controls { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 26px; }
-.deck-quantity-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; flex: 1; padding: 8px 10px; border: 1px solid #a16207; border-radius: 3px; background: #292410; color: var(--ui-gold); font: bold 10px Orbitron, sans-serif; white-space: nowrap; }
+.deck-preview-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 26px; }
+.deck-quantity-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 8px 10px; border: 1px solid #a16207; border-radius: 3px; background: #292410; color: var(--ui-gold); font: bold 10px Orbitron, sans-serif; white-space: nowrap; }
 .deck-quantity-button:hover:not(:disabled) { background: #3a310e; border-color: var(--ui-gold); }
 .deck-quantity-button span { font-size: 17px; line-height: 1; }
 .deck-center { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: radial-gradient(ellipse at top, #1b233244, transparent 65%); }
@@ -60,9 +60,9 @@
 .deck-owned-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; align-items: start; }
 .deck-main .deck-owned-grid { grid-template-columns: repeat(10, min(110px, calc((100cqw - 72px) / 10), calc((100cqh - (var(--deck-rows) - 1) * 8px) / (var(--deck-rows) * 1.5)))); }
 .deck-owned-card { min-width: 0; }
-.deck-reserve { flex: 0 0 auto; padding-top: 12px; border-top: 1px solid #ef444444; }
+.deck-reserve { flex: 0 0 auto; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--ui-gold-border) 30.2%, transparent); }
 .deck-reserve .deck-owned-grid { grid-template-columns: repeat(10, minmax(0, 100px)); }
-.deck-reserve-slot { aspect-ratio: 2 / 3; background: #ef444405; }
+.deck-reserve-slot { aspect-ratio: 2 / 3; background: color-mix(in srgb, var(--ui-gold) 2%, transparent); }
 .deck-card-select { display: block; width: 100%; text-align: left; border-radius: 4px; }
 .deck-card-select > div { box-shadow: 0 4px 12px #0008; }
 .deck-card-select:hover > div { filter: brightness(1.18); }
@@ -119,13 +119,13 @@
 .deck-editor--draft .deck-center-header .deck-primary { min-height: 52px; padding: 14px 28px; gap: 18px; font-size: 16px; }
 .deck-editor--draft .deck-catalog-card { position: relative; }
 .deck-editor--draft .draft-copy-count { position: absolute; right: 4px; bottom: 9%; z-index: 2; padding: 3px 7px 3px 10px; background: #0004; color: #fff; font: 500 12px/1.2 ui-monospace, monospace; clip-path: polygon(5px 0, 100% 0, 100% 100%, 0 100%); pointer-events: none; }
-.deck-editor-topbar__actions { display: flex; align-items: center; gap: 25px; }
-.deck-editor-topbar__actions > span { color: #bda978; font: 10px Orbitron, sans-serif; letter-spacing: .18em; }
 .deck-preview, .deck-center, .deck-catalog { grid-row: 2; min-height: 0; }
 .deck-preview { border-right-color: color-mix(in srgb, var(--ui-gold-border) 41.96%, transparent); background: linear-gradient(180deg, #201d14ed, #080b11f5 70%); }
 .deck-preview-nav { margin-bottom: 24px; color: #c5a66b; font: 700 10px Orbitron, sans-serif; letter-spacing: .21em; }
 .deck-preview-face { padding: 10px; border: 1px solid #d9ad584d; background: radial-gradient(circle, color-mix(in srgb, var(--ui-gold) 7.84%, transparent), #0b0d11 68%); }
 .deck-quantity-button { border-color: #b8944f; clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 11px 100%, 0 calc(100% - 11px)); }
+.deck-related-button { grid-column: 1 / -1; }
+.deck-related-button[aria-pressed="true"]:not(:disabled) { background: var(--ui-gold); color: var(--ui-background); }
 .deck-center { background: radial-gradient(ellipse at 50% 0, #27384755, transparent 65%), #080b10dc; }
 .deck-center-header { padding-top: 27px; }
 .deck-center-header input { font-size: 27px; }
@@ -142,6 +142,6 @@
 }
 .deck-reserve-heading {
   margin: 0 0 12px;
-  color: #fca5a5;
+  color: var(--ui-gold);
   font: 700 13px Orbitron, sans-serif;
 }

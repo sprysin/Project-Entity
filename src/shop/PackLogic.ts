@@ -6,7 +6,7 @@ import { CARD_RARITIES, type CardRarity } from '../types';
 import { PACKS } from './packs';
 import type { Pack } from './packs';
 
-export const PACK_SIZE = 5;
+export const PACK_SIZE = 6;
 export const ROTATION_MS = 5 * 60 * 1000;
 // Conditional chances, checked from highest tier to lowest with a fresh roll.
 // The lowest available tier is guaranteed; pool size does not change tier odds.

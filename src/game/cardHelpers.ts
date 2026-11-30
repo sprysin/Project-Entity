@@ -65,6 +65,25 @@ export function fieldStats(state: GameState, placement: PlacedCard): { atk: numb
     return { atk: Math.max(0, placement.attackOverride?.turn === state.turnNumber ? placement.attackOverride.value : atk), def: Math.max(0, def) };
 }
 
+export function battleAttack(state: GameState, attacker: PlacedCard, defender?: PlacedCard | null): number {
+    let { atk } = fieldStats(state, attacker);
+    if (!defender) return atk;
+    for (const { zone, target } of fieldEntries(state)) {
+        if (zone.position === Position.HIDDEN) continue;
+        atk += cardRegistry.getEffect(zone.card.id)?.battleAttackModifier?.(state,
+            { card: zone.card, playerIndex: target.playerIndex }, attacker, defender) ?? 0;
+    }
+    return Math.max(0, atk);
+}
+
+export function displayPawnStats(state: GameState, pawn: PlacedCard): { atk: number; def: number } {
+    const stats = fieldStats(state, pawn);
+    const attack = state.deferredAction;
+    if (pawn.position !== Position.ATTACK || attack?.kind !== 'attack' || attack.attackerId !== pawn.card.instanceId) return stats;
+    const defender = state.players[1 - state.activePlayerIndex].pawnZones.find(zone => zone?.card.instanceId === attack.targetId);
+    return defender && defender.position !== Position.HIDDEN ? { ...stats, atk: battleAttack(state, pawn, defender) } : stats;
+}
+
 export function cardsAtLocation(player: Player, location: SelectionLocation, state?: GameState): { card: Card; index: number }[] {
     if (location !== 'field') return player[location].map((card, index) => ({ card, index }));
     return [...player.pawnZones, ...player.actionZones, ...(state ? [activeLand(state)] : [])].flatMap((zone, index) => zone ? [{ card: zone.card, index }] : []);

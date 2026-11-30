@@ -83,7 +83,5 @@
 
 .card-color-test__sample .card-scale-face > div {
   --card-color: var(--test-color);
-  --card-light: var(--test-light);
-  --card-dark: var(--test-dark);
   box-shadow: none;
 }

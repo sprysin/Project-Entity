@@ -170,7 +170,7 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
             setPendingTriggerType, pendingTriggerType,
             setTargetSelectFilter,
             setEffectTributeReq, setShuffleSelectionReq, shuffleSelectionReq,
-            showEffect: (card, target) => {
+            showEffect: card => {
                 cardMotion.recordActivation(card);
                 const pulse = (key: string, kind: string) => {
                     const el = animations.zoneRefs.current.get(key);
@@ -185,7 +185,6 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
                         if (z?.card.instanceId === card.instanceId && !isContract(card)) pulse(`${pi}-${type}-${i}`, 'effect-activation');
                     }));
                 });
-                if (target) pulse(`${target.playerIndex}-${target.type}-${target.index}`, 'effect-target');
             }
         }
     );
@@ -395,7 +394,7 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
     useEffect(() => {
         if (!gameState?.response || gameState.response.ready || responseOptions.length === 0) setResponseFieldMode(null);
     }, [gameState?.response, responseOptions.length]);
-    useOpponentAI({ gameState, setGameState, enabled: opponentMode === 'ai', responsesOnly: !!debugSettings.aiResponsesOnly, busy: !!pendingEffectCard || !!triggeredEffect || !!gameState?.pendingHandSummons?.length || !!gameState?.peekEvents?.some(event => event.viewerPlayerIndex === 0),
+    useOpponentAI({ gameState, setGameState, enabled: opponentMode === 'ai', responsesOnly: !!debugSettings.aiResponsesOnly, busy: !!pendingEffectCard || !!triggeredEffect || cardMotion.summons.length > 0 || !!gameState?.pendingHandSummons?.length || !!gameState?.peekEvents?.some(event => event.viewerPlayerIndex === 0),
         nextPhase, skipToEndPhase, requestAttack, resolveEffect });
 
     useEffect(() => {
@@ -434,7 +433,7 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
             phaseFlash: animations.phaseFlash, turnFlash: animations.turnFlash,
             lpFlash: animations.lpFlash,
             viewingDiscardIdx, viewingVoidIdx, viewingReserveIdx, inspectedPileCard, reserveSelectionReq, levelTributeReq,
-            cardMotions: cardMotion.motions, finishMotion: cardMotion.finishMotion, cardMovementPending: cardMotion.isMoving,
+            cardMotions: cardMotion.motions, summonEffects: cardMotion.summons, finishMotion: cardMotion.finishMotion, cardMovementPending: cardMotion.isMoving,
             contractActivations: cardMotion.contractActivations,
             floatingTexts: animations.floatingTexts, shatterEffects: animations.shatterEffects,
             discardFlash: animations.discardFlash, voidFlash: animations.voidFlash,

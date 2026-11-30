@@ -3,9 +3,9 @@ import { createServer } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { isDeckInPool, isDeckPlayable, parseDeck, type SavedDeck } from '../decks';
 import { createDraftDuel, createDraftStarter, draftMatchResult, draftPool, scoreDraftGame, type DraftScore } from '../game/draftDuel';
-import { applyCommand, type GameEvent, type Transition } from '../game/engine';
+import type { GameEvent, Transition } from '../game/engine';
 import type { GameState } from '../types';
-import { beginEffect, canCancelChoice, canGoBack, choiceSeat, choiceView, createOnlineDuel, nextDuelStep, playCommand, selectEffectOption, type DuelChoice } from './duel';
+import { beginEffect, choiceSeat, choiceView, createOnlineDuel, nextDuelStep, playCommand, selectEffectOption, type DuelChoice } from './duel';
 import { duelView, winnerSeat } from './duelView';
 import { indices, readCommand, record, shortId } from './readCommand';
 import { encodeInvite, PEER_PORT } from './invite';
@@ -278,15 +278,6 @@ function handleAction(room: Room, seat: Seat, action: Record<string, unknown>): 
     if (room.choice) {
         const choice = room.choice;
         if (choiceSeat(choice) !== seat) return 'The other player is choosing.';
-        if (action.type === 'previousChoice' && canGoBack(choice)) {
-            commit(room, { state: game, events: [] }, choice.previous);
-            return;
-        }
-        if (action.type === 'cancelChoice' && canCancelChoice(choice)) {
-            const next = choice.kind === 'reaction' ? applyCommand(game, seat, { type: 'cancelEffect', cardId: choice.context.card.instanceId }) : { state: game, events: [] };
-            commit(room, next);
-            return;
-        }
         if (action.type !== 'choose' || !indices(action.indices, 60)) return 'Finish the current effect choice.';
         const next = selectEffectOption(game, choice, action.indices);
         if (next.transition.state === game && !next.choice) return 'That effect choice is unavailable. Choose another option.';
@@ -398,7 +389,7 @@ wss.on('connection', (socket: WebSocket, transport: 'local' | 'rtc' | 'lan') => 
             if (member.requests.has(id)) { fail('This request was already handled.', id); return; }
             member.requests.add(id);
             if (member.requests.size > 128) member.requests.delete(member.requests.values().next().value!);
-            const usesDuelRevision = ['command', 'effect', 'choose', 'previousChoice', 'cancelChoice', 'dismissPeek'].includes(String(action.type));
+            const usesDuelRevision = ['command', 'effect', 'choose', 'dismissPeek'].includes(String(action.type));
             if (usesDuelRevision && message.revision !== room.revision) { fail('The duel has moved on. Try again.', id); return; }
             const error = action.type === 'lanInvite'
                 ? seat !== 0 || room.stage !== 'lobby' || room.members[1]

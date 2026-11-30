@@ -212,10 +212,6 @@
   animation: home-card-drift 7s ease-in-out infinite alternate;
 }
 
-.home-card .card-back {
-  border-color: var(--card-color);
-}
-
 .home-flip {
   transition: transform 520ms cubic-bezier(.2, .7, .25, 1);
 }
