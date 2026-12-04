@@ -40,12 +40,12 @@ it('persists completed duel statistics and XP once with concurrent profile and d
   duel.damageEvents.push({ ...duel.damageEvents[0], amount: 100, kind: 'effect' }, { ...duel.damageEvents[0], playerIndex: 1, amount: 900 });
   duel.winner = 'Player'; duel.resultReason = 'lp';
   const deck = newDeck();
-  await Promise.all([awardDuelXp(duel), awardDuelXp(duel), saveDeckLibrary([deck]), saveActivationPopupMode('off'), saveSettings({ username: '  Drake  ', volume: 35, fannedOutPiles: true, blueGreenBoard: true })]);
+  await Promise.all([awardDuelXp(duel), awardDuelXp(duel), saveDeckLibrary([deck]), saveActivationPopupMode('off'), saveSettings({ username: '  Drake  ', volume: 35, fannedOutPiles: true, artGlow: false })]);
   const profileImage = 'data:image/webp;base64,UklGRg==';
   await saveProfile({ username: '  Drake  ', profileImage });
   await initializeStorage();
   expect(getSavedDecks()).toEqual([deck]);
-  expect(getSettings()).toEqual({ activationPopupMode: 'off', username: 'Drake', profileImage, volume: 35, fannedOutPiles: true, blueGreenBoard: true });
+  expect(getSettings()).toEqual({ activationPopupMode: 'off', username: 'Drake', profileImage, volume: 35, fannedOutPiles: true, artGlow: false });
   await awardDuelXp(duel);
   expect(getAccount()).toMatchObject({ totalXp: 169, lastDuelId: duel.duelId, statistics: {
     ...duel.duelStats![0], wins: 1, losses: 0, draws: 0, highestDuelScore: 1695, mostDamageInDuel: 300,
@@ -84,14 +84,14 @@ it('keeps the previous save and cached state when replacement fails, then suppor
 
 it('migrates legacy arrays and rejects future versions and duplicate IDs', () => {
   const deck = newDeck();
-  expect(migrateSave([deck])).toMatchObject({ version: 1, decks: [deck], account: { totalXp: 0, lastDuelId: null, statistics: { wins: 0, losses: 0, draws: 0 } }, settings: { activationPopupMode: 'auto', username: 'Player 1', profileImage: null, volume: 80, fannedOutPiles: false, blueGreenBoard: false } });
+  expect(migrateSave([deck])).toMatchObject({ version: 1, decks: [deck], account: { totalXp: 0, lastDuelId: null, statistics: { wins: 0, losses: 0, draws: 0 } }, settings: { activationPopupMode: 'auto', username: 'Player 1', profileImage: null, volume: 80, fannedOutPiles: false } });
   const legacy = { ...migrateSave([]), account: { totalXp: 137, lastDuelId: 'old-duel' } };
   expect(migrateSave(legacy).account).toMatchObject({ ...legacy.account, statistics: { wins: 0, highestDuelScore: 0, trackedSince: expect.any(String) } });
   expect(() => migrateSave({ ...legacy, account: { ...legacy.account, statistics: { ...getAccount().statistics, wins: -1 } } })).toThrow('Invalid account statistics');
   expect(() => migrateSave({ ...migrateSave([]), account: { totalXp: -1, lastDuelId: null } })).toThrow('Invalid account');
-  expect(migrateSave({ version: 1, decks: [], settings: { activationPopupsEnabled: false, profileIcon: 'star' } }).settings).toEqual({ activationPopupMode: 'off', username: 'Player 1', profileImage: null, volume: 80, fannedOutPiles: false, blueGreenBoard: false });
+  expect(migrateSave({ version: 1, decks: [], settings: { activationPopupsEnabled: false, profileIcon: 'star', blueGreenBoard: true } }).settings).toEqual({ activationPopupMode: 'off', username: 'Player 1', profileImage: null, volume: 80, fannedOutPiles: false, artGlow: true });
   expect(() => migrateSave({ version: 1, decks: [], settings: { activationPopupMode: 'always' } })).toThrow('Invalid settings');
-  for (const settings of [{ username: ' ' }, { username: 'x'.repeat(25) }, { profileImage: 'https://example.com/image.png' }, { volume: -1 }, { volume: 101 }, { fannedOutPiles: 'yes' }, { blueGreenBoard: 'yes' }]) {
+  for (const settings of [{ username: ' ' }, { username: 'x'.repeat(25) }, { profileImage: 'https://example.com/image.png' }, { volume: -1 }, { volume: 101 }, { fannedOutPiles: 'yes' }]) {
     expect(() => migrateSave({ version: 1, decks: [], settings: { activationPopupsEnabled: true, ...settings } })).toThrow('Invalid settings');
   }
   expect(() => migrateSave({ version: 2 })).toThrow('Unsupported');

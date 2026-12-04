@@ -38,7 +38,7 @@ it('synchronizes opening sounds and starts turn audio once after the coin closes
   const started={...initial,openingCoin:undefined};
   render(started);
   expect(heard('turn-change')).toBe(1);
-  render({...started,currentPhase:Phase.STANDBY});
+  render({...started,currentPhase:Phase.MAIN1});
   render(started);
   expect(heard('turn-change')).toBe(1);
   render({...started,turnNumber:2,activePlayerIndex:1});

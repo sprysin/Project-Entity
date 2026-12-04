@@ -3,11 +3,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { useGameLogic } from '../../hooks/useGameLogic';
 import { GameState, Phase, Player } from '../../types';
 import { isDrawingForTurn } from '../../game/phases';
-import { CardSelectionModal, MergeMaterialSelectionModal, DeckSelectionModal, DiscardSelectionModal, HandSelectionModal, PeekSelectionModal, LevelTributeSelectionModal, ReserveSelectionModal, ShuffleSelectionModal, VoidSelectionModal } from './SelectionModals';
+import { CardSelectionModal, HandLimitSelectionModal, MergeMaterialSelectionModal, DeckSelectionModal, DiscardSelectionModal, HandSelectionModal, PeekSelectionModal, LevelTributeSelectionModal, ReserveSelectionModal, ShuffleSelectionModal, VoidSelectionModal } from './SelectionModals';
 import { canMergeSummon } from '../../game/engine';
 import { checkActivationConditions } from '../../game/cardHelpers';
 import { EffectModal } from './MatchModals';
 import { DuelPrompt } from './DuelPrompt';
+import { readyEvolution } from '../../game/evolutionSummons';
 import { CardDetail } from '../cards/CardDetail';
 
 type GameLogic = ReturnType<typeof useGameLogic>;
@@ -88,6 +89,9 @@ export const GameOverlays: React.FC<{
     viewerIndex: number;
     onlineFieldPrompt?: React.ReactNode;
 }> = ({ gameState, state, actions, actionsDisabled, viewerIndex, onlineFieldPrompt }) => {
+    const evolution = readyEvolution(gameState);
+    const [evolutionSelection, setEvolutionSelection] = useState<string | null>(null);
+    const evolutionIndex = evolution?.cards.findIndex(card => card.instanceId === evolutionSelection) ?? -1;
     const [responseSelection, setResponseSelection] = useState<{ request: GameState['response']; cardId: string } | null>(null);
     const [mergePawnIndex, setMergePawnIndex] = useState<number | null>(null);
     useEffect(() => setMergePawnIndex(null), [state.mergeSummon?.stage]);
@@ -168,6 +172,9 @@ export const GameOverlays: React.FC<{
             && (gameState.activePlayerIndex === 1 || gameState.response?.priority === 1) && !gameState.winner
             && <div role="status" className="pointer-events-none absolute left-1/2 top-4 z-50 -translate-x-1/2 border border-ui-gold bg-slate-950 px-4 py-2 text-sm text-ui-gold">{gameState.response?.priority === 0 ? 'Your response' : 'AI is thinking…'}</div>}
         {!state.cardMovementPending && <>
+        {!gameState.winner && gameState.pendingHandLimit && viewerIndex === gameState.activePlayerIndex
+            && <HandLimitSelectionModal cards={gameState.players[viewerIndex].hand}
+                onConfirm={actions.resolveHandLimit} />}
         {state.mergeSummon?.stage === 'pawn' && <CardSelectionModal title="Special summon from Reserve"
             cards={gameState.players[gameState.activePlayerIndex].reserve} selectedIndex={mergePawnIndex} onSelect={setMergePawnIndex}
             filter={card => canMergeSummon(gameState, gameState.activePlayerIndex, card)} onConfirm={actions.chooseMergePawn}
@@ -202,6 +209,17 @@ export const GameOverlays: React.FC<{
         <PeekSelectionModal selectionReq={state.peekSelectionReq} gameState={gameState} selectedPeekIndex={state.selectedPeekIndex} setSelectedPeekIndex={actions.setSelectedPeekIndex} handlePeekSelection={actions.handlePeekSelection} />
         <DiscardSelectionModal selectionReq={state.discardSelectionReq} gameState={gameState} selectedDiscardIndex={state.selectedDiscardIndex} setSelectedDiscardIndex={actions.setSelectedDiscardIndex} handleDiscardSelection={actions.handleDiscardSelection} />
         <DeckSelectionModal selectionReq={state.deckSelectionReq} gameState={gameState} selectedDeckIndex={state.selectedDeckIndex} setSelectedDeckIndex={actions.setSelectedDeckIndex} handleDeckSelection={actions.handleDeckSelection} />
+        {evolution?.playerIndex === viewerIndex && <CardSelectionModal title="Flintlock summon" searchLabel="Flintlock summon"
+            cards={evolution.cards} selectedIndex={evolutionIndex < 0 ? null : evolutionIndex}
+            onSelect={index => setEvolutionSelection(index === null ? null : evolution.cards[index]?.instanceId ?? null)}
+            onCancel={() => { setEvolutionSelection(null); actions.chooseEvolution(null); }}
+            onConfirm={index => {
+                const card = evolution.cards[index];
+                if (!card) return;
+                setEvolutionSelection(null);
+                actions.chooseEvolution(card.instanceId);
+            }}
+            emptyLabel="No eligible Pawns in Reserve" confirmLabel="Summon" />}
         {state.triggeredEffect && <EffectModal triggeredEffect={state.triggeredEffect}
             canActivate={checkActivationConditions(gameState, state.triggeredEffect, gameState.pendingReactions?.find(r => r.card.instanceId === state.triggeredEffect?.instanceId)?.playerIndex ?? gameState.activePlayerIndex)}
             isPeekingField={state.isPeekingField} setIsPeekingField={actions.setIsPeekingField}

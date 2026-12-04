@@ -11,7 +11,7 @@ export default [{
         type: CardType.PAWN,
         attribute: Attribute.EARTH,
         pawnType: PawnType.PRIMAL,
-        level: 8,
+        level: 5,
         atk: 150,
         def: 210,
         rarity: 'Rare',

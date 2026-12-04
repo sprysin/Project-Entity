@@ -1,7 +1,20 @@
 @import '@fontsource/orbitron/latin-400.css';
 @import '@fontsource/orbitron/latin-700.css';
 @import '@fortawesome/fontawesome-free/css/fontawesome.min.css';
-@import './game.css';
+@import './CardRendering.css';
+@import './DuelBoard.css';
+@import './DuelOverlays.css';
+
+body {
+  overflow: hidden;
+  color: var(--ui-text);
+  background-color: var(--ui-background);
+  font-family: var(--font-card-text);
+}
+
+.font-orbitron {
+  font-family: Orbitron, sans-serif;
+}
 
 @tailwind base;
 @tailwind components;
@@ -37,7 +50,19 @@
   left: 50%;
   width: 2048px;
   height: 1152px;
+  transform: translate(-50%, -50%) scale(var(--game-viewport-scale, 1));
   transform-origin: center;
+}
+
+@supports (zoom: 1) {
+  /* Lay out the duel at its display scale before rotating individual cards. */
+  .game-surface:has(.duel-arena) {
+    inset: 0;
+    margin: auto;
+    contain: layout;
+    transform: none;
+    zoom: var(--game-viewport-scale, 1);
+  }
 }
 
 :root {
@@ -47,6 +72,7 @@
   --ui-silver: #85888a;
   --ui-text: #e4e1da;
   --ui-panel: #111111;
+  --card-condition-color: #d94571;
   --ui-gold-highlight: color-mix(in srgb, var(--ui-gold) 60%, var(--ui-text));
   --ui-gold-border: color-mix(in srgb, var(--ui-gold) 70%, var(--ui-background));
   --ui-gold-fill: color-mix(in srgb, var(--ui-gold) 45%, var(--ui-background));

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Card, CardSelectionRequest, GameState, HandSelectionRequest, LevelTributeSelectionRequest, PeekSelectionRequest, Position, ShuffleSelectionRequest } from '../../types';
 import { multiSelectionCards } from '../../cards/engine/Selections';
+import { END_TURN_HAND_LIMIT } from '../../game/phases';
 import { fieldEntries } from '../../game/field';
 import { CardDetail } from '../cards/CardDetail';
 import { DuelPrompt } from './DuelPrompt';
@@ -59,6 +60,23 @@ export const ReserveSelectionModal: React.FC<{
         selectedIndex={selected} onSelect={setSelected} onConfirm={onConfirm}
         emptyLabel="Your Reserve is empty" confirmLabel="Choose Pawn" searchLabel="Reserve selection" />;
 };
+
+export function HandLimitSelectionModal({ cards, onConfirm }: {
+    cards: Card[]; onConfirm: (cardIds: string[]) => void;
+}) {
+    const [selected, setSelected] = useState<number[]>([]);
+    const count = cards.length - END_TURN_HAND_LIMIT;
+    return <CardSelectionModal title={`End Phase · Hand size limit: ${END_TURN_HAND_LIMIT}`}
+        prompt={`Select cards to send to the Void (${selected.length}/${count}).`}
+        cards={cards} selectedIndex={null} selectedIndices={selected} requiredCount={count}
+        onSelect={index => {
+            if (index === null) return;
+            setSelected(current => current.includes(index) ? current.filter(value => value !== index)
+                : current.length < count ? [...current, index] : current);
+        }}
+        onConfirmMulti={indices => onConfirm(indices.map(index => cards[index].instanceId))}
+        emptyLabel="No cards in hand" confirmLabel="Confirm selection" />;
+}
 
 export const VoidSelectionModal: React.FC<{
     gameState: GameState;
@@ -158,13 +176,21 @@ export const CardSelectionModal: React.FC<CardSelectionModalProps> = ({
         ]}>
         {prompt && <div className="card-search__summary"><p>{prompt}</p></div>}
         <div className="card-search__grid">
-            {choices.map(({ card, index, valid }) => <button key={card.instanceId} type="button" data-sound="select-small"
-                aria-label={hiddenCardIds?.includes(card.instanceId) ? 'Hidden card' : card.name} aria-pressed={isSelected(index)} disabled={blocked || !valid} onClick={() => onSelect(index)}
-                className={`duel-card-choice ${isSelected(index) ? 'is-selected' : ''}`}>
-                <CardDetail card={card} isSet={hiddenCardIds?.includes(card.instanceId)} className="w-full h-full" />
-                {cardLabels?.[index] && <span className="card-search__location">{cardLabels[index]}</span>}
-                {isSelected(index) && <span className="card-search__selected" aria-hidden="true"><i className="fa-solid fa-check" /></span>}
-            </button>)}
+            {choices.map(({ card, index, valid }) => {
+                const hidden = hiddenCardIds?.includes(card.instanceId);
+                const selected = isSelected(index);
+                return (
+                    <button key={card.instanceId} type="button" data-sound="select-small"
+                        aria-label={hidden ? 'Hidden card' : card.name} aria-pressed={selected} disabled={blocked || !valid} onClick={() => onSelect(index)}
+                        className={`duel-card-choice ${selected ? 'is-selected' : ''}`}>
+                        {hidden
+                            ? <span className="card-search__face card-back" aria-hidden="true" />
+                            : <CardDetail card={card} className="card-search__face w-full h-full" />}
+                        {cardLabels?.[index] && <span className="card-search__location">{cardLabels[index]}</span>}
+                        {selected && <span className="card-search__selected" aria-hidden="true"><i className="fa-solid fa-check" /></span>}
+                    </button>
+                );
+            })}
             {cards.length === 0 && <div className="card-search__empty">{emptyLabel}</div>}
         </div>
     </DuelPrompt>;

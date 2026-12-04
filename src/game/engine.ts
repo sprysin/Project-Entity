@@ -6,11 +6,12 @@ import { cardRegistry } from '../cards/CardRegistry';
 import { addChainLink, autoPass, effectChoices, fieldActivations, handActivations, openResponse, passPriority, queueEventResponses, resolveChainStep, runEffect, startPendingTriggers } from './chains';
 import { destroyOrphanedAttachments, notifyAttachedActivation } from './attachments';
 import { formatSummonLog } from './effectLog';
-import { resolveCombat } from './combat';
-import { advancePhaseState, isDrawingForTurn, stepDraw } from './phases';
+import { combatAttacker, resolveCombat } from './combat';
+import { advancePhaseState, END_TURN_HAND_LIMIT, isDrawingForTurn, launchComplete, launchStep, stepDraw, stepLaunchEffects } from './phases';
 import { sendToOwnerPile } from './cardOwnership';
 import { prepareVoidReturn } from './voidReturns';
 import { isAwaitingDecision } from './decisions';
+import { readyEvolution, resolveEvolution } from './evolutionSummons';
 import { mergeMaterialSets } from './mergeSummons';
 import { emptyDuelStats, recordDuelAction } from './duelReport';
 import '../cards/pawns';
@@ -19,6 +20,7 @@ import '../cards/conditions';
 
 export type GameCommand =
     | { type: 'chooseTurnOrder'; order: 'first' | 'second' }
+    | { type: 'resolveHandLimit'; cardIds: string[] }
     | { type: 'voidSelection'; sourceId: string; cardId: string }
     | { type: 'placeVoidReturn'; cardId: string; slot: number }
     | { type: 'summon'; cardId: string; hidden: boolean; slot: number; tributes?: number[] }
@@ -27,6 +29,7 @@ export type GameCommand =
     | { type: 'position'; index: number }
     | { type: 'activate'; context: CardContext; trigger: EffectTrigger }
     | { type: 'cancelEffect'; cardId: string }
+    | { type: 'chooseEvolution'; cardId: string | null }
     | { type: 'chainTargets'; targets: CardTarget[]; context?: CardContext }
     | { type: 'attack'; attackerIndex: number; targetIndex: number | 'direct' }
     | { type: 'attackReplay'; retry: boolean }
@@ -35,7 +38,7 @@ export type GameCommand =
     | { type: 'phase' | 'end' | 'pass' };
 
 /** Host commands advance automatic rules; players cannot submit them as game commands. */
-export type SystemCommand = { type: 'draw' | 'completeDeferred' | 'landCoin' };
+export type SystemCommand = { type: 'draw' | 'completeDeferred' | 'prepareStrike' | 'landCoin' | 'launchEffects' };
 export type GameEvent = { type: 'destroyed'; playerIndex: number; index: number; card: Card };
 export interface Transition { state: GameState; events: GameEvent[] }
 
@@ -53,7 +56,7 @@ export function createGame(players: [
     return {
         duelId: crypto.randomUUID(), duelStats: [emptyDuelStats(), emptyDuelStats()], players: [makePlayer(players[0]), makePlayer(players[1])], activePlayerIndex: 0,
         ...(coinWinner === undefined ? {} : { openingCoin: { winnerIndex: coinWinner, stage: 'flipping' as const } }),
-        currentPhase: Phase.DRAW, turnNumber: 1, winner: null, pendingEffects: [], landStack: [],
+        currentPhase: Phase.LAUNCH, turnNumber: 1, winner: null, pendingEffects: [], landStack: [],
         log: ['Turn 1', `Duel initialized. ${players[0].name}: ${players[0].deckName ?? 'Random test deck'}; ${players[1].name}: ${players[1].deckName ?? 'Random test deck'}.`]
     };
 }
@@ -116,8 +119,22 @@ function reduceCommand(state: GameState, actor: number, command: GameCommand): G
     if (state.attackReplay && !['attackReplay', 'attack'].includes(command.type)) return state;
     if (state.pendingVoidSelections?.length && command.type !== 'voidSelection') return state;
     if (state.pendingHandSummons?.length && !['confirmHandSummon', 'declineHandSummon', 'activate', 'pass', 'cancelEffect', 'voidSelection'].includes(command.type)) return state;
+    if (state.pendingHandLimit && command.type !== 'resolveHandLimit') return state;
     const player = state.players[actor];
     switch (command.type) {
+        case 'resolveHandLimit': {
+            if (!state.pendingHandLimit || actor !== state.activePlayerIndex || state.currentPhase !== Phase.END) return state;
+            const selected = new Set(command.cardIds);
+            const cards = player.hand.filter(card => selected.has(card.instanceId));
+            if (selected.size !== command.cardIds.length || selected.size !== player.hand.length - END_TURN_HAND_LIMIT
+                || cards.length !== selected.size) return state;
+            const next = structuredClone(state);
+            next.pendingHandLimit = undefined;
+            next.players[actor].hand = next.players[actor].hand.filter(card => !selected.has(card.instanceId));
+            for (const card of cards) sendToOwnerPile(next, card, 'void');
+            next.log = [`${player.name} sends ${cards.map(card => card.name).join(', ')} to the Void.`, ...next.log].slice(0, 50);
+            return advancePhaseState(next);
+        }
         case 'placeVoidReturn': {
             const entry = state.pendingVoidReturns?.[0];
             if (!entry || actor !== entry.playerIndex || command.cardId !== entry.cardId
@@ -314,9 +331,12 @@ function reduceCommand(state: GameState, actor: number, command: GameCommand): G
         case 'phase':
         case 'end': {
             if (actor !== state.activePlayerIndex || state.response || state.pendingReactions?.length || command.type === 'end' && state.currentPhase === Phase.END) return state;
-            if (state.currentPhase === Phase.DRAW && state.turnNumber > 1
-                && (state.drawProgress?.turn !== state.turnNumber || state.drawProgress.remaining > 0)) return state;
+            if (state.currentPhase === Phase.LAUNCH) {
+                if (command.type !== 'phase' || launchStep(state)?.type !== 'phase') return state;
+                return advancePhaseState(state);
+            }
             const turnEnd = state.currentPhase === Phase.END;
+            if (turnEnd && (state.pendingTriggers?.length || state.pendingResponse)) return state;
             return openResponse(state, { kind: command.type }, turnEnd ? 'End of turn' : `Leave ${state.currentPhase}`, turnEnd ? 'turn_end' : 'phase_exit');
         }
     }
@@ -324,6 +344,10 @@ function reduceCommand(state: GameState, actor: number, command: GameCommand): G
 
 /** Rules-only state transition. Rejected commands retain the original state identity. */
 export function applyCommand(state: GameState, actor: number, command: GameCommand): Transition {
+    if (command.type === 'chooseEvolution' || readyEvolution(state)) {
+        const next = command.type === 'chooseEvolution' ? resolveEvolution(state, actor, command.cardId) : state;
+        return { state: next === state ? state : startPendingTriggers(queueEventResponses(state, next)), events: [] };
+    }
     if (state.pendingChainTarget || command.type === 'chainTargets') {
         const link = state.chain?.at(-1);
         return {
@@ -352,24 +376,31 @@ export function applySystemCommand(state: GameState, command: SystemCommand): Tr
             ? { ...state, openingCoin: { ...state.openingCoin, stage: 'choosing' } } : state, events: []
     };
     if (state.openingCoin) return { state, events: [] };
-    if (state.winner || isAwaitingDecision(state)) return { state, events: [] };
+    if (state.winner || isAwaitingDecision(state, command.type === 'draw')) return { state, events: [] };
+    if (command.type === 'launchEffects') {
+        return { state: startPendingTriggers(queueEventResponses(state, stepLaunchEffects(state))), events: [] };
+    }
     if (command.type === 'draw') {
-        const next = stepDraw(state);
-        const drew = next.players[next.activePlayerIndex].hand.length > state.players[state.activePlayerIndex].hand.length;
-        return {
-            state: drew && !next.winner && !isDrawingForTurn(next)
-                ? { ...next, pendingResponse: { timing: 'draw', reason: 'Finished drawing for turn' } } : next, events: []
-        };
+        const next = queueEventResponses(state, stepDraw(state));
+        if (next !== state && !next.winner && !isDrawingForTurn(next) && !launchComplete(next)) {
+            next.pendingResponse ??= { timing: 'draw', reason: 'Finished drawing for turn' };
+        }
+        return { state: startPendingTriggers(next), events: [] };
     }
     if (!state.response?.ready || !state.deferredAction) return { state, events: [] };
     const action = state.deferredAction;
+    if (command.type === 'prepareStrike' && (action.kind !== 'attack' || action.strike)) return { state, events: [] };
     let next: GameState = { ...state, response: undefined, deferredAction: undefined, pendingResponse: undefined };
     if (action.kind === 'phase' || action.kind === 'end') {
+        if (state.currentPhase === Phase.END && (next.pendingTriggers?.length || isAwaitingDecision(next))) {
+            return { state: startPendingTriggers(next), events: [] };
+        }
         next = advancePhaseState(next, action.kind === 'end' ? Phase.END : undefined);
     } else if (action.kind === 'attack') {
+        let pending = state;
         if (!action.battleStep) {
-            const battle = openResponse(next, { ...action, battleStep: true }, 'Before battle damage', 'battle_step');
-            if (!battle.response?.ready) return { state: battle, events: [] };
+            pending = openResponse(next, { ...action, battleStep: true }, 'Before battle damage', 'battle_step');
+            if (!pending.response?.ready) return { state: pending, events: [] };
         }
         const actor = state.activePlayerIndex;
         const attacker = state.players[actor].pawnZones.findIndex(z => z?.card.instanceId === action.attackerId);
@@ -378,6 +409,9 @@ export function applySystemCommand(state: GameState, command: SystemCommand): Tr
             : state.players[1 - actor].pawnZones.findIndex(z => z?.card.instanceId === action.targetId);
         const legalTarget = target === 'direct' || target >= 0 && canTargetForAttack(next, actor, next.players[1 - actor].pawnZones[target]!);
         if (attacker >= 0 && canAttack(next, actor, attacker) && !legalTarget) next.attackReplay = { attackerId: action.attackerId };
+        if (legalTarget && command.type === 'prepareStrike' && combatAttacker(next, attacker)) return {
+            state: { ...pending, deferredAction: { ...action, battleStep: true, strike: true } }, events: []
+        };
         if (attacker >= 0 && legalTarget) next = resolveCombat(next, attacker, target);
     }
     const events: GameEvent[] = [];

@@ -55,7 +55,7 @@ export default [
             pawnType: PawnType.DEMON,
             atk: 165,
             def: 150,
-            effectText: 'Once during your opponent\'s End Phase, you can activate this effect: Skip your next Draw Phase, then inflict 50 damage to your opponent. Each time your opponent takes effect damage, place 1 Spark Counter on this card. During the End Phase, remove all Spark Counters from this card; inflict 30 damage to your opponent for each counter removed. (You cannot gain counters during the end phase.)',
+            effectText: '(Swift): Once during your opponent\'s End Phase, you can activate this effect: Skip your next Launch Phase, then inflict 50 damage to your opponent. Each time your opponent takes effect damage, place 1 Spark Counter on this card. During the End Phase, remove all Spark Counters from this card; inflict 30 damage to your opponent for each counter removed. (You cannot gain counters during the end phase.)',
         }, effect
     }
 ] satisfies CardModule;

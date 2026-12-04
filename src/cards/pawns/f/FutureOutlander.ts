@@ -12,9 +12,10 @@ const effect: IEffect = {
     onActivate: buildEffect([
         Effect.SetSoftOncePerTurn(CARD_ID, 1),
         Require.Target('pawn', 'both', 'both'),
-        Effect.VoidTargetTemporarily(Phase.STANDBY)
+        Effect.VoidTargetTemporarily(Phase.LAUNCH)
     ]),
-    canActivate: Condition.SoftOncePerTurn(CARD_ID, 1)
+    canActivate: (state, context) => state.currentPhase !== Phase.LAUNCH
+        && Condition.SoftOncePerTurn(CARD_ID, 1)(state, context)
 };
 
 export default [{
@@ -28,7 +29,7 @@ export default [{
         pawnType: PawnType.WARRIOR,
         atk: 250,
         def: 200,
-        effectText: '(Quick): Once per turn target 1 pawn on the field, send it to the void until the next standby phase. You cannot activate this effect again until the end of the following turn.'
+        effectText: '(Swift): Once per turn target 1 pawn on the field, send it to the void until the next Launch Phase. You cannot activate this effect again until the end of the following turn. This effect cannot be activated during the Launch Phase.'
     },
     effect
 }] satisfies CardModule;

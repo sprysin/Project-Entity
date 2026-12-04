@@ -12,7 +12,7 @@ export default [{
         level: 0,
         atk: 0,
         def: 0,
-        effectText: 'When your opponent gains LP: gain the same amount of LP, then draw 1 additional card during your next Draw Phase.'
+        effectText: 'When your opponent gains LP: gain the same amount of LP, then draw 1 additional card when you next draw during your Launch Phase.'
     },
     effect: {
         canActivate: (state, context) => !!state.response?.lpGain && state.response.lpGain.playerIndex !== context.playerIndex,

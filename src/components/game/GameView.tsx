@@ -1,7 +1,8 @@
 import { isLand, activeLand } from '../../game/field';
 import { canTribute, canTributeForSummon, canTargetWithEffect } from '../../game/cardHelpers';
 import React from 'react';
-import { activationPopupModes } from '../../game/responseTiming';
+import { activationPopupModes, isAttackStrike } from '../../game/responseTiming';
+import { battleReveal } from '../../game/combat';
 import { createPortal } from 'react-dom';
 import { CardType, Phase, Position, OpponentMode, PlaytestDebugSettings, GameState, CardTarget } from '../../types';
 import { useGameLogic } from '../../hooks/useGameLogic';
@@ -23,6 +24,8 @@ import { SavedDeck } from '../../decks';
 import { fieldActivations, handActivations } from '../../game/chains';
 import { canAttackDirectly, canTargetForAttack } from '../../game/cardHelpers';
 import { canAttack, canChangePosition as canChangePawnPosition, canMergeSummon } from '../../game/engine';
+import { decisionPlayer } from '../../game/decisions';
+import { readyEvolution } from '../../game/evolutionSummons';
 import { QuitDuelDialog, WinnerModal } from './MatchModals';
 import { CompletedDuel } from './DuelReport';
 import { getSettings } from '../../desktop/storage';
@@ -46,6 +49,7 @@ interface GameViewProps {
   initialDecks?: [SavedDeck | null, SavedDeck | null];
   debugSettings?: PlaytestDebugSettings;
   remote?: RemoteDuel;
+  createInitialState?: () => GameState;
 }
 
 type DuelEntryProps = GameViewProps & {
@@ -78,8 +82,8 @@ const GameView: React.FC<DuelEntryProps> = ({ introTitle, onlineIntro, ...props 
  * GameView Component
  * The core battle interface. Manages game state, turn logic, animations, and user interactions.
  */
-const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, quitMessage, initialDecks, opponentMode = 'self' as OpponentMode, debugSettings = {} as PlaytestDebugSettings, remote }) => {
-  const { gameState, state, actions } = useGameLogic(initialDecks, opponentMode, debugSettings, remote);
+const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, quitMessage, initialDecks, opponentMode = 'self' as OpponentMode, debugSettings = {} as PlaytestDebugSettings, remote: incomingRemote, createInitialState }) => {
+  const { gameState, state, actions, remote } = useGameLogic(initialDecks, opponentMode, debugSettings, incomingRemote, createInitialState);
   const [startingHandIndices, setStartingHandIndices] = React.useState<number[]>([]);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const entry = React.useRef<HTMLDivElement>(null);
@@ -103,7 +107,8 @@ const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, quitMessage
   return <>
     <div ref={entry} tabIndex={-1} aria-label="Duel board" className={settingsOpen ? 'hidden' : 'flex flex-1 min-h-0 outline-none'}>
       <DuelBoard gameState={gameState} state={state} actions={actions} onQuit={onQuit} onComplete={onComplete} quitMessage={quitMessage}
-        onSettings={() => setSettingsOpen(true)} initialDecks={initialDecks} opponentMode={opponentMode} debugSettings={debugSettings} remote={remote} />
+        onSettings={createInitialState ? undefined : () => setSettingsOpen(true)} initialDecks={initialDecks}
+        opponentMode={opponentMode} debugSettings={debugSettings} remote={remote} createInitialState={createInitialState} />
     </div>
     {settingsOpen && <Settings backLabel="Back to duel" onBack={() => {
       setSettingsOpen(false);
@@ -112,11 +117,12 @@ const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, quitMessage
   </>;
 };
 
-type DuelBoardProps = GameViewProps & Pick<ReturnType<typeof useGameLogic>, 'state' | 'actions'> & { gameState: GameState; onSettings: () => void };
+type DuelBoardProps = GameViewProps & Pick<ReturnType<typeof useGameLogic>, 'state' | 'actions'> & { gameState: GameState; onSettings?: () => void };
 
-const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit, onComplete, quitMessage, onSettings, initialDecks, opponentMode, debugSettings, remote }) => {
+const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit, onComplete, quitMessage, onSettings, initialDecks, opponentMode, debugSettings, remote, createInitialState }) => {
   const summonEffects = state.summonEffects;
   const ritualFor = (instanceId?: string) => summonEffects.find(event => event.kind === 'vassal' && event.card.instanceId === instanceId);
+  const evolutionFor = (instanceId?: string) => state.evolutions.find(event => event.cardId === instanceId);
   const [isQuitConfirmationOpen, setIsQuitConfirmationOpen] = React.useState(false);
   const [viewingLand, setViewingLand] = React.useState(false);
   const [reserveMenuOpen, setReserveMenuOpen] = React.useState(false);
@@ -142,18 +148,40 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
   const privatePeek = gameState.peekEvents?.[0];
   const handSummonViewer = gameState.pendingHandSummons?.[0] && !gameState.response && !gameState.resolvingChain
     && !state.triggeredEffect && !state.pendingEffectCard ? gameState.pendingHandSummons[0].playerIndex : undefined;
-  const viewIndex = remote?.seat ?? (opponentMode === 'ai' ? 0 : gameState.pendingVoidReturns?.[0]?.playerIndex ?? gameState.pendingVoidSelections?.[0]?.playerIndex ?? state.peekSelectionReq?.playerIndex ?? privatePeek?.viewerPlayerIndex ?? selectingPlayer ?? handSummonViewer ?? gameState.response?.priority ?? gameState.activePlayerIndex);
+  const responseViewer = gameState.response?.ready && gameState.deferredAction?.kind === 'attack' ? undefined : gameState.response?.priority;
+  const viewIndex = remote?.seat ?? (opponentMode === 'ai' ? 0 : gameState.pendingVoidReturns?.[0]?.playerIndex ?? gameState.pendingVoidSelections?.[0]?.playerIndex ?? state.peekSelectionReq?.playerIndex ?? privatePeek?.viewerPlayerIndex ?? selectingPlayer ?? handSummonViewer ?? responseViewer ?? gameState.activePlayerIndex);
   const turnIsMine = !gameState.openingCoin && viewIndex === gameState.activePlayerIndex;
   const availableFieldEffects = React.useMemo(() => remote?.view.field ?? fieldActivations(gameState, viewIndex), [gameState, viewIndex, remote?.view.field]);
   const availableHandEffects = React.useMemo(() => remote?.view.hand ?? handActivations(gameState, viewIndex).map(entry => entry.card), [gameState, viewIndex, remote?.view.hand]);
+  const revealedDefender = battleReveal(gameState);
+  const pawnForDisplay = (zone: typeof gameState.players[number]['pawnZones'][number]) =>
+    zone && zone === revealedDefender ? { ...zone, position: Position.DEFENSE } : zone;
   const pawnStats = React.useMemo(() => remote?.view.pawnStats ?? gameState.players.map(player =>
-    player.pawnZones.map(zone => zone ? displayPawnStats(gameState, zone) : undefined)), [gameState, remote?.view.pawnStats]);
+    player.pawnZones.map(zone => zone ? displayPawnStats(gameState, pawnForDisplay(zone)!) : undefined)), [gameState, remote?.view.pawnStats]);
   const activePlayer = gameState.players[viewIndex];
   const oppIdx = (viewIndex + 1) % 2;
   const opponent = gameState.players[oppIdx];
-  const { fannedOutPiles, profileImage, blueGreenBoard } = getSettings();
+  const flipsInOpponentSlot = (cardId: string | undefined, type: 'pawn' | 'action', index: number) =>
+    !!cardId && remote?.view.motionSources[cardId] === `${oppIdx}-${type}-${index}`;
+  const onlinePriority = remote?.view.priorityPlayerIndex;
+  const priority = onlinePriority === undefined ? state.peekSelectionReq?.playerIndex ?? decisionPlayer(gameState) : onlinePriority;
+  const [litPriority, setLitPriority] = React.useState(priority);
+  const hidePriority = !!gameState.winner || gameState.openingCoin?.stage === 'flipping';
+  React.useEffect(() => {
+    if (hidePriority) {
+      setLitPriority(null);
+      return;
+    }
+    // Keep the current rim through resolution and ignore brief automatic passes.
+    if (priority === null || priority === litPriority) return;
+    const timer = setTimeout(() => setLitPriority(priority), 120);
+    return () => clearTimeout(timer);
+  }, [hidePriority, litPriority, priority]);
+  const prioritySide = hidePriority ? undefined : litPriority === viewIndex ? 'bottom' : litPriority === oppIdx ? 'top' : undefined;
+  const { fannedOutPiles, profileImage } = getSettings();
   const reveal = gameState.peekEvents?.find(event => event.viewerPlayerIndex === viewIndex);
   const drawnBomb = gameState.drawnBombs?.[0];
+  const attack = gameState.deferredAction?.kind === 'attack' ? gameState.deferredAction : undefined;
   const renderPendingReveal = (playerIndex: number) => {
     const drawn = drawnBomb?.playerIndex === playerIndex ? drawnBomb : undefined;
     const detached = !drawnBomb && reveal?.ownerPlayerIndex === playerIndex
@@ -165,8 +193,7 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
     </div>;
   };
   const selectedCard = state.selectedHandIndex !== null ? activePlayer.hand[state.selectedHandIndex] : null;
-  const isLightTheme = viewIndex === 1;
-  const actionsDisabled = !!remote && (remote.blocked || remote.view.waiting || [Phase.DRAW, Phase.STANDBY, Phase.END].includes(gameState.currentPhase)) || !!state.mergeSummon || state.cardMovementPending || !turnIsMine || !!drawnBomb || !!gameState.attackReplay || !!gameState.response || !!gameState.winner || !!gameState.pendingVoidReturns?.length || !!gameState.pendingVoidSelections?.length || !!gameState.pendingHandSummons?.length || state.pendingEffectCard !== null || state.triggeredEffect !== null || state.isPeekingField || state.discardSelectionReq !== null || state.handSelectionReq !== null || state.peekSelectionReq !== null || state.deckSelectionReq !== null || state.effectTributeReq !== null || !!reveal;
+  const actionsDisabled = !!remote && (remote.blocked || remote.view.waiting || [Phase.LAUNCH, Phase.END].includes(gameState.currentPhase)) || !!state.mergeSummon || state.cardMovementPending || !turnIsMine || !!drawnBomb || !!gameState.attackReplay || !!readyEvolution(gameState) || !!gameState.response || !!gameState.winner || !!gameState.pendingVoidReturns?.length || !!gameState.pendingVoidSelections?.length || !!gameState.pendingHandSummons?.length || state.pendingEffectCard !== null || state.triggeredEffect !== null || state.isPeekingField || state.discardSelectionReq !== null || state.handSelectionReq !== null || state.peekSelectionReq !== null || state.deckSelectionReq !== null || state.effectTributeReq !== null || !!reveal;
   const reserveSummonReady = !actionsDisabled && !state.targetSelectMode && activePlayer.reserve.some(card => canMergeSummon(gameState, viewIndex, card));
   const mergePlacement = state.mergeSummon?.stage === 'placement' ? state.mergeSummon : null;
   const land = activeLand(gameState) ?? null;
@@ -261,14 +288,16 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
   };
 
   return (
-    <div className={`duel-screen ${blueGreenBoard ? 'duel-screen--blue-green' : 'duel-screen--neon-punk'} ${isLightTheme ? 'duel-screen--light' : 'duel-screen--dark'} flex-1 flex flex-col relative overflow-hidden font-mono select-none transition-colors duration-1000`}>
+    <div className="duel-screen flex-1 flex flex-col relative overflow-hidden font-mono select-none transition-colors duration-1000">
       <div className="contents" inert={!!gameState.winner}>
       {/* HUD: Exit Control */}
       <OpeningCoin gameState={gameState} opponentMode={opponentMode} remoteSeat={remote?.seat} blocked={remote?.blocked} onChoose={actions.chooseTurnOrder} />
       <AttachmentOverlay />
       <AttackOverlay
-        attack={gameState.deferredAction?.kind === 'attack' ? gameState.deferredAction : undefined}
+        arenaRef={arenaRef}
+        attack={attack}
         defendingPlayerId={gameState.players[1 - gameState.activePlayerIndex].id}
+        ready={isAttackStrike(gameState)}
       />
       <div className="game-corner-controls absolute left-4 top-4 z-40">
         <button data-sound="select-small" type="button" onClick={() => setIsQuitConfirmationOpen(true)} className="game-corner-button game-corner-button--primary">
@@ -280,11 +309,11 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
           <span>DECK LIST</span>
           <i className="fa-solid fa-chevron-right game-corner-button__detail" aria-hidden="true" />
         </button>
-        <button id="duel-settings" data-sound="select-small" type="button" onClick={onSettings} className="game-corner-button game-corner-button--secondary">
+        {onSettings && <button id="duel-settings" data-sound="select-small" type="button" onClick={onSettings} className="game-corner-button game-corner-button--secondary">
           <span className="game-corner-button__icon" aria-hidden="true"><i className="fa-solid fa-gear" /></span>
           <span>SETTINGS</span>
           <i className="fa-solid fa-chevron-right game-corner-button__detail" aria-hidden="true" />
-        </button>
+        </button>}
         <button
           data-sound="toggle"
           type="button"
@@ -327,7 +356,7 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
           {/* Opponent Hand (Semi-Visible) */}
           <div data-player-hand-target={opponent.id} className="duel-opponent-hand absolute top-0 w-full flex justify-center space-x-[-10px] z-20 pointer-events-none">
             {opponent.hand.map((card, i) => (
-              <div ref={actions.setRef(`${oppIdx}-hand-${i}`)} key={card.instanceId} role={xray ? 'button' : undefined} tabIndex={xray ? 0 : undefined} aria-label={xray ? `Inspect AI hand card ${i + 1}` : undefined} onClick={() => { if (xray) actions.inspectPileCard(card); }} onKeyDown={event => { if (xray && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); actions.inspectPileCard(card); } }} className="opponent-hand-slot w-28 aspect-[2/3] transform -translate-y-[60%] hover:translate-y-[-10%] transition-transform duration-300 cursor-pointer pointer-events-auto">
+              <div ref={actions.setRef(`${oppIdx}-hand-${i}`)} data-opposing-side="true" key={card.instanceId} role={xray ? 'button' : undefined} tabIndex={xray ? 0 : undefined} aria-label={xray ? `Inspect AI hand card ${i + 1}` : undefined} onClick={() => { if (xray) actions.inspectPileCard(card); }} onKeyDown={event => { if (xray && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); actions.inspectPileCard(card); } }} className="opponent-hand-slot w-28 aspect-[2/3] transform -translate-y-[60%] hover:translate-y-[-10%] transition-transform duration-300 cursor-pointer pointer-events-auto">
                 <CardReveal card={card} revealed={!drawnBomb && reveal?.card.instanceId === card.instanceId} back={xray && <XrayOverlay card={card} />} onDismiss={() => { if (reveal) actions.dismissPeek(reveal.id); }} />
               </div>
             ))}
@@ -336,16 +365,17 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
 
           <div onClickCapture={event => {
             if (state.cardMovementPending && (event.target as HTMLElement).closest('.field-context-menu')) event.stopPropagation();
-          }} className={`game-board duel-stage ${fannedOutPiles ? '' : 'game-board--compact'} relative z-10 flex flex-col ${fannedOutPiles ? 'space-y-4' : 'space-y-7'} transform scale-100 transition-transform duration-500 items-center justify-center flex-1 w-full h-full mt-12 mb-20`}>
-            <div className="game-field-surface">
+          }} className={`game-board duel-stage ${fannedOutPiles ? '' : 'game-board--compact'} relative z-10 flex flex-col ${fannedOutPiles ? 'space-y-4' : 'space-y-7'} items-center justify-center flex-1 w-full h-full mt-12 mb-20`}>
+            <div className="game-field-surface" data-priority={prioritySide}>
+              <span className="game-field-priority" aria-hidden="true" />
               {/* Opponent Field View */}
-              <div className={`game-player-field duel-player-field--opponent flex flex-col items-center ${fannedOutPiles ? 'gap-4' : 'gap-7'} opacity-90`}>
+              <div className={`game-player-field duel-player-field--opponent flex flex-col items-center ${fannedOutPiles ? 'gap-4' : 'gap-7'}`}>
                 <div className="game-field-reserve game-field-reserve--opponent">
                   <DeckPile count={opponent.reserve.length} label="Opponent Reserve" backStyle="light" domRef={actions.setRef(`reserve-${oppIdx}`)} onOpen={xray ? () => actions.setViewingReserveIdx(oppIdx) : undefined} />
                 </div>
                 <div className="game-field-row">
                   <div className="game-field-zones game-field-zones--actions">
-                    {opponent.actionZones.map((z, i) => (<Zone key={i} card={displayActionCard(z)} xray={xray} type="action" domRef={actions.setRef(`${oppIdx}-action-${i}`)} isSelected={state.selectedFieldSlot?.playerIndex === oppIdx && state.selectedFieldSlot?.type === 'action' && state.selectedFieldSlot?.index === i} isSelectable={targets ? onlineTargetIndex(oppIdx, 'action', i) >= 0 : checkIsSelectable(z, 'action', oppIdx)} onClick={() => {
+                    {opponent.actionZones.map((z, i) => (<Zone opposing key={i} card={displayActionCard(z)} flippedInPlace={flipsInOpponentSlot(z?.card.instanceId, 'action', i)} xray={xray} type="action" domRef={actions.setRef(`${oppIdx}-action-${i}`)} isSelected={state.selectedFieldSlot?.playerIndex === oppIdx && state.selectedFieldSlot?.type === 'action' && state.selectedFieldSlot?.index === i} isSelectable={targets ? onlineTargetIndex(oppIdx, 'action', i) >= 0 : checkIsSelectable(z, 'action', oppIdx)} onClick={() => {
                       if (chooseOnlineTarget(oppIdx, 'action', i)) return;
                       if (inspectDuringMovement({ playerIndex: oppIdx, type: 'action', index: i })) return;
                       if (xray && z?.position === Position.HIDDEN && !state.targetSelectMode) actions.setIsRightPanelOpen(true);
@@ -365,7 +395,7 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
                     {opponent.pawnZones.map((z, i) => {
                       const selected = state.selectedFieldSlot?.playerIndex === oppIdx && state.selectedFieldSlot.type === 'pawn' && state.selectedFieldSlot.index === i;
                       const positions = placementPlayer === oppIdx ? placementPositions(i, !!z) : [];
-                      return <Zone key={i} card={z} fieldStats={pawnStats[oppIdx][i]} summonRitual={<VassalRitual event={ritualFor(z?.card.instanceId)} />} xray={xray} type="pawn" domRef={actions.setRef(`${oppIdx}-pawn-${i}`)} isVisuallyHidden={!!z && state.visuallyDestroyedCardIds.includes(z.card.instanceId)} isSelected={selected} isSelectable={targets ? onlineTargetIndex(oppIdx, 'pawn', i) >= 0 : checkIsSelectable(z, 'pawn', oppIdx)}
+                      return <Zone opposing key={i} card={pawnForDisplay(z)} flippedInPlace={flipsInOpponentSlot(z?.card.instanceId, 'pawn', i)} fieldStats={pawnStats[oppIdx][i]} summonRitual={<VassalRitual event={ritualFor(z?.card.instanceId)} />} evolution={evolutionFor(z?.card.instanceId)} xray={xray} type="pawn" domRef={actions.setRef(`${oppIdx}-pawn-${i}`)} isVisuallyHidden={!!z && state.visuallyDestroyedCardIds.includes(z.card.instanceId)} isSelected={selected} isSelectable={targets ? onlineTargetIndex(oppIdx, 'pawn', i) >= 0 : checkIsSelectable(z, 'pawn', oppIdx)}
                         isDropTarget={positions.length > 0}
                         contextualActions={selected && positions.length > 0 ? effectPlacementMenu(i, positions) : undefined} onClick={() => {
                       if (chooseOnlineTarget(oppIdx, 'pawn', i)) return;
@@ -425,10 +455,9 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
                     }}><i className="fa-solid fa-layer-group" aria-hidden="true" /><span>View Stack</span></button>}
                 </div>
                 {[
-                  [Phase.DRAW, 'Draw'],
-                  [Phase.STANDBY, 'Standby'],
+                  [Phase.LAUNCH, 'Launch'],
                   [Phase.MAIN1, 'Main 1'],
-                  [Phase.BATTLE, 'Battle'],
+                  [Phase.BATTLE, 'Combat'],
                   [Phase.MAIN2, 'Main 2'],
                   [Phase.END, 'End'],
                 ].map(([phase, label]) => (
@@ -471,7 +500,7 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
                         ((gameState.currentPhase === Phase.MAIN1 || gameState.currentPhase === Phase.MAIN2) && (canChangePosition || hasOnActivateEffect(z.card))) ||
                         gameState.currentPhase === Phase.BATTLE
                       );
-                      return <Zone key={i} card={z} fieldStats={pawnStats[viewIndex][i]} type="pawn" domRef={actions.setRef(`${viewIndex}-pawn-${i}`)}
+                      return <Zone key={i} card={pawnForDisplay(z)} fieldStats={pawnStats[viewIndex][i]} evolution={evolutionFor(z?.card.instanceId)} type="pawn" domRef={actions.setRef(`${viewIndex}-pawn-${i}`)}
                         summonRitual={<VassalRitual event={ritualFor(z?.card.instanceId)} />}
                         isVisuallyHidden={!!z && state.visuallyDestroyedCardIds.includes(z.card.instanceId)}
                         isSelected={selected}
@@ -647,7 +676,8 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
       {gameState.winner && (remote
         ? <WinnerModal gameState={gameState} winnerIndex={remote.view.winnerSeat} isDefeat={remote.view.winnerSeat !== remote.seat} continueDisabled={remote.blocked}
             onQuit={() => onComplete?.(gameState)} />
-        : <CompletedDuel gameState={gameState} isDefeat={!gameState.isDraw && gameState.winner !== gameState.players[0].name} onQuit={() => onComplete ? onComplete(gameState) : onQuit()} />)}
+        : createInitialState ? <WinnerModal gameState={gameState} isDefeat={!gameState.isDraw && gameState.winner !== gameState.players[0].name} onQuit={onQuit} />
+          : <CompletedDuel gameState={gameState} isDefeat={!gameState.isDraw && gameState.winner !== gameState.players[0].name} onQuit={() => onComplete ? onComplete(gameState) : onQuit()} />)}
     </div>
   );
 };

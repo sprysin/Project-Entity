@@ -36,6 +36,6 @@ export default [
     pawnType: PawnType.BEAST,
     atk: 20,
     def: 50,
-    effectText: 'During your Standby Phase if this card was tributed by an Action effect, special summon this card from the discard pile.',
+    effectText: 'During your Launch Phase if this card was tributed by an Action effect, special summon this card from the discard pile.',
 }, effect }
 ] satisfies CardModule;

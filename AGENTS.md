@@ -6,7 +6,7 @@ established components and styles.
 
 ## UI and creative direction
 
-- Before changing the UI, consult **Settings → Open style guide**. The examples in
+- Before changing the UI, consult **Settings → Debug → Open style guide**. The examples in
   [`src/components/settings/StyleGuide.tsx`](src/components/settings/StyleGuide.tsx)
   show the existing components in use. Check [`src/styles/global.css`](src/styles/global.css)
   and [`src/styles/game.css`](src/styles/game.css) for shared styles, plus the relevant
@@ -19,6 +19,8 @@ established components and styles.
   If new wording is needed, ask the creator for the exact text and continue work
   that can proceed without it. Keep placeholder copy out of the game. Draft new
   copy only when the creator explicitly asks you to.
+- Settings → Debug is for development. Keep new Debug copy brief and direct,
+  and preserve existing wording unless the creator requests a change.
 - Use icons only when absolutely needed. Always ask the creator and wait for explicit approval before
   adding an icon anywhere in the game, including on an existing control. This
   applies to library icons,and symbols used as icons. Reuse components

@@ -3,7 +3,7 @@ import { useManagedTimeout } from './useManagedTimeout';
 import { playSound } from '../audio';
 import type { SoundName } from '../audio';
 
-export type ShatterSource = { rect: DOMRect; cardMarkup: string; rotated: boolean; faceDown: boolean };
+export type ShatterSource = { rect: DOMRect; cardMarkup: string; rotation: number; faceDown: boolean };
 type FloatingText = { id: string; text: string; type: 'damage' | 'effect' | 'heal'; playerIndex: number };
 
 type ShatterShard = {
@@ -25,7 +25,7 @@ export type ShatterEffect = {
     width: number;
     height: number;
     cardMarkup: string;
-    rotated: boolean;
+    rotation: number;
     faceDown: boolean;
     shards: ShatterShard[];
 };
@@ -102,13 +102,14 @@ export const useAnimations = () => {
 
         playSound(sound);
 
-        const rotated = captured?.rotated ?? visibleCard!.classList.contains('rotate-90');
+        const rotation = captured?.rotation ?? Number(visibleCard!.dataset?.cardRotation ?? 0);
+        const sideways = rotation % 180 !== 0;
         // Swap the grid with the card so portrait and defense-position cards
         // produce similarly sized fragments instead of long landscape strips.
         // Twelve substantial fragments preserve the face without multiplying
         // its full DOM thirty times during a simultaneous field clear.
-        const columns = rotated ? 4 : 3;
-        const rows = rotated ? 3 : 4;
+        const columns = sideways ? 4 : 3;
+        const rows = sideways ? 3 : 4;
         const cellWidth = rect.width / columns;
         const cellHeight = rect.height / rows;
         const shardShapes = [
@@ -148,7 +149,7 @@ export const useAnimations = () => {
             width: rect.width,
             height: rect.height,
             cardMarkup: captured?.cardMarkup ?? visibleCard!.innerHTML,
-            rotated,
+            rotation,
             faceDown: captured?.faceDown ?? visibleCard!.classList.contains('card-back'),
             shards,
         }]);

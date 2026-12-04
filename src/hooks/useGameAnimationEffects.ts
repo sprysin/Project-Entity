@@ -3,7 +3,7 @@ import { GameState, Phase } from '../types';
 import type { useAnimations } from './useAnimations';
 import { useManagedTimeout } from './useManagedTimeout';
 import { applySystemCommand } from '../game/engine';
-import { pendingDrawCount } from '../game/phases';
+import { launchStep } from '../game/phases';
 import { playSound } from '../audio';
 import { isAwaitingDecision } from '../game/decisions';
 
@@ -120,39 +120,36 @@ export const useGameAnimationEffects = (
 
         if (gameState.openingCoin) return;
         const phase = gameState.currentPhase;
-        if (previousTurn.current !== gameState.turnNumber) playSound('turn-change');
+        if (previousTurn.current !== gameState.turnNumber) {
+            playSound('turn-change');
+            if (!remote && phase === Phase.LAUNCH) {
+                animations.setTurnFlash('TURN CHANGE');
+                schedule(() => animations.setTurnFlash(null), 1500);
+                animations.setPhaseFlash(Phase.LAUNCH);
+            }
+        }
         previousTurn.current = gameState.turnNumber;
 
         if (remote) return;
-        if (gameState.winner || gameState.response || gameState.resolvingChain || effectDecisionPending || isAwaitingDecision(gameState)) return;
+        if (gameState.winner || gameState.response || gameState.resolvingChain || effectDecisionPending
+            || phase !== Phase.LAUNCH && isAwaitingDecision(gameState)) return;
         const timers: ReturnType<typeof setTimeout>[] = [];
         const later = (callback: () => void, delay: number) => timers.push(setTimeout(callback, delay));
-        const turn = gameState.turnNumber;
 
-        if (phase === Phase.DRAW) {
-            // Resuming after the post-draw response must not replay the draw delay.
-            if (gameState.drawProgress?.turn === turn && !gameState.drawProgress.remaining) {
-                later(nextPhase, 0);
-                return () => timers.forEach(clearTimeout);
-            }
-            animations.setTurnFlash('TURN CHANGE');
-            later(() => animations.setTurnFlash(null), 1500);
-            later(() => animations.setPhaseFlash(Phase.DRAW), 1200);
-            const count = pendingDrawCount(gameState);
-            if (!count) setGameState(previous => previous ? applySystemCommand(previous, { type: 'draw' }).state : previous);
-            for (let index = 0; index < count; index++) {
-                later(() => setGameState(previous => {
-                    if (!previous || previous.winner || previous.turnNumber !== turn || previous.currentPhase !== Phase.DRAW) return previous;
-                    return applySystemCommand(previous, { type: 'draw' }).state;
-                }), (index + 1) * 300);
-            }
-            later(nextPhase, Math.max(1700, count * 300 + 500));
-        } else if (phase === Phase.STANDBY || phase === Phase.END) {
+        if (phase === Phase.LAUNCH) {
+            const step = launchStep(gameState);
+            if (step) later(() => {
+                if (step.type === 'phase') nextPhase();
+                else setGameState(previous => previous && launchStep(previous)?.type === step.type
+                    ? applySystemCommand(previous, step).state : previous);
+            }, step.delay);
+        } else if (phase === Phase.END) {
             animations.setPhaseFlash(phase);
             later(nextPhase, 1200);
         } else {
             animations.setPhaseFlash(phase);
         }
         return () => timers.forEach(clearTimeout);
-    }, [gameState?.openingCoin?.stage, gameState?.currentPhase, gameState?.activePlayerIndex, gameState?.turnNumber, gameState?.winner, !!gameState?.response, !!gameState?.resolvingChain, gameState ? isAwaitingDecision(gameState) : false, effectDecisionPending, nextPhase, setGameState, remote]);
+    }, [gameState?.openingCoin?.stage, gameState?.currentPhase, gameState?.activePlayerIndex, gameState?.turnNumber, gameState?.winner, !!gameState?.response, !!gameState?.resolvingChain, gameState ? isAwaitingDecision(gameState) : false, effectDecisionPending, nextPhase, setGameState, remote, gameState?.drawProgress, gameState?.pendingResponse,
+        gameState?.pendingTriggers?.length, gameState?.drawnBombs?.length, gameState?.peekEvents?.length]);
 };

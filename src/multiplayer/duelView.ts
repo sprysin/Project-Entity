@@ -1,6 +1,8 @@
 import { canAttack, canPlayCard, type GameEvent } from '../game/engine';
 import { fieldActivations, handActivations } from '../game/chains';
+import { decisionPlayer } from '../game/decisions';
 import { canAttackDirectly, canTargetForAttack, displayPawnStats } from '../game/cardHelpers';
+import { battleReveal } from '../game/combat';
 import { CardType, Position, type Card, type GameState, type PlacedCard, type Player } from '../types';
 import type { DuelView, EffectChoiceView, Seat } from './protocol';
 
@@ -20,13 +22,16 @@ function cardBack(player: Player, location: string, index: number, type = CardTy
 /** Allowlist the board frame. Engine state also contains private data in its nested contexts and log. */
 export function duelView(
     state: GameState, names: [string, string], viewer: Seat, waiting: boolean, choice?: EffectChoiceView, events: GameEvent[] = [], previous?: GameState,
+    choicePlayerIndex?: number,
 ): DuelView {
     const exposed = new Set<string>();
     const fieldAliases = new Map<string, string>();
+    const defender = battleReveal(state);
     const projectPlayer = (player: Player, index: number): Player => {
         const mine = index === viewer;
         const zone = (placement: PlacedCard | null, slot: number, type: CardType): PlacedCard | null => {
             if (!placement) return null;
+            if (placement === defender) placement = { ...placement, position: Position.DEFENSE };
             if (mine || placement.position !== Position.HIDDEN) {
                 if (placement.position !== Position.HIDDEN) exposed.add(placement.card.instanceId);
                 return { ...placement, attachmentStatBonuses: undefined };
@@ -59,7 +64,7 @@ export function duelView(
     for (const player of players) for (const zone of [...player.pawnZones, ...player.actionZones]) {
         if (zone?.attachedToInstanceIds) zone.attachedToInstanceIds = zone.attachedToInstanceIds.flatMap(id => fieldAliases.get(id) ?? (exposed.has(id) ? [id] : []));
     }
-    // Match committed moves on the server, then send only rendered zone keys and projected destination IDs.
+    // Match moves and flips on the server, then send only rendered zone keys and projected destination IDs.
     const motionSources: Record<string, string> = {};
     if (previous && previous !== state && previous.duelId === state.duelId) {
         const locations = (board: GameState | { players: Player[]; landStack?: GameState['landStack'] }) => {
@@ -84,7 +89,8 @@ export function duelView(
         for (const [destination, id] of locations(state)) {
             const source = before.get(id);
             const projectedId = visible.get(destination);
-            if (source && projectedId && (group(source) !== group(destination) || hiddenFieldIds.has(id) && projectedId === id)) motionSources[projectedId] = zoneKey(source);
+            const aliasChanged = hiddenFieldIds.has(id) !== fieldAliases.has(id);
+            if (source && projectedId && (group(source) !== group(destination) || aliasChanged)) motionSources[projectedId] = zoneKey(source);
         }
     }
     const winner = winnerSeat(state);
@@ -113,6 +119,7 @@ export function duelView(
         attackReplay: state.activePlayerIndex === viewer ? state.attackReplay : undefined,
         drawnBombs: state.drawnBombs, peekEvents,
         pendingVoidReturns: state.pendingVoidReturns?.[0]?.playerIndex === viewer ? state.pendingVoidReturns.slice(0, 1) : undefined,
+        pendingHandLimit: state.activePlayerIndex === viewer && state.pendingHandLimit,
         pendingVoidSelections: state.pendingVoidSelections?.[0]?.playerIndex === viewer ? state.pendingVoidSelections.slice(0, 1) : undefined,
         pendingHandSummons: state.pendingHandSummons?.[0]?.playerIndex === viewer ? state.pendingHandSummons.slice(0, 1) : undefined,
         pendingReactions: state.pendingReactions?.[0]?.playerIndex === viewer
@@ -123,14 +130,16 @@ export function duelView(
         log: [`Turn ${state.turnNumber}`, state.currentPhase],
     };
     return {
-        game, winnerSeat: winner, waiting, choice, motionSources,
+        game, winnerSeat: winner, priorityPlayerIndex: choicePlayerIndex ?? decisionPlayer(state), waiting, choice, motionSources,
         field: fieldActivations(state, viewer), responses: state.response?.priority === viewer && !state.response.ready
             ? fieldActivations(state, viewer, true) : [],
         hand: handActivations(state, viewer).map(entry => entry.card),
         plays: mine.hand.filter(card => state.activePlayerIndex === viewer && canPlayCard(state, card)).map(card => card.instanceId),
         directAttacks: mine.pawnZones.flatMap((zone, index) => zone && canAttack(state, viewer, index) && canAttackDirectly(state, viewer, zone.card) ? [index] : []),
         attackTargets,
-        pawnStats: state.players.map((player, index) => player.pawnZones.map(zone => zone && (zone.position !== Position.HIDDEN || index === viewer) ? displayPawnStats(state, zone) : null)),
+        pawnStats: state.players.map((player, index) => player.pawnZones.map(zone => zone === defender && zone
+            ? displayPawnStats(state, { ...zone, position: Position.DEFENSE })
+            : zone && (zone.position !== Position.HIDDEN || index === viewer) ? displayPawnStats(state, zone) : null)),
         events: events.flatMap(event => exposed.has(event.card.instanceId) ? [event] : []),
     };
 }

@@ -24,7 +24,7 @@ export type RoomEntry =
     | { type: 'join'; code: string; name: string; level?: number }
     | { type: 'resume'; code: string; token: string };
 
-export type OnlineCommand = Exclude<GameCommand, { type: 'activate' | 'chainTargets' }>;
+export type OnlineCommand = Exclude<GameCommand, { type: 'activate' | 'chainTargets' | 'chooseEvolution' }>;
 export type RoomAction =
     | { type: 'ready'; deck: SavedDeck | 'starter' }
     | { type: 'duelRecord'; record: DuelRecord }
@@ -61,6 +61,7 @@ export interface EffectChoiceView {
 export interface DuelView {
     game: GameState;
     winnerSeat: Seat | null;
+    priorityPlayerIndex?: number | null;
     waiting: boolean;
     field: Activation[];
     responses: Activation[];

@@ -5,7 +5,8 @@ import { cardRegistry } from '../cards/CardRegistry';
 export const isToken = (card: Pick<Card, 'pawnSubtype'>): boolean => card.pawnSubtype === PawnSubtype.TOKEN;
 export const isBomb = (card: Pick<Card, 'actionSubtype'>): boolean => card.actionSubtype === ActionSubtype.BOMB;
 export const isGeneratedCard = (card: Pick<Card, 'pawnSubtype' | 'actionSubtype'>): boolean => isToken(card) || isBomb(card);
-export const isReservePawn = (card: Pick<Card, 'pawnSubtype'>): boolean => card.pawnSubtype === PawnSubtype.VASSAL || card.pawnSubtype === PawnSubtype.MERGE;
+export const isReservePawn = (card: Pick<Card, 'pawnSubtype'>): boolean =>
+    card.pawnSubtype === PawnSubtype.VASSAL || card.pawnSubtype === PawnSubtype.MERGE || card.pawnSubtype === PawnSubtype.FLINTLOCK;
 export const isContract = (card: Card): boolean => card.type === CardType.ACTION && card.actionSubtype === ActionSubtype.CONTRACT
     || card.type === CardType.CONDITION && card.conditionSubtype === ConditionSubtype.CONTRACT;
 export const canTribute = (card: Card): boolean => !card.cannotBeTributed && !card.tributeBlockedThisTurn;

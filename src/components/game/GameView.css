@@ -1,12 +1,8 @@
 /* One arena surface connects both fields through the shared Land dock. */
 .duel-screen {
   isolation: isolate;
-  color: #f4f6fa;
-  background: radial-gradient(ellipse at 50% 45%, #20251c 0, #10151b 34%, #05070a 75%);
-}
-.duel-screen--light {
-  color: #18212d;
-  background: radial-gradient(ellipse at 50% 45%, #edf0ee, #c9d0d3 58%, #879398);
+  color: var(--ui-text);
+  background: radial-gradient(ellipse at 50% 45%, #242118 0, #111111 34%, var(--ui-background) 75%);
 }
 .duel-screen::before {
   content: '';
@@ -16,7 +12,10 @@
   border: 1px solid #d4a44848;
   pointer-events: none;
 }
-.duel-arena { isolation: isolate; }
+.duel-arena {
+  isolation: isolate;
+  background: radial-gradient(circle at 50% 49%, transparent 0 290px, #d9aa4520 291px, transparent 292px 385px, #d9aa4514 386px, transparent 387px);
+}
 .duel-arena::before {
   content: '';
   position: absolute;
@@ -29,21 +28,36 @@
   pointer-events: none;
 }
 .duel-arena::after {
+  --duel-grid-step: 70px;
   content: '';
   position: absolute;
-  inset: 0;
+  inset: 0 calc(-1 * var(--duel-grid-step)) calc(-1 * var(--duel-grid-step)) 0;
   z-index: -1;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 69px, #e9b7520d 70px),
-    repeating-linear-gradient(90deg, transparent 0 69px, #e9b7520b 70px),
-    radial-gradient(circle at 50% 49%, transparent 0 290px, #d9aa4520 291px, transparent 292px 385px, #d9aa4514 386px, transparent 387px);
+  background-image:
+    linear-gradient(to bottom, #e9b7520d 1px, transparent 1px),
+    linear-gradient(to right, #e9b7520b 1px, transparent 1px);
+  background-size: var(--duel-grid-step) var(--duel-grid-step);
   pointer-events: none;
 }
-.duel-screen--light .duel-arena::after { opacity: .55; }
+@media (prefers-reduced-motion: no-preference) {
+  .duel-arena::after { animation: duel-grid-drift 32s linear infinite; }
+}
+@keyframes duel-grid-drift {
+  to { transform: translate(calc(-1 * var(--duel-grid-step)), calc(-1 * var(--duel-grid-step))); }
+}
 
 .game-field-surface {
-  --field-surface: #10181e;
-  --field-line: #b59b6055;
+  --field-surface: var(--ui-panel);
+  --field-metal: var(--ui-silver);
+  --field-outline: polygon(
+    24px 0, calc(100% - 24px) 0, 100% 24px,
+    100% calc(100% - 24px), calc(100% - 24px) 100%,
+    24px 100%, 0 calc(100% - 24px), 0 24px
+  );
+  --well-surface: #101012;
+  --well-highlight: #1a1a1a;
+  --well-marking: #b8b6b0;
+  --well-placeholder: #434343;
   position: relative;
   isolation: isolate;
   display: flex;
@@ -53,57 +67,134 @@
 }
 .game-board--compact .game-field-surface { gap: 28px; }
 .game-field-surface::before,
-.game-field-surface::after {
-  content: '';
+.game-field-surface::after,
+.game-field-priority {
   position: absolute;
   inset: -24px calc(-1 * var(--field-frame-padding)) -24px calc(-1 * (var(--field-frame-padding) + var(--reserve-width) + var(--reserve-gap)));
   z-index: -2;
-  /* The phase seam cuts into the right edge; the Land side stays continuous. */
-  /* Inset toward the plate at the concave notch so the fill cannot erase its rim. */
-  clip-path: polygon(
-    24px 0, calc(100% - 24px) 0, 100% 24px,
-    100% calc(50% - 36px), calc(100% - 14px) calc(50% - 22px),
-    calc(100% - 14px) calc(50% + 22px), 100% calc(50% + 36px),
-    100% calc(100% - 24px), calc(100% - 24px) 100%,
-    24px 100%, 0 calc(100% - 24px), 0 24px
-  );
-  background: var(--field-line);
   pointer-events: none;
 }
+.game-field-surface::before {
+  content: '';
+  clip-path: var(--field-outline);
+  background: linear-gradient(var(--field-metal) 12%, var(--field-surface) 50%, var(--field-metal) 88%);
+}
 .game-field-surface::after {
+  content: '';
   inset: -23px calc(1px - var(--field-frame-padding)) -23px calc(1px - (var(--field-frame-padding) + var(--reserve-width) + var(--reserve-gap)));
   z-index: -1;
   clip-path: polygon(
     23px 0, calc(100% - 23px) 0, 100% 23px,
-    100% calc(50% - 35px), calc(100% - 14px) calc(50% - 21px),
-    calc(100% - 14px) calc(50% + 21px), 100% calc(50% + 35px),
     100% calc(100% - 23px), calc(100% - 23px) 100%,
     23px 100%, 0 calc(100% - 23px), 0 23px
   );
   background: var(--field-surface);
 }
-.duel-screen--light .game-field-surface { --field-surface: #d8e0df; --field-line: #6c795d66; }
-.duel-screen .game-player-field { position: relative; isolation: isolate; }
-.duel-screen .field-zone { border-radius: 2px; }
-.duel-screen .field-zone--pawn { --zone-accent: #d8ad5b; }
-.duel-screen .field-zone--land { --zone-accent: #9ebfa6; }
-.duel-screen .field-zone--action { --zone-accent: #72c3a5; }
-.duel-screen .field-zone--idle {
-  border-color: color-mix(in srgb, var(--zone-accent) 43%, transparent);
-  background: linear-gradient(145deg, #26303965, #060a0eb3);
-  box-shadow: inset 0 0 22px color-mix(in srgb, var(--zone-accent) 10%, transparent), 0 5px 12px #0005;
+.game-field-priority {
+  --neon-core: color-mix(in srgb, var(--card-condition-color) 62%, white);
+  filter: drop-shadow(0 0 3px var(--card-condition-color))
+    drop-shadow(0 0 9px color-mix(in srgb, var(--card-condition-color) 78%, transparent));
 }
-.duel-screen .field-zone--idle:hover { border-color: var(--zone-accent); box-shadow: inset 0 0 25px color-mix(in srgb, var(--zone-accent) 20%, transparent), 0 0 15px color-mix(in srgb, var(--zone-accent) 25%, transparent); }
-.duel-screen .field-zone--idle::before {
+.game-field-priority::before,
+.game-field-priority::after {
   content: '';
   position: absolute;
-  inset: 5px;
-  border: 1px solid color-mix(in srgb, var(--zone-accent) 18%, transparent);
+  inset: 0;
+  clip-path: var(--field-outline);
+  opacity: 0;
+  transition: opacity 420ms ease-in-out;
+}
+.game-field-priority::before { background: linear-gradient(to bottom, var(--neon-core) 15%, transparent 50%); }
+.game-field-priority::after { background: linear-gradient(to top, var(--neon-core) 15%, transparent 50%); }
+.game-field-surface[data-priority="top"] > .game-field-priority::before,
+.game-field-surface[data-priority="bottom"] > .game-field-priority::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .game-field-priority::before,
+  .game-field-priority::after { transition: none; }
+}
+.opponent-hand-slot .card-reveal-back { rotate: 180deg; }
+.opponent-hand-slot .card-reveal-back > .xray-overlay { rotate: 180deg; }
+.duel-screen .game-player-field { position: relative; isolation: isolate; }
+.duel-screen .game-player-field:has([data-attack-moving]),
+.duel-screen .game-field-row:has([data-attack-moving]),
+.duel-screen .field-zone:has(> [data-attack-moving]) { z-index: 55; }
+[data-attack-moving] { pointer-events: none; }
+.duel-player-field--opponent { --well-angle: 35deg; }
+.duel-screen .field-zone {
+  border-radius: 0;
+  box-shadow: var(--field-piece-shadow);
+}
+.duel-screen .field-card-side > .card-back { border-color: #fff; }
+.field-card-flipping {
+  --field-flip-axis: 0, 1, 0;
+  transform-style: preserve-3d;
+  animation: field-card-flip 360ms cubic-bezier(.4, 0, .25, 1) both;
+}
+.field-card-flipping--sideways { --field-flip-axis: 1, 0, 0; }
+.field-card-flipping > .field-card-side { backface-visibility: hidden; }
+.field-card-side--outgoing { transform: rotate3d(var(--field-flip-axis), 180deg); }
+@keyframes field-card-flip {
+  from { transform: perspective(850px) rotate3d(var(--field-flip-axis), 180deg); }
+  to { transform: perspective(850px) rotate3d(var(--field-flip-axis), 0deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .field-card-flipping { animation: none; }
+  .field-card-side--outgoing { display: none; }
+}
+.field-card-face--sideways-back { container-type: size; }
+.card-back.field-card-back--sideways {
+  inset: calc((100cqh - 100cqw) / 2) auto auto calc((100cqw - 100cqh) / 2);
+  width: 100cqh;
+  height: 100cqw;
+  --card-back-inset: 5px 7px;
+  --card-back-pattern-angle: 90deg;
+  --card-back-tile-size: calc(100% / 11) calc(100% / 7);
+}
+.card-back.field-card-back--sideways::before { width: auto; height: 30%; }
+.duel-screen .field-zone--pawn { --zone-accent: #eebb4f; }
+.duel-screen .field-zone--land { --zone-accent: #a3a3a3; }
+.duel-screen .field-zone--action { --zone-accent: #20965b; }
+.duel-screen .field-zone--idle {
+  border-color: color-mix(in srgb, var(--zone-accent) 40%, var(--field-surface));
+}
+.duel-screen .field-zone--idle:hover {
+  border-color: var(--zone-accent);
+  box-shadow: var(--field-piece-shadow), 0 0 15px color-mix(in srgb, var(--zone-accent) 25%, transparent);
+}
+.duel-screen .field-zone.animate-pulse:has(> [data-card-face][data-face-down]) {
+  animation-name: set-zone-target-pulse;
+}
+@keyframes set-zone-target-pulse {
+  50% { box-shadow: var(--field-piece-shadow), 0 0 12px #ffffff4d; }
+}
+.duel-screen .field-zone--empty {
+  background: linear-gradient(
+    var(--well-angle, 145deg), var(--well-highlight), var(--well-surface) 75%
+  );
+}
+.duel-screen .field-zone--land.field-zone--empty {
+  background: var(--well-surface);
+}
+.duel-screen .field-zone--empty::before {
+  --well-inlay: color-mix(in srgb, var(--zone-accent) 68%, var(--well-surface));
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid color-mix(in srgb, var(--zone-accent) 20%, transparent);
+  background:
+    linear-gradient(var(--well-inlay), var(--well-inlay)) top left / 18px 1px no-repeat,
+    linear-gradient(var(--well-inlay), var(--well-inlay)) top left / 1px 10px no-repeat,
+    linear-gradient(var(--well-inlay), var(--well-inlay)) bottom right / 18px 1px no-repeat,
+    linear-gradient(var(--well-inlay), var(--well-inlay)) bottom right / 1px 10px no-repeat;
   pointer-events: none;
 }
-.duel-screen--light .field-zone--idle { background: linear-gradient(145deg, #f4f0e6a8, #c0c8c8ad); box-shadow: inset 0 0 20px #8f77592b; }
-.duel-screen--light .field-zone--empty > .field-zone-placeholder { opacity: .32; }
-.duel-screen--light .field-zone--empty > .field-zone-placeholder :is(i, span, svg) { color: #414d57; }
+.duel-screen .field-zone--empty > .field-zone-placeholder { opacity: 1; }
+.duel-screen .field-zone--empty > .field-zone-placeholder :is(i, span, svg) { color: var(--well-marking, var(--ui-text)); }
+.duel-screen :is(.field-zone--pawn, .field-zone--action).field-zone--empty > .field-zone-placeholder :is(i, span, svg) {
+  color: var(--well-placeholder);
+}
+.field-zone[data-opposing-side] > .field-zone-placeholder :is(i, svg) { rotate: 180deg; }
+.duel-screen .field-zone--land.field-zone--empty > .field-zone-placeholder svg { opacity: .72; }
 
 .duel-screen .phase-track {
   height: 44px;
@@ -114,34 +205,40 @@
 .duel-screen .phase-track::before {
   content: '';
   position: absolute;
-  /* Meet the plate's 14px right-edge notch without a closing border there. */
-  inset: 0 calc(14px - var(--field-frame-padding)) 0 calc(var(--reserve-width) + var(--reserve-gap) + 12px);
-  border-block: 1px solid #ffe04ba1;
-  border-left: 1px solid #ffe04ba1;
-  background: linear-gradient(90deg, #171c21, #080b0f 52%, #171c21);
-  box-shadow: 0 8px 22px #0009, 0 0 12px color-mix(in srgb, var(--ui-gold) 8.24%, transparent), inset 0 1px #ffe04b21;
+  inset: 0 2px 0 calc(var(--reserve-width) + var(--reserve-gap) + 6px);
+  border: 1px solid var(--field-metal);
+  background:
+    repeating-conic-gradient(#ffffff08 0% 25%, transparent 0% 50%) center / 12px 12px,
+    linear-gradient(90deg, var(--field-surface), var(--ui-background) 52%, var(--field-surface));
+  box-shadow: 0 5px 12px #0006;
   pointer-events: none;
 }
-.duel-screen .phase-track__step { height: 32px; color: #e8e4d8; background: #c4a333; }
-.duel-screen .phase-track__step::before { background: #171c22; }
-.duel-screen .phase-track__step.is-current { color: #fff; background: #ffe04b; text-shadow: 0 0 10px color-mix(in srgb, var(--ui-gold) 56.47%, transparent); }
-.duel-screen .phase-track__step.is-current::before { background: linear-gradient(110deg, #332b0a, #17170e, #332b0a); box-shadow: inset 0 0 14px color-mix(in srgb, var(--ui-gold) 20%, transparent); }
-.duel-screen--light .phase-track::before { border-color: #8d6b37; background: #d7d6cc; }
+.duel-screen .phase-track__step {
+  height: 32px;
+  color: var(--ui-text);
+  background: linear-gradient(155deg, var(--ui-silver), #414144 60%, var(--ui-silver));
+}
+.duel-screen .phase-track__step::before { background: var(--ui-panel); }
+.duel-screen .phase-track__step.is-current {
+  color: #fff;
+  background: linear-gradient(155deg, var(--ui-gold-highlight), var(--ui-gold-border) 68%, var(--ui-gold));
+}
+.duel-screen .phase-track__step.is-current::before {
+  background: linear-gradient(110deg, #3d2e12, var(--ui-panel) 65%);
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--ui-gold) 20%, transparent);
+}
 
-.duel-screen .history-pile { border-radius: 0; border-color: #b89b686e; background: #0d131aeb; }
-.duel-screen .history-pile--purple { border-color: #a57ed180; background: #3a294bc9; }
-.duel-screen .deck-pile--empty { border-color: #aa8d5c7a; background: #11171bc2; }
-.duel-screen .game-data-sidebar { border-left-color: #d0a5598a; background: linear-gradient(180deg, #181d22f5, #080b0ff5); }
+.duel-screen .pile-drawer { background: #0b0b0b; }
+.duel-screen .pile-drawer .text-slate-400 { color: #a3a3a3; }
+.duel-screen .game-data-sidebar { border-left-color: #d0a5598a; background: linear-gradient(180deg, #191919f5, #090909f5); }
 .duel-screen .game-data-sidebar > button { border-color: #efc56a; border-radius: 0; background: #c99832; }
 .duel-screen .health-hud__rule { background: linear-gradient(90deg, #866325, #ffe29b 45%, #8b682b); }
 .duel-screen .health-hud__plate { box-shadow: inset 0 0 25px color-mix(in srgb, var(--ui-gold) 25.1%, transparent), 0 12px 28px #0008; }
 .duel-opponent-hand::before,
 .duel-active-hand::before { content: ''; position: absolute; right: 12%; left: 12%; pointer-events: none; }
-.duel-opponent-hand::before { top: 0; height: 45px; border-bottom: 1px solid #d3a65575; background: linear-gradient(#0a0e12e8, #0a0e1200); }
+.duel-opponent-hand::before { top: 0; height: 45px; border-bottom: 1px solid #d3a65575; background: linear-gradient(#0b0b0be8, #0b0b0b00); }
 /* Reach the arena edges so the hand divider meets the sidebar without exposing a border stub. */
-.duel-active-hand::before { bottom: 0; right: 0; left: 0; height: 75px; border-top: 1px solid #d3a65575; background: linear-gradient(#0a0e1200, #0a0e12e8); }
-.duel-screen--light .duel-opponent-hand::before { background: linear-gradient(#e3e5e2cf, #e3e5e200); }
-.duel-screen--light .duel-active-hand::before { background: linear-gradient(#e3e5e200, #e3e5e2cf); }
+.duel-active-hand::before { bottom: 0; right: 0; left: 0; height: 75px; border-top: 1px solid #d3a65575; background: linear-gradient(#0b0b0b00, #0b0b0be8); }
 
 .game-field-zones--pawns { position: relative; }
 .level-diamonds { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; padding: 5px; color: var(--duel-accent, var(--ui-gold)); }
@@ -271,57 +368,10 @@
 
 
 /* Shared Land sits in the Reserve column, immediately left of Draw. */
-.duel-screen .game-board .phase-track { grid-template-rows: minmax(0, 1fr); position: relative; z-index: auto; transform: none; margin-left: calc(2 * var(--board-center-offset)); grid-template-columns: calc(var(--reserve-width) + var(--reserve-gap)) repeat(6, minmax(0, 1fr)); }
+.duel-screen .game-board .phase-track { grid-template-rows: minmax(0, 1fr); position: relative; z-index: auto; transform: none; margin-left: calc(2 * var(--board-center-offset)); grid-template-columns: calc(var(--reserve-width) + var(--reserve-gap)) repeat(5, minmax(0, 1fr)); }
 .game-land-zone { margin-left: calc(var(--field-frame-padding) - 7px); position: relative; isolation: isolate; width: var(--reserve-width); align-self: center; z-index: 12; }
 .game-land-zone .field-zone { width: 100%; }
 .game-land-zone > .history-pile__counter { z-index: 51; color: #fff; }
-.duel-screen .field-zone--land { border-radius: 0; }
-.duel-screen .field-zone--land.field-zone--idle {
-  background: radial-gradient(ellipse at center, #9ebfa60c, transparent 68%), #090f1499;
-  border-color: #9ebfa666;
-  box-shadow: inset 0 0 18px #0005;
-}
-.duel-screen .field-zone--land.field-zone--idle:hover { border-color: var(--zone-accent); }
-.duel-screen .field-zone--land.field-zone--empty > .field-zone-placeholder { opacity: .45; }
-.duel-screen .field-zone--land.field-zone--empty > .field-zone-placeholder :is(svg, span) { color: var(--zone-accent); }
-.duel-screen--light .field-zone--land.field-zone--idle { background: radial-gradient(ellipse at center, #9ebfa620, transparent 68%), #c6d2ce; border-color: #55796388; box-shadow: inset 0 0 18px #536a5c14; }
-.duel-screen--light .field-zone--land.field-zone--empty > .field-zone-placeholder :is(svg, span) { color: #476353; }
-/* Neutral foundation; card-type accents stay subdued until a zone is actionable. */
-.duel-screen--neon-punk {
-  color: var(--ui-text);
-  background: radial-gradient(ellipse at 50% 45%, #242118 0, #111111 34%, var(--ui-background) 75%);
-}
-.duel-screen--neon-punk .game-field-surface { --field-surface: #121212; --field-line: #b8b4a54d; }
-.duel-screen--neon-punk .field-zone--pawn { --zone-accent: #eebb4f; }
-.duel-screen--neon-punk .field-zone--action { --zone-accent: #20965b; }
-.duel-screen--neon-punk .field-zone--land { --zone-accent: #a3a3a3; }
-.duel-screen--neon-punk .field-zone--idle {
-  background: linear-gradient(145deg, #20202065, #070707b3);
-  box-shadow: inset 0 0 22px #ffffff03, 0 5px 12px #0005;
-}
-.duel-screen--neon-punk .field-zone--idle:hover { box-shadow: inset 0 0 25px color-mix(in srgb, var(--zone-accent) 20%, transparent), 0 0 15px color-mix(in srgb, var(--zone-accent) 25%, transparent); }
-.duel-screen--neon-punk .field-zone--land.field-zone--idle { background: #09090999; border-color: #a3a3a34d; box-shadow: inset 0 0 18px #0005; }
-.duel-screen--neon-punk .field-zone--land.field-zone--idle:hover { border-color: var(--zone-accent); }
-.duel-screen--neon-punk .history-pile { background: #0b0b0beb; }
-.duel-screen--neon-punk .history-pile--slate .history-pile__card::after { background: #80808040; }
-.duel-screen--neon-punk .pile-drawer { background: #0b0b0b; }
-.duel-screen--neon-punk .pile-drawer .text-slate-400 { color: #a3a3a3; }
-.duel-screen--neon-punk .history-pile--purple { background: #3a294bc9; }
-.duel-screen--neon-punk .deck-pile--empty { background: #111111c2; }
-.duel-screen--neon-punk .game-data-sidebar { background: linear-gradient(180deg, #191919f5, #090909f5); }
-.duel-screen--neon-punk .phase-track::before { background: linear-gradient(90deg, #1b1b1b, #090909 52%, #1b1b1b); }
-.duel-screen--neon-punk .phase-track__step:not(.is-current)::before { background: #191919; }
-.duel-screen--neon-punk .duel-opponent-hand::before { background: linear-gradient(#0b0b0be8, #0b0b0b00); }
-.duel-screen--neon-punk .duel-active-hand::before { background: linear-gradient(#0b0b0b00, #0b0b0be8); }
-/* Self-play's opposing view keeps its light/dark distinction in neutral grays. */
-.duel-screen--neon-punk.duel-screen--light { color: #202020; background: radial-gradient(ellipse at 50% 45%, #f0efed, #d1d0ce 58%, #959593); }
-.duel-screen--neon-punk.duel-screen--light .game-field-surface { --field-surface: #dcdad6; --field-line: #77736a66; }
-.duel-screen--neon-punk.duel-screen--light .field-zone--idle { background: linear-gradient(145deg, #f4f2eea8, #c6c5c3ad); box-shadow: inset 0 0 20px #706b602b; }
-.duel-screen--neon-punk.duel-screen--light .field-zone--empty > .field-zone-placeholder :is(i, span, svg) { color: #484848; }
-.duel-screen--neon-punk.duel-screen--light .field-zone--land.field-zone--idle { background: #cccac6; border-color: #77736a66; }
-.duel-screen--neon-punk.duel-screen--light .phase-track::before { background: #d8d6d0; }
-.duel-screen--neon-punk.duel-screen--light .duel-opponent-hand::before { background: linear-gradient(#e5e4e1cf, #e5e4e100); }
-.duel-screen--neon-punk.duel-screen--light .duel-active-hand::before { background: linear-gradient(#e5e4e100, #e5e4e1cf); }
 /* Elevate only the field opening a menu, so the phase row never covers it. */
 .duel-screen .game-player-field:has(.field-context-menu) { z-index: 30; }
 .game-land-stack.game-corner-button {

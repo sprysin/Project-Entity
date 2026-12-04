@@ -10,7 +10,13 @@ const eligible = (card: { pawnType?: PawnType }) => card.pawnType === PawnType.W
 
 export default [{
     cardData: {
-        id, name: "Hunter's Mark", type: CardType.ACTION, rarity: 'Rare', level: 0, atk: 0, def: 0,
+        id: 'A_Hunters_Mark',
+        name: "Hunter's Mark",
+        type: CardType.ACTION,
+        rarity: 'Rare',
+        level: 0,
+        atk: 0,
+        def: 0,
         effectText: 'Target 1 Pawn your opponent controls, then target 1 Warrior or Beast Pawn you control; your Pawn gains 30 ATK for the turn. If your Pawn destroys the other target by battle this turn, draw 2 cards. You can only use "Hunter\'s Mark" once per turn.'
     },
     effect: {

@@ -1,0 +1,109 @@
+@property --evolution-front {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: -8%;
+}
+
+.pawn-evolution {
+  position: absolute;
+  inset: 0;
+  z-index: 36;
+  pointer-events: none;
+  animation: pawn-evolution-sweep var(--evolution-duration) linear both;
+}
+
+.pawn-evolution__material {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(
+    0 var(--evolution-front), 9% calc(var(--evolution-front) - 2%),
+    19% calc(var(--evolution-front) + 1%), 29% var(--evolution-front),
+    41% calc(var(--evolution-front) + 2%), 51% calc(var(--evolution-front) - 2%),
+    61% calc(var(--evolution-front) - 1%), 72% calc(var(--evolution-front) + 2%),
+    84% var(--evolution-front), 93% calc(var(--evolution-front) - 2%),
+    100% var(--evolution-front), 100% 110%, 0 110%
+  );
+}
+
+.pawn-evolution__ignition {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 74px;
+  height: 32px;
+  translate: -50% -50%;
+  background: radial-gradient(ellipse, #fffce7 0%, #ffde81 12%, #ff6c24a0 40%, transparent 71%);
+  animation: pawn-evolution-ignition 460ms ease-out both;
+}
+
+.pawn-evolution__edge {
+  position: absolute;
+  top: var(--evolution-front);
+  left: 0;
+  right: 0;
+  height: 1px;
+  animation: pawn-evolution-edge var(--evolution-duration) linear both;
+}
+
+.pawn-evolution__heat {
+  position: absolute;
+  inset: -23px -5px -12px;
+  background: radial-gradient(ellipse at 50% 57%, #ff983dba, #f04e2066 46%, transparent 74%);
+  filter: blur(4px);
+}
+
+.pawn-evolution__cut {
+  position: absolute;
+  inset: -6px 0 -6px;
+  background: linear-gradient(transparent, #ff761d 40%, #ffdf93 48%, #fff8d9 53%, #a22a0a 75%, #2c1515);
+  clip-path: polygon(0 43%, 9% 14%, 19% 57%, 29% 42%, 41% 71%, 51% 14%, 61% 29%, 72% 71%, 84% 42%, 93% 14%, 100% 42%, 100% 76%, 93% 55%, 84% 76%, 72% 100%, 61% 66%, 51% 55%, 41% 100%, 29% 76%, 19% 89%, 9% 55%, 0 76%);
+}
+
+.pawn-evolution__ember {
+  position: absolute;
+  width: 2px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffe4a0;
+  box-shadow: 0 0 5px 1px #ff812e;
+  opacity: 0;
+  animation: pawn-evolution-ember 400ms ease-out 4;
+}
+
+.pawn-evolution__afterglow {
+  position: absolute;
+  inset: -1px;
+  border: 1px solid #ffc881;
+  box-shadow: inset 0 0 16px #ff6824, 0 0 21px #ff6824a0;
+  animation: pawn-evolution-afterglow var(--evolution-duration) ease-out both;
+}
+
+@keyframes pawn-evolution-sweep {
+  0%, 12% { --evolution-front: -5%; }
+  25% { --evolution-front: 8%; }
+  62% { --evolution-front: 63%; }
+  87%, 100% { --evolution-front: 106%; }
+}
+
+@keyframes pawn-evolution-ignition {
+  0% { opacity: 0; scale: .12; }
+  26% { opacity: 1; scale: 1; }
+  100% { opacity: 0; scale: 1.45; }
+}
+
+@keyframes pawn-evolution-edge {
+  0%, 9% { opacity: 0; }
+  21%, 75% { opacity: 1; }
+  90%, 100% { opacity: 0; }
+}
+
+@keyframes pawn-evolution-ember {
+  0% { opacity: 0; transform: scale(.4); }
+  14% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--ember-x), var(--ember-y)) rotate(33deg) scale(.6); }
+}
+
+@keyframes pawn-evolution-afterglow {
+  0%, 74%, 100% { opacity: 0; }
+  86% { opacity: .85; }
+}

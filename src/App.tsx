@@ -45,7 +45,8 @@ const App: React.FC = () => {
 
   return (
     <div className="game-viewport">
-      <div className="game-surface overflow-hidden bg-ui-background text-ui-text flex flex-col" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
+      <div className="game-surface overflow-hidden bg-ui-background text-ui-text flex flex-col"
+        style={{ '--game-viewport-scale': scale } as React.CSSProperties}>
       {currentView === 'HOME' && <Home
         onSingleplayer={() => setCurrentView('SINGLEPLAYER')}
         onTraining={() => setCurrentView('PLAYTEST_SETUP')}
@@ -77,7 +78,7 @@ const App: React.FC = () => {
       )}
 
       {currentView === 'DECKS' && <DeckCreator onBack={() => setCurrentView('HOME')} />}
-      {currentView === 'SETTINGS' && <Settings onBack={() => setCurrentView('HOME')} />}
+      {currentView === 'SETTINGS' && <Settings allowUninstall onBack={() => setCurrentView('HOME')} />}
       {currentView === 'ACCOUNT' && <Account onBack={() => setCurrentView('HOME')} />}
       {currentView === 'RULES' && (
         <RulesView onBack={() => setCurrentView('HOME')} />

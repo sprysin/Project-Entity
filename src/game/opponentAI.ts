@@ -448,8 +448,8 @@ export function chooseAIAction(observation: GameState, player: number, reactionC
                 + opponentLPDamage(baseline, next) * .2;
             if (temporary.length) {
                 // Proactive removal needs a real attack payoff this turn. During
-                // Draw/Standby/End there is no combat opportunity before a
-                // next-Standby return; keep the quick effect available instead.
+                // Launch or End there is no combat opportunity before a
+                // Launch return; keep the Swift effect available instead.
                 if (state.activePlayerIndex === player && state.deferredAction?.kind !== 'attack'
                     && [Phase.MAIN1, Phase.BATTLE].includes(state.currentPhase)) {
                     score += battleOpportunity(next, player) - battleOpportunity(baseline, player);

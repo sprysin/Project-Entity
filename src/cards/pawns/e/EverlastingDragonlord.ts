@@ -27,7 +27,7 @@ export default [{
         pawnType: PawnType.DRAGON,
         atk: 300,
         def: 200,
-        effectText: '(Quick): This card cannot be targeted with effects for the rest of this turn. You cannot activate this effect again until the end of the following turn.'
+        effectText: '(Swift): This card cannot be targeted with effects for the rest of this turn. You cannot activate this effect again until the end of the following turn.'
     },
     effect
 }] satisfies CardModule;

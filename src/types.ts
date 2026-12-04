@@ -14,10 +14,9 @@ export const CARD_RARITY_TIERS: Record<CardRarity, number> = {
 };
 
 export enum Phase {
-  DRAW = 'DRAW',
-  STANDBY = 'STANDBY',
+  LAUNCH = 'LAUNCH',
   MAIN1 = 'MAIN1',
-  BATTLE = 'BATTLE',
+  BATTLE = 'COMBAT',
   MAIN2 = 'MAIN2',
   END = 'END'
 }
@@ -60,7 +59,7 @@ export enum PawnType {
 
 // Level 0 isnt for the Pawn cards as they can only be as low as 1
 export type Level = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
-export enum PawnSubtype { SWITCH = 'Switch', TOKEN = 'Token', VASSAL = 'Vassal', MERGE = 'Merge' }
+export enum PawnSubtype { SWITCH = 'Switch', TOKEN = 'Token', VASSAL = 'Vassal', MERGE = 'Merge', FLINT = 'Flint', FLINTLOCK = 'Flintlock' }
 export enum ActionSubtype { CONTRACT = 'Contract', LAND = 'Land', BOMB = 'Bomb' }
 export enum ConditionSubtype { CONTRACT = 'Contract' }
 
@@ -76,6 +75,9 @@ export interface Card {
   pawnSubtype?: PawnSubtype;
   /** Exact card names; each entry requires a distinct controlled field Pawn. */
   mergeMaterials?: readonly string[];
+  /** Exact card name of the Pawn this card evolves from. */
+  evolutionMaterial?: string;
+  evolutionTrigger?: 'direct_attack';
   actionSubtype?: ActionSubtype;
   conditionSubtype?: ConditionSubtype;
   switchMandatory?: boolean;
@@ -109,7 +111,7 @@ export interface PlacedCard {
   destructionPreventionsUsed?: number;
   specialSummoned?: boolean;
   /** The actual summon procedure, distinct from a generic Special Summon. */
-  summonOrigin?: { type: 'vassal' } | { type: 'merge'; materialIds: string[] };
+  summonOrigin?: { type: 'vassal' } | { type: 'merge'; materialIds: string[] } | { type: 'evolution'; materialId: string };
   /** Final ATK override, evaluated after continuous modifiers until turn end. */
   attackOverride?: { value: number; turn: number };
   counters?: Record<string, number>;
@@ -196,13 +198,15 @@ export interface GameState {
   pendingVoidReturns?: { cardId: string; playerIndex: number; position: Position }[];
   attacksThisTurn?: { turn: number; card: Card; playerIndex: number }[];
   attackReplay?: { attackerId: string; choosingTarget?: boolean };
+  pendingHandLimit?: boolean;
   pendingVoidSelections?: { source: Card; playerIndex: number; pilePlayerIndex: number }[];
   pendingHandSummons?: { sourceId: string; playerIndex: number; mandatory?: boolean }[];
+  pendingEvolution?: { sourceId: string; playerIndex: number };
   pendingReactions?: { card: Card; playerIndex: number; trigger: 'summon' | 'switch' | 'position_changed' | 'battle_destroy' | 'battle_destroyed' | 'destroyed' | 'attack_completed' | 'sent_discard' | 'hand_return'; battleAttacker?: Card; destroyedCard?: Card }[];
   fieldEffectUses?: { turn: number; counts: Record<string, number> };
   /** Triggered effects wait until the current chain and deferred action have finished. */
   pendingTriggers?: { context: CardContext; trigger: Extract<EffectTrigger, 'summon' | 'phase' | 'discard' | 'tribute' | 'battle_destroy'> }[];
-  drawProgress?: { turn: number; remaining: number };
+  drawProgress?: { turn: number; remaining: number; launchStage?: 'effects' | 'complete' };
   response?: Omit<ResponseWindow, 'timing'> & { priority: number; passes: number; timing?: ResponseTiming; ready?: boolean };
   /** Event responses wait for trigger choices and the entire resolving chain. */
   pendingResponse?: ResponseWindow;
@@ -210,7 +214,7 @@ export interface GameState {
   pendingChainTarget?: boolean;
   chain?: ChainLink[];
   resolvingChain?: { total: number; current: number; cardName: string };
-  deferredAction?: { kind: 'phase' | 'end' } | { kind: 'attack'; attackerId: string; targetId: string | 'direct'; battleStep?: boolean; blocksConditions?: boolean };
+  deferredAction?: { kind: 'phase' | 'end' } | { kind: 'attack'; attackerId: string; targetId: string | 'direct'; battleStep?: boolean; strike?: boolean; blocksConditions?: boolean };
   players: [Player, Player];
   activePlayerIndex: number;
   openingCoin?: { winnerIndex: 0 | 1; stage: 'flipping' | 'choosing'; aiOrder?: 'first' | 'second' };

@@ -18,7 +18,7 @@ export default [{
         level: 0,
         atk: 0,
         def: 0,
-        effectText: 'During either Main Phase: Special Summon up to 3 "Glass" Pawns from your hand. If you activate this effect, destroy this card during the End Phase.'
+        effectText: '(Swift): During either Main Phase: Special Summon up to 3 "Glass" Pawns from your hand. If you activate this effect, destroy this card during the End Phase.'
     },
     effect: {
         timing: 'quick',

@@ -11,7 +11,7 @@ export function SummonReverb({ events }: { events: SummonEffect[] }) {
   return <>{events.map(event => <div
     key={event.id}
     className="summon-reverb"
-    style={{ '--reverb-color': summonColor(event), '--reverb-origin': `${64 + event.slot * 152}px`,
+    style={{ '--reverb-color': summonColor(event), '--reverb-slot': event.slot,
       '--reverb-delay': `${event.fieldDelay}ms` } as CSSProperties}
     aria-hidden="true"
   >

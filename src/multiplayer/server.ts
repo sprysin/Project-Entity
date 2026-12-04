@@ -117,6 +117,7 @@ function disconnected(room: Room): Seat | null {
 function publish(room: Room, events: GameEvent[] = [], previous?: GameState) {
     room.revision++;
     const { members, mode, stage, score, rounds, revision, game, choice } = room;
+    const choicePlayerIndex = choice ? choiceSeat(choice) : undefined;
     const names: [string, string] = [members[0].name, members[1]?.name ?? 'Guest'];
     const seatView = ({ name, level, ready, duelRecord }: Member) => ({ name, level, ready, duelRecord: mode === 'draft' ? duelRecord ?? null : undefined });
     for (const seat of [0, 1] as const) {
@@ -125,7 +126,7 @@ function publish(room: Room, events: GameEvent[] = [], previous?: GameState) {
         const peer = members[1 - seat];
         const waiting = !!choice || !!game && (
             game.response?.ready || game.resolvingChain || game.pendingResponse || game.pendingChainTarget || game.attackReplay
-            || game.pendingHandSummons?.length || game.pendingVoidReturns?.length || game.pendingVoidSelections?.length
+            || game.pendingHandLimit || game.pendingHandSummons?.length || game.pendingVoidReturns?.length || game.pendingVoidSelections?.length
             || game.pendingReactions?.length || game.drawnBombs?.length || game.peekEvents?.length
         );
         const state: RoomView = {
@@ -134,7 +135,7 @@ function publish(room: Room, events: GameEvent[] = [], previous?: GameState) {
             seats: [seatView(members[0]), members[1] ? seatView(members[1]) : null],
             continued: member.continued, done: !!member.done,
             draft: member.draft && { ...member.draft, deck: member.deck ?? member.draft.deck },
-            duel: game && duelView(game, names, seat, !!waiting || !peer?.socket, choiceView(choice, seat), events, previous),
+            duel: game && duelView(game, names, seat, !!waiting || !peer?.socket, choiceView(choice, seat), events, previous, choicePlayerIndex),
         };
         send(member.socket, { type: 'state', room: state });
     }

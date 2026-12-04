@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Card } from '../../types';
+import type { ShatterSource } from '../../hooks/useAnimations';
 import { CardDetail } from '../cards/CardDetail';
 
 /** The shared in-place flip for card reveals, with optional destruction afterwards. */
@@ -8,7 +9,7 @@ export const CardReveal: React.FC<{
     revealed: boolean;
     back?: React.ReactNode;
     onDismiss?: () => void;
-    onDestroy?: (source: { rect: DOMRect; cardMarkup: string; rotated: boolean; faceDown: boolean }) => void;
+    onDestroy?: (source: ShatterSource) => void;
 }> = ({ card, revealed, back, onDismiss, onDestroy }) => {
     const faceRef = useRef<HTMLDivElement>(null);
     const callbacks = useRef({ onDismiss, onDestroy });
@@ -19,7 +20,7 @@ export const CardReveal: React.FC<{
         if (!revealed) return;
         const destroyTimer = onDestroy ? setTimeout(() => {
             const face = faceRef.current?.querySelector<HTMLElement>('.card-token');
-            if (face) callbacks.current.onDestroy?.({ rect: face.getBoundingClientRect(), cardMarkup: face.innerHTML, rotated: false, faceDown: false });
+            if (face) callbacks.current.onDestroy?.({ rect: face.getBoundingClientRect(), cardMarkup: face.innerHTML, rotation: 0, faceDown: false });
             setDestroyed(true);
         }, 1800) : undefined;
         const dismissTimer = setTimeout(() => callbacks.current.onDismiss?.(), 3100);

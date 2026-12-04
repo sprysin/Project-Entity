@@ -11,10 +11,11 @@ export type CardModule = RegisteredCard[];
 
 export class CardRegistry {
     private cards: Map<string, RegisteredCard> = new Map();
+    private sandboxCards = new Map<string, RegisteredCard>();
 
     public register(cardData: CardDefinition, effect: IEffect): void {
         const id = cardData.id;
-        if (this.cards.has(id)) {
+        if (this.cards.has(id) || this.sandboxCards.has(id)) {
             throw new Error(`Duplicate card ID: ${id}`);
         }
         if (!id.trim() || !cardData.name.trim() || !Object.values(CardType).includes(cardData.type)
@@ -34,11 +35,28 @@ export class CardRegistry {
     public get size(): number { return this.cards.size; }
 
     public getEffect(id: string): IEffect | undefined {
-        return this.cards.get(id)?.effect;
+        return (this.cards.get(id) ?? this.sandboxCards.get(id))?.effect;
     }
 
     public getCard(id: string): CardDefinition | undefined {
         return this.cards.get(id)?.cardData;
+    }
+
+    public getPrintedCard(id: string): CardDefinition | undefined {
+        return this.getCard(id) ?? this.sandboxCards.get(id)?.cardData;
+    }
+
+    /** Debug fixtures participate in a mounted duel without becoming valid deck entries. */
+    public mountSandbox(cards: CardModule): () => void {
+        const registry = new CardRegistry();
+        for (const { cardData, effect } of cards) {
+            if (this.getPrintedCard(cardData.id)) throw new Error(`Duplicate card ID: ${cardData.id}`);
+            registry.register(cardData, effect);
+        }
+        for (const [id, card] of registry.cards) this.sandboxCards.set(id, card);
+        return () => {
+            for (const id of registry.cards.keys()) this.sandboxCards.delete(id);
+        };
     }
 
     public getAllCards(): CardDefinition[] {
@@ -54,8 +72,18 @@ export function cardSubtype(card: Pick<Metadata, 'type' | 'isAttached' | 'isLing
     return card.type === CardType.PAWN ? null : card.actionSubtype ?? card.conditionSubtype ?? (card.isAttached ? 'Attach' : card.isLingering ? 'Lingering' : 'Normal');
 }
 
-export function cardTypeLabel(card: Pick<Metadata, 'type' | 'isAttached' | 'isLingering' | 'actionSubtype' | 'conditionSubtype' | 'pawnSubtype'>): string {
-    return card.type === CardType.PAWN ? `${card.pawnSubtype ? `${card.pawnSubtype}/` : ''}Pawn` : `${cardSubtype(card)} ${card.type === CardType.ACTION ? 'Action' : 'Condition'}`;
+export function pawnTypeLabelParts(card: Pick<Metadata, 'pawnSubtype' | 'pawnType'>, legacyLayout = false) {
+    const pawn = card.pawnSubtype ? `${card.pawnSubtype}${legacyLayout ? '/' : ' '}Pawn` : 'Pawn';
+    const type = card.pawnType;
+    return [pawn, type ? type[0] + type.slice(1).toLowerCase() : 'Unknown'] as const;
+}
+
+export function cardTypeLabel(card: Pick<Metadata, 'type' | 'isAttached' | 'isLingering' | 'actionSubtype' | 'conditionSubtype' | 'pawnSubtype' | 'pawnType'>, legacyLayout = false): string {
+    if (card.type === CardType.PAWN) {
+        const [pawn, type] = pawnTypeLabelParts(card, legacyLayout);
+        return legacyLayout ? `${type}/${pawn}` : `${pawn} - ${type}`;
+    }
+    return `${cardSubtype(card)} ${card.type === CardType.ACTION ? 'Action' : 'Condition'}`;
 }
 
 export function matchesCardCatalog(card: Metadata, query: string): boolean {

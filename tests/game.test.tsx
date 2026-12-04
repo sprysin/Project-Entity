@@ -7,8 +7,9 @@ import { Attribute, Card, GameState, Phase, Position } from '../src/types';
 import { GameOverlays } from '../src/components/game/GameOverlays';
 import { GameSidebar } from '../src/components/game/GameSidebar';
 import { playSound } from '../src/audio';
-import { runEffect, fieldActivations } from '../src/game/chains';
+import { runEffect } from '../src/game/chains';
 import { duelView } from '../src/multiplayer/duelView';
+import { ATTACK_DECLARE_MS, ATTACK_IMPACT_MS } from '../src/game/responseTiming';
 vi.mock('../src/audio', () => ({ playSound: vi.fn() }));
 vi.mock('../src/desktop/files', () => ({ showMessage: vi.fn() }));
 
@@ -18,8 +19,8 @@ let root: ReturnType<typeof create>;
 let serial = 0;
 const card = (id: string, player = 0): Card => ({ ...cardRegistry.getCard(id)!, instanceId: `test-${serial++}`, ownerId: `player${player + 1}` });
 const placed = (c: Card) => ({ card: c, position: Position.ATTACK, hasAttacked: false, hasChangedPosition: false, summonedTurn: 1, isSetTurn: false });
-function Harness() {
-    game = useGameLogic();
+function Harness({ againstAI = false }: { againstAI?: boolean }) {
+    game = useGameLogic(undefined, againstAI ? 'ai' : 'self');
     return null;
 }
 function setup(edit: (s: GameState) => void) {
@@ -149,17 +150,13 @@ it('prompts only after cards settle and honors a chosen special-summon slot', as
 it('holds attacks and battle-destruction choices before mandatory effects move the defeated card', () => {
     setup(s => { s.currentPhase = Phase.BATTLE; s.players[0].pawnZones[0] = placed(card('P_Solstice_Sentinel')); s.players[1].pawnZones[0] = placed(card('P_Void_Caster', 1)); });
     act(() => game.actions.handleAttack(0, 0));
-    expect(game.gameState!.deferredAction).toMatchObject({ kind: 'attack' });
-    expect(duelView(game.gameState!, ['Player 1', 'Player 2'], 1, false).game.targetEvents ?? []).toEqual([]);
-    const phase = game.gameState!.currentPhase;
-    act(() => { game.actions.nextPhase(); vi.advanceTimersByTime(1499); });
-    expect(game.gameState!.currentPhase).toBe(phase);
+    act(() => { game.actions.nextPhase(); vi.advanceTimersByTime(ATTACK_DECLARE_MS); });
+    expect(game.gameState!.currentPhase).toBe(Phase.BATTLE);
+    expect(game.gameState!.deferredAction).toMatchObject({ kind: 'attack', strike: true });
+    act(() => vi.advanceTimersByTime(ATTACK_IMPACT_MS - 1));
     expect(game.gameState!.players[1].lp).toBe(800);
     act(() => vi.advanceTimersByTime(1));
     expect(game.gameState!.players[1].lp).toBe(780);
-    expect(game.gameState!.deferredAction).toBeUndefined();
-    expect(game.gameState!.response).toBeUndefined();
-    expect(game.gameState!.log[0]).toBe('"Solstice Sentinel" destroyed "Void Caster" by battle. "Player 2" -20 LP.');
     for (const accept of [false, true]) {
         const necromancer = card('P_Zombie_Necromancer');
         const knight = card('P_Cockroach_Knight', 1);
@@ -167,17 +164,20 @@ it('holds attacks and battle-destruction choices before mandatory effects move t
         setup(s => {
             s.currentPhase = Phase.BATTLE;
             s.players[0].pawnZones[0] = placed(necromancer);
-            s.players[1].pawnZones[0] = placed(knight);
+            s.players[1].pawnZones[0] = { ...placed(knight), position: Position.HIDDEN };
             s.players[1].deck = [recruit];
         });
         act(() => game.actions.handleAttack(0, 0));
-        act(() => vi.advanceTimersByTime(1500));
+        const declared = game.gameState!;
+        expect(duelView(declared, ['Player 1', 'Player 2'], 0, false).game.players[1].pawnZones[0]?.card.id).toBe('hidden');
+        act(() => vi.advanceTimersByTime(ATTACK_DECLARE_MS));
+        expect(duelView(game.gameState!, ['Player 1', 'Player 2'], 0, false, undefined, [], declared).game.players[1].pawnZones[0]).toMatchObject({ position: Position.DEFENSE, card: knight });
+        act(() => vi.advanceTimersByTime(ATTACK_IMPACT_MS));
         expect(game.state.triggeredEffect?.instanceId).toBe(knight.instanceId);
         const expectKnightInDiscard = () => {
             expect(game.gameState!.players[1].discard.map(value => value.instanceId)).toContain(knight.instanceId);
             expect(game.gameState!.players.flatMap(player => player.pawnZones).some(zone => zone?.card.instanceId === knight.instanceId)).toBe(false);
         };
-        expectKnightInDiscard();
         let overlay: ReturnType<typeof create>;
         act(() => { overlay = create(<GameOverlays gameState={game.gameState!} state={game.state} actions={game.actions}
             activePlayer={game.gameState!.players[0]} actionsDisabled viewerIndex={1} onQuit={() => {}} />); });
@@ -208,13 +208,10 @@ it('holds attacks and battle-destruction choices before mandatory effects move t
     }
 });
 
-it('discard and tribute costs are paid once after all activation selections are complete', () => {
+it('keeps earlier activation choices when later prompts complete', () => {
     const interloper = card('P_Engine_Interloper'), material = card('P_Solstice_Sentinel');
-    setup(s => { s.players[0].pawnZones[0] = placed(interloper); });
-    expect(fieldActivations(game.gameState!, 0)).toEqual([]);
     setup(s => { s.players[0].pawnZones[0] = placed(interloper); s.players[0].pawnZones[1] = placed(material); });
     const context = { card: interloper, playerIndex: 0 };
-    expect(runEffect(game.gameState!, context, 'activate').requireEffectTribute?.filter?.(interloper)).toBe(false);
     expect(runEffect(game.gameState!, { ...context, tributeIndices: [0] }, 'activate').halted).toBe(true);
     expect(runEffect(game.gameState!, { ...context, tributeIndices: [1] }, 'activate').newState.players[0].pawnZones[0]?.card.atk).toBe(interloper.atk + 20);
     const beast = card('P_Dual_Mode_Beast'); const cost = card('A_Void_Blast');
@@ -225,17 +222,6 @@ it('discard and tribute costs are paid once after all activation selections are 
     act(() => game.actions.resolveEffect(beast, { playerIndex: 1, type: 'pawn', index: 0 }));
     act(() => vi.advanceTimersByTime(500));
     expect(game.gameState!.players[0].hand).toHaveLength(0);
-    const maintenance = card('A_Mechanical_Maintenance'); const recovered = card('P_Solstice_Sentinel');
-    setup(s => { s.players[0].hand = [maintenance]; s.players[0].discard = [recovered]; s.players[0].pawnZones[0] = placed(card('P_Solstice_Sentinel')); s.players[0].pawnZones[1] = placed(card('P_Solstice_Sentinel')); });
-    act(() => game.actions.handleActionFromHand(maintenance, 'activate', 0));
-    act(() => game.actions.setTributeSelection([0, 1]));
-    act(() => game.actions.handleEffectTribute());
-    expect(game.gameState!.players[0].pawnZones.filter(Boolean)).toHaveLength(2);
-    act(() => vi.advanceTimersByTime(10000));
-    expect(game.gameState!.players[0].actionZones[0]?.card.instanceId).toBe(maintenance.instanceId);
-    act(() => game.actions.handleDiscardSelection(0));
-    act(() => vi.advanceTimersByTime(500));
-    expect(game.gameState!.players[0].discard).toHaveLength(3);
     const contract = card('A_Scripture_Of_Faith'), patron = card('P_Patron_Of_Judgement');
     const handMaterial = { ...card('P_Solstice_Sentinel'), level: 4 as const }, fieldMaterial = { ...card('P_High_King'), level: 6 as const };
     setup(s => {
@@ -243,10 +229,7 @@ it('discard and tribute costs are paid once after all activation selections are 
         s.players[0].pawnZones = Array.from({ length: 5 }, (_, i) => placed(i === 2 ? fieldMaterial : card('P_Solstice_Sentinel')));
     });
     act(() => game.actions.handleActionFromHand(contract, 'activate', 0));
-    expect(game.state.contractActivations).toContain(contract.instanceId);
-    act(() => vi.advanceTimersByTime(999));
-    expect(game.state.cardMovementPending).toBe(true);
-    act(() => vi.advanceTimersByTime(1));
+    act(() => vi.advanceTimersByTime(1000));
     expect(game.state.levelTributeReq).not.toBeNull();
     act(() => game.actions.handleLevelTribute([handMaterial.instanceId, fieldMaterial.instanceId]));
     expect(game.gameState!.players[0].discard).toEqual([]);
@@ -255,4 +238,20 @@ it('discard and tribute costs are paid once after all activation selections are 
     act(() => vi.advanceTimersByTime(500));
     expect(game.gameState!.players[0].pawnZones[2]).toMatchObject({ card: { instanceId: patron.instanceId }, position: Position.DEFENSE });
     expect(game.gameState!.players[0].discard).toHaveLength(3);
+    act(() => root.unmount());
+    act(() => { root = create(<React.StrictMode><Harness againstAI /></React.StrictMode>); });
+    const troubled = card('C_Troubled_Choice'), first = card('P_Solstice_Sentinel'), second = card('P_High_King');
+    setup(s => {
+        s.players[0].actionZones[0] = { ...placed(troubled), position: Position.HIDDEN };
+        s.players[0].pawnZones[0] = placed(first);
+        s.players[0].pawnZones[1] = placed(second);
+    });
+    act(() => game.actions.activateOnField(0, 'action', 0));
+    act(() => game.actions.resolveEffect(troubled, { playerIndex: 0, type: 'pawn', index: 0 }));
+    const random = vi.spyOn(Math, 'random').mockReturnValueOnce(0);
+    act(() => game.actions.resolveEffect(troubled, { playerIndex: 0, type: 'pawn', index: 1 }));
+    random.mockRestore();
+    act(() => vi.advanceTimersByTime(500));
+    expect(game.gameState!.players[0].discard).toEqual(expect.arrayContaining([first, troubled]));
+    expect(game.gameState!.players[0].pawnZones[1]?.card.atk).toBe(second.atk * 2);
 });

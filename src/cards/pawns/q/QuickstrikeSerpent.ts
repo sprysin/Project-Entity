@@ -35,6 +35,6 @@ export default [
     pawnType: PawnType.AQUATIC,
     atk: 130,
     def: 80,
-    effectText: 'Once per turn you can discard 1 card; this turn, Quickstrike Serpent can do 2 attacks this battle phase.',
+    effectText: 'Once per turn you can discard 1 card; this turn, Quickstrike Serpent can do 2 attacks this Combat Phase.',
 }, effect }
 ] satisfies CardModule;

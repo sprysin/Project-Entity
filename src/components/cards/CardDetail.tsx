@@ -3,12 +3,17 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { AttributeIcon } from '../icons/AttributeIcon';
 import { ActionCardIcon } from '../icons/ActionCardIcon';
 import { Card, CardType, Attribute, PawnSubtype } from '../../types';
-import { cardSubtype, cardTypeLabel } from '../../cards/CardRegistry';
+import { cardSubtype, cardTypeLabel, pawnTypeLabelParts } from '../../cards/CardRegistry';
 import { cardRegistry } from '../../cards/CardRegistry';
 import { attributeColors } from './attributeColors';
+import { getSettings } from '../../desktop/storage';
 
 export const cardFrameClass = (card: Pick<Card, 'type' | 'pawnSubtype' | 'actionSubtype'>) =>
-    isGeneratedCard(card) ? 'card-token' : card.pawnSubtype === PawnSubtype.MERGE ? 'card-merge' : isReservePawn(card) ? 'card-vassal' : card.type === CardType.PAWN ? 'card-pawn' : card.type === CardType.ACTION ? 'card-action' : 'card-condition';
+    isGeneratedCard(card) ? 'card-token'
+        : card.pawnSubtype === PawnSubtype.FLINTLOCK ? 'card-flintlock'
+        : card.pawnSubtype === PawnSubtype.MERGE ? 'card-merge'
+        : isReservePawn(card) ? 'card-vassal'
+        : card.type === CardType.PAWN ? 'card-pawn' : card.type === CardType.ACTION ? 'card-action' : 'card-condition';
 
 // Every face is laid out at 240 × 360, then uniformly scaled to its slot.
 export const ScaledCard: React.FC<React.PropsWithChildren<{
@@ -30,7 +35,7 @@ export const ScaledCard: React.FC<React.PropsWithChildren<{
     }, [baseWidth]);
     return <div ref={element => { slot.current = element; domRef?.(element); }}
         onClick={onClick} className={`card-scale-slot ${className}`}>
-        <div className="card-scale-face" style={{ width: baseWidth, height: baseWidth * 1.5, transform: `translate(-50%, -50%) scale(${scale})` }}>
+        <div className="card-scale-face" style={{ width: baseWidth, height: baseWidth * 1.5, '--card-slot-scale': scale } as React.CSSProperties}>
             {children}
         </div>
     </div>;
@@ -126,10 +131,11 @@ interface CardDetailProps {
 export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, className = '', onClick, highlightAtk, highlightDef, showOriginalStats, legacyLayout, artworkUrl, domRef }) => {
     const currentLayout = !legacyLayout;
     const isPawn = card.type === CardType.PAWN;
+    const materials = card.mergeMaterials ?? (card.evolutionMaterial ? [card.evolutionMaterial] : []);
     const artworkSubtype = cardSubtype(card);
     const framedArtwork = artworkSubtype !== null;
     const visibleCounters = Object.entries<number>(counters ?? {}).filter(([, count]) => count > 0);
-    const originalCard = cardRegistry.getCard(card.id);
+    const originalCard = cardRegistry.getPrintedCard(card.id);
     const changedAttribute = originalCard?.attribute !== undefined && card.attribute !== originalCard.attribute;
     const attributeColor = attributeColors[card.attribute ?? Attribute.NORMAL];
     const originalPawnType = card.fieldOriginalPawnType ?? originalCard?.pawnType;
@@ -150,15 +156,17 @@ export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, c
     }} className="w-5 h-5 shrink-0 text-[14px] rounded-full flex items-center justify-center font-bold border border-current bg-black">
         <AttributeIcon attribute={card.attribute} />
     </div>;
-    const pawnType = <span className={changedPawnType ? 'text-[var(--increased-stat-color)]' : undefined}
-        aria-label={changedPawnType ? `${card.pawnType} type (changed)` : undefined}>{card.pawnType || 'Unknown'}</span>;
+    const [pawnLabel, pawnType] = pawnTypeLabelParts(card, legacyLayout);
+    const pawnTypeText = currentLayout ? pawnType : card.pawnType || 'Unknown';
+    const pawnTypeBadge = <span className={changedPawnType ? 'text-[var(--increased-stat-color)]' : undefined}
+        aria-label={changedPawnType ? `${pawnTypeText} type (changed)` : undefined}>{pawnTypeText}</span>;
 
     const typeLine = <div className="card-face-type relative z-10 shrink-0 border-b border-white/10 pb-1 mb-1 min-h-[20px] flex items-center">
         {isPawn ? (
             <div className="flex items-center space-x-1 w-full">
                 {!currentLayout && attributeBadge}
-                <span className={`text-[9px] font-orbitron text-slate-300 font-bold uppercase tracking-wider`}>
-                    {currentLayout ? '' : '['}{pawnType}/{cardTypeLabel(card)}{currentLayout ? '' : ']'}
+                <span className={`text-[9px] font-orbitron text-slate-300 font-bold tracking-wider${currentLayout ? '' : ' uppercase'}`}>
+                    {currentLayout ? <>{pawnLabel} - {pawnTypeBadge}</> : <>[{pawnTypeBadge}/{pawnLabel}]</>}
                 </span>
             </div>
         ) : (
@@ -206,7 +214,8 @@ export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, c
 
             {legacyLayout && typeLine}
 
-            <div className="card-artwork">
+            <div className={`card-artwork${!artworkUrl && getSettings().artGlow ? ' card-artwork--glow' : ''}`}
+                style={isPawn ? { '--art-attribute': attributeColor } as React.CSSProperties : undefined}>
                 {artworkUrl ? <img className="card-artwork-image" src={artworkUrl} alt="" /> : <div className={`card-artwork-symbol${framedArtwork ? ' card-artwork-symbol--framed' : ''}`} data-subtype={artworkSubtype ?? undefined} aria-hidden="true">
                     {framedArtwork && <svg className="card-artwork-subtype-frame" viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="3">
                         {artworkSubtype === 'Attach' ? <polygon points="50,4 97,94 3,94" strokeLinejoin="round" />
@@ -232,13 +241,13 @@ export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, c
 
             {currentLayout && typeLine}
 
-            {card.mergeMaterials?.length ? <div className="card-materials" aria-label={`Merge materials: ${card.mergeMaterials.join(' + ')}`}>
+            {materials.length ? <div className="card-materials" aria-label={`${card.mergeMaterials ? 'Merge materials' : 'Evolution material'}: ${materials.join(' + ')}`}>
                 {currentLayout
-                    ? card.mergeMaterials.map((name, index) => <React.Fragment key={index}>
+                    ? materials.map((name, index) => <React.Fragment key={index}>
                         {index > 0 && <span className="card-material-join">+</span>}
                         <FittedCardLabel className="card-material-name" name={name} />
                     </React.Fragment>)
-                    : card.mergeMaterials.map(name => `"${name}"`).join(' + ')}
+                    : materials.map(name => `"${name}"`).join(' + ')}
             </div> : null}
 
             {/* Body: Effect Text */}

@@ -9,7 +9,7 @@ export default [{
     cardData: {
         id: 'A_Thick_Fat', name: 'Thick Fat', type: CardType.ACTION, rarity: 'Uncommon', isAttached: true,
         level: 0, atk: 0, def: 0,
-        effectText: 'Attach to 1 face-up Beast Pawn on the field; it gains 50 DEF, then if it is in Attack Position, switch it to Defense Position. Only the attached Pawn can be targeted for an attack during the Battle Phase.'
+        effectText: 'Attach to 1 face-up Beast Pawn on the field; it gains 50 DEF, then if it is in Attack Position, switch it to Defense Position. Only the attached Pawn can be targeted for an attack during the Combat Phase.'
     },
     effect: {
         restrictsAttackTargetsToAttached: true,

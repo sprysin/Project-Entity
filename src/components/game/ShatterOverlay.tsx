@@ -6,6 +6,7 @@ const ShatteredCard = React.memo(({ effect }: { effect: ShatterEffect }) => (
     <div className="shatter-container" aria-hidden="true" style={{
         left: effect.left, top: effect.top, width: effect.width, height: effect.height,
         '--card-width': `${effect.width}px`, '--card-height': `${effect.height}px`,
+        '--card-rotation': `${effect.rotation}deg`,
     } as React.CSSProperties}>
         <div className="shatter-impact" />
         {effect.shards.map((shard, index) => (
@@ -17,7 +18,7 @@ const ShatteredCard = React.memo(({ effect }: { effect: ShatterEffect }) => (
             } as React.CSSProperties}>
                 <div className="shatter-card-copy">
                     <div
-                        className={`shatter-card-source ${effect.rotated ? 'shatter-card-source--rotated' : ''} ${effect.faceDown ? 'card-back' : ''}`}
+                        className={`shatter-card-source ${effect.rotation % 180 !== 0 ? 'shatter-card-source--sideways' : ''} ${effect.faceDown ? 'card-back' : ''}`}
                         dangerouslySetInnerHTML={{ __html: effect.cardMarkup }}
                     />
                 </div>

@@ -3,13 +3,42 @@
 use std::{
     fs::{self, File},
     net::{Ipv4Addr, SocketAddr, TcpStream},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::Mutex,
     thread,
     time::{Duration, Instant},
 };
 use tauri::{AppHandle, Manager};
+
+fn uninstaller_path() -> Option<PathBuf> {
+    if !cfg!(windows) || tauri::is_dev() {
+        return None;
+    }
+    let path = std::env::current_exe()
+        .ok()?
+        .with_file_name("uninstall.exe");
+    path.is_file().then_some(path)
+}
+
+#[tauri::command]
+fn can_uninstall() -> bool {
+    uninstaller_path().is_some()
+}
+
+#[tauri::command]
+async fn open_uninstaller() -> Result<(), String> {
+    let path = uninstaller_path()
+        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound).to_string())?;
+    let mut child = Command::new(path)
+        .spawn()
+        .map_err(|error| error.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || child.wait())
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())?;
+    Ok(())
+}
 
 #[derive(Default)]
 struct DirectMultiplayer(Mutex<Option<Child>>);
@@ -138,7 +167,11 @@ fn ensure_multiplayer_running(app: &AppHandle) -> Result<(), String> {
 fn main() {
     tauri::Builder::default()
         .manage(DirectMultiplayer::default())
-        .invoke_handler(tauri::generate_handler![start_direct_multiplayer])
+        .invoke_handler(tauri::generate_handler![
+            start_direct_multiplayer,
+            can_uninstall,
+            open_uninstaller
+        ])
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();

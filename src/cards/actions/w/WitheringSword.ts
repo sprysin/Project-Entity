@@ -15,7 +15,7 @@ const effect: IEffect = {
     ]),
     onPhaseChange: buildEffect([
         (state, { card, playerIndex }) => {
-            if (state.currentPhase !== Phase.STANDBY) return { halt: true };
+            if (state.currentPhase !== Phase.LAUNCH) return { halt: true };
             const source = state.players[playerIndex].actionZones.find(zone => zone?.card.instanceId === card.instanceId);
             const target = state.players.flatMap(player => player.pawnZones)
                 .find(zone => zone?.card.instanceId === source?.attachedToInstanceIds?.[0]);
@@ -35,6 +35,6 @@ export default [{
         level: 0,
         atk: 0,
         def: 0,
-        effectText: 'Attach to 1 face-up Pawn on the field; it gains 40 ATK. During each Standby Phase, decrease the attached Pawn\'s ATK by 20 unless it is a Warrior Pawn.'
+        effectText: 'Attach to 1 face-up Pawn on the field; it gains 40 ATK. During each Launch Phase, decrease the attached Pawn\'s ATK by 20 unless it is a Warrior Pawn.'
     }, effect
 }] satisfies CardModule;

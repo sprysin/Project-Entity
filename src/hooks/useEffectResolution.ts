@@ -226,7 +226,7 @@ export const useEffectResolution = (
                 if (selectionState.autoSelectPeekForPlayer === peekResult.requirePeekSelection!.playerIndex) {
                     const hand = peekResult.requirePeekSelection!.cards ?? gameState.players[peekResult.requirePeekSelection!.playerIndex].hand;
                     const chosenIndex = Math.floor(Math.random() * hand.length);
-                    resolveEffect(card, target, actualDiscardIndex, actualHandIndex, actualDeckIndex,
+                    resolveEffect(card, undefined, actualDiscardIndex, actualHandIndex, actualDeckIndex,
                         actualTriggerType, actualTributeIndices, actualTargets, chosenIndex);
                     return;
                 }

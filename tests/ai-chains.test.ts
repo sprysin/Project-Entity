@@ -37,7 +37,7 @@ describe('response windows and chains', () => {
                 const window = { ...game(), response: { priority, passes: 0, reason: timing, timing } };
                 expect(shouldPromptResponse('off', window)).toBe(false);
                 expect(shouldPromptResponse('on', window)).toBe(true);
-                expect(shouldPromptResponse('auto', window)).toBe(['summon', 'attack', 'activation', 'phase_exit'].includes(timing) || timing === 'turn_end' && priority === 1);
+                expect(shouldPromptResponse('auto', window)).toBe(['summon', 'attack', 'activation', 'phase_exit', 'draw'].includes(timing) || timing === 'turn_end' && priority === 1);
                 expect(shouldPromptResponse('on', { ...window, response: { ...window.response, ready: true } })).toBe(false);
                 if (timing === 'phase_exit') for (const currentPhase of Object.values(Phase)) {
                     expect(shouldPromptResponse('auto', { ...window, currentPhase })).toBe([Phase.MAIN1, Phase.BATTLE, Phase.MAIN2].includes(currentPhase));

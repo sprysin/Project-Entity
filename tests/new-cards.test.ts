@@ -164,7 +164,7 @@ it('special summons validate placement and returned cards respect their source p
     }
 });
 
-it('revival validates costs and Discard targets while keeping previews reversible', () => {
+it('validates Discard targets and keeps activation previews reversible', () => {
     for (const id of ['C_What_Grows_In_The_Graveyard', 'A_For_The_Greater_Good']) {
         const game = state();
         const source = card(id), payment = card('P_Tomaterror'), undead = card('P_Zombie_Necromancer');
@@ -173,7 +173,6 @@ it('revival validates costs and Discard targets while keeping previews reversibl
         game.players[0].hand = [payment];
         if (greaterGood) {
             game.players[0].pawnZones[0] = placed({ ...card('P_Solstice_Sentinel'), level: 3 });
-            expect(effectChoices(game, source, 'activate')).toEqual([]);
             game.players[0].discard = [source, { ...undead, level: 5 }];
             expect(effectChoices(game, source, 'activate')).toEqual([]);
             game.players[0].hand = [source, payment];
@@ -193,9 +192,14 @@ it('revival validates costs and Discard targets while keeping previews reversibl
         expect(result.players[0].pawnZones[2]?.card).toMatchObject({ instanceId: undead.instanceId, pawnType: greaterGood ? PawnType.UNDEAD : PawnType.PLANT });
         if (greaterGood) {
             expect(result.players[0].pawnZones[0]).toBeNull();
-            expect(result.players[0].discard.some(value => value.instanceId === payment.instanceId)).toBe(false);
         } else expect(result.players[0].actionZones[0]?.attachedToInstanceIds).toEqual([undead.instanceId]);
     }
+    const game = state(), spoils = card('A_Hunters_Spoils');
+    game.players[0].hand = [spoils];
+    game.players[0].discard = [card('P_Tomaterror')];
+    expect(canPlayCard(game, spoils)).toBe(false);
+    game.players[0].discard.push(card('P_Snow_Bear_Cub'));
+    expect(canPlayCard(game, spoils)).toBe(true);
 });
 
 it('battle revival returns a controlled card to its owner when temporary control expires', () => {

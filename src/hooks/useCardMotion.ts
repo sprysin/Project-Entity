@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, RefObject } from 'react';
-import { Card, CardType, GameState, Position } from '../types';
+import { Card, GameState, Position } from '../types';
+import { fieldCardRotation } from '../components/game/fieldCardRotation';
 import { playSound } from '../audio';
 import type { ShatterSource } from './useAnimations';
 import { isContract } from '../game/cardHelpers';
@@ -10,7 +11,9 @@ export const CONTRACT_ACTIVATION_MS = 1000;
 export const MERGE_SUMMON_MS = 2600;
 export const MERGE_CONVERGENCE_MS = MERGE_SUMMON_MS * .8;
 export const SUMMON_REVEAL_MS = 1550;
-const SUMMON_REVEAL_DELAY = { pawn: 620, vassal: VASSAL_IMPACT_MS + 340, merge: 440 };
+export const EVOLUTION_MS = 2000;
+// Leave room for the field ripple and for Pawns that travel through a waypoint.
+const SUMMON_REVEAL_DELAY = { pawn: 1600, vassal: VASSAL_IMPACT_MS + 1200, merge: 1200 };
 
 export type SummonEffect = {
     id: number;
@@ -22,6 +25,8 @@ export type SummonEffect = {
     revealDelay: number;
 };
 
+export type EvolutionEffect = { cardId: string; material: Card };
+
 type Location = { key: string; card: Card; hidden: boolean; rotation: number; rect?: DOMRect; shatter?: ShatterSource; attached?: boolean };
 export type CardMotion = { id: string; card: Card; hidden: boolean; from: DOMRect; to: DOMRect; rotation: number; fromRotation: number; delay?: number; duration?: number; activation?: boolean; deckFlipDelay?: number; mergeMaterial?: boolean };
 
@@ -30,11 +35,12 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
     const previous = useRef<Map<string, Location>>(new Map());
     const playedSources = useRef<Record<string, string> | undefined>(undefined);
     const previousGame = useRef<GameState | null>(null);
-    const waypoints = useRef(new Map<string, { key: string; rect: DOMRect }>());
+    const waypoints = useRef(new Map<string, { key: string; rect: DOMRect; rotation: number }>());
     const activated = useRef(new Set<string>());
     const [motions, setMotions] = useState<CardMotion[]>([]);
     const [landings, setLandings] = useState<Animation[]>([]);
     const [summons, setSummons] = useState<SummonEffect[]>([]);
+    const [evolutions, setEvolutions] = useState<EvolutionEffect[]>([]);
     const summonSerial = useRef(0);
     const revealEndsAt = useRef(0);
     const presentedSummons = useRef(new Set<string>());
@@ -65,6 +71,7 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
             revealEndsAt.current = 0;
             presentedSummons.current.clear();
             setSummons(current => current.length ? [] : current);
+            setEvolutions(current => current.length ? [] : current);
         }
         if (!game) return;
         if (previousGame.current?.turnNumber !== game.turnNumber) presentedSummons.current.clear();
@@ -79,19 +86,26 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
                 card, key, hidden, rotation, rect: measured.get(key), attached,
                 shatter: face ? {
                     rect: face.getBoundingClientRect(), cardMarkup: face.innerHTML,
-                    rotated: face.classList.contains('rotate-90'), faceDown: face.classList.contains('card-back')
+                    rotation: Number(face.dataset?.cardRotation ?? 0), faceDown: face.classList.contains('card-back')
                 } : undefined
             });
         };
         game.players.forEach((p, pi) => {
-            p.hand.forEach((c, i) => add(c, `${pi}-hand-${i}`, pi !== (viewerIndex ?? game.activePlayerIndex)));
+            p.hand.forEach((card, i) => {
+                const key = `${pi}-hand-${i}`;
+                const opposing = refs.current.get(key)?.dataset?.opposingSide === 'true';
+                add(card, key, pi !== (viewerIndex ?? game.activePlayerIndex),
+                    fieldCardRotation({ card, position: Position.ATTACK }, opposing));
+            });
             p.deck.forEach(c => add(c, `deck-${pi}`, true));
             p.reserve.forEach(c => add(c, `reserve-${pi}`, true));
             p.discard.forEach(c => add(c, `discard-${pi}`));
             p.void.forEach(c => add(c, `void-${pi}`));
             (['pawn', 'action'] as const).forEach(type => p[type === 'pawn' ? 'pawnZones' : 'actionZones'].forEach((z, i) => {
-                if (z) add(z.card, `${pi}-${type}-${i}`, z.position === Position.HIDDEN,
-                    z.position === Position.DEFENSE || (z.position === Position.HIDDEN && z.card.type === CardType.PAWN) ? 90 : 0, !!z.attachedToInstanceIds?.length);
+                if (!z) return;
+                const key = `${pi}-${type}-${i}`;
+                const opposing = refs.current.get(key)?.dataset?.opposingSide === 'true';
+                add(z.card, key, z.position === Position.HIDDEN, fieldCardRotation(z, opposing), !!z.attachedToInstanceIds?.length);
             }));
         });
         game.landStack?.forEach(zone => add(zone.card, 'land'));
@@ -109,10 +123,24 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
         const reducedMotion = typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         const pawns = new Map(game.players.flatMap((player, playerIndex) => player.pawnZones.flatMap((zone, slot) =>
             zone ? [[zone.card.instanceId, { zone, playerIndex, slot }] as const] : [])));
+        const evolvingIds = new Set<string>();
+        for (const [id, { zone, playerIndex, slot }] of pawns) {
+            const origin = zone.summonOrigin;
+            if (origin?.type !== 'evolution') continue;
+            const material = previous.current.get(origin.materialId);
+            if (material?.key !== `${playerIndex}-pawn-${slot}`) continue;
+            evolvingIds.add(id);
+            evolvingIds.add(origin.materialId);
+            if (reducedMotion || !material.rect) continue;
+            const event = { cardId: id, material: material.card };
+            setEvolutions(current => [...current, event]);
+            schedule(() => playSound('high-effect'), 220);
+            schedule(() => setEvolutions(current => current.filter(item => item !== event)), EVOLUTION_MS);
+        }
         const featuredSummons = new Set<string>();
         if (previousGame.current) for (const [id, { zone, playerIndex }] of pawns) {
             const sourceKey = sources?.[id] ?? sourceFor(id)?.key ?? '';
-            if (zone.position === Position.HIDDEN || zone.summonedTurn !== game.turnNumber || /^\d+-pawn-\d+$/.test(sourceKey)) continue;
+            if (zone.summonOrigin?.type === 'evolution' || zone.position === Position.HIDDEN || zone.summonedTurn !== game.turnNumber || /^\d+-pawn-\d+$/.test(sourceKey)) continue;
 
             // A face-up level 8–10 Pawn played from hand requires tributes.
             const highLevel = zone.card.level >= 8 && zone.card.level <= 10;
@@ -184,8 +212,10 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
             }
         }
         const destroyed = new Set((game.destroyedCardIds ?? []).slice(previousGame.current?.destroyedCardIds?.length ?? 0));
+        const strike = previousGame.current?.deferredAction;
         const pileDepartures = new Map<string, number>();
         next.forEach((dest, id) => {
+            if (evolvingIds.has(id)) return;
             const src = sourceFor(id);
             const pawn = pawns.get(id);
             const origin = pawn?.zone.summonOrigin?.type;
@@ -199,7 +229,7 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
                 else playSound(featured && origin ? 'high-effect' : 'toggle');
 
                 if (featured) {
-                    const kind = origin ?? 'pawn';
+                    const kind = origin === 'vassal' || origin === 'merge' ? origin : 'pawn';
                     const fieldDelay = reducedMotion ? 0 : merge ? MERGE_CONVERGENCE_MS : kind === 'vassal' ? VASSAL_IMPACT_MS : 0;
                     const leadIn = reducedMotion ? 140 : (kind === 'merge' ? fieldDelay : 0) + SUMMON_REVEAL_DELAY[kind];
                     const now = performance.now();
@@ -231,21 +261,23 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
             }
             if (!src.rect || !dest.rect) return;
             const recordedStop = waypoints.current.get(id);
-            const waypoint = recordedStop?.key !== dest.key ? recordedStop?.rect : undefined;
+            const waypoint = recordedStop?.key !== dest.key ? recordedStop : undefined;
             const activation = (activated.current.has(id) || !!motionSources && newActivations.has(id)) && !isContract(dest.card);
             const token = `${id}-${performance.now()}`;
             // Merge materials supply the travel; the arriving Pawn uses only its landing reveal.
             if (waypoint && !merge) {
                 batch.push({
-                    id: `${token}-field`, card: dest.card, hidden: false, from: src.rect, to: waypoint,
-                    rotation: 0, fromRotation: src.rotation, duration: 650, activation
+                    id: `${token}-field`, card: dest.card, hidden: false, from: src.rect, to: waypoint.rect,
+                    rotation: waypoint.rotation, fromRotation: src.rotation, duration: 650, activation
                 });
                 batch.push({
-                    id: token, card: dest.card, hidden: dest.hidden, from: waypoint, to: dest.rect,
-                    rotation: dest.rotation, fromRotation: 0, delay: 650
+                    id: token, card: dest.card, hidden: dest.hidden, from: waypoint.rect, to: dest.rect,
+                    rotation: dest.rotation, fromRotation: waypoint.rotation, delay: 650
                 });
             } else if (!merge) {
-                let delay = 0;
+                // Let the impact read before the defeated card travels to its pile.
+                let delay = strike?.kind === 'attack' && strike.strike && (id === strike.attackerId || id === strike.targetId)
+                    && /-pawn-/.test(src.key) && /^discard-/.test(dest.key) ? 240 : 0;
                 if (/^(deck|reserve|discard|void)-\d+$/.test(src.key) && /^(deck|reserve|discard|void)-\d+$/.test(dest.key)) {
                     const route = `${src.key}:${dest.key}`;
                     delay = pileDepartures.get(route) ?? 0;
@@ -295,14 +327,18 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
     return {
         motions,
         summons,
+        evolutions,
         contractActivations,
         // Keep decision controls quiet until card travel and summon presentations finish.
-        isMoving: motions.length > 0 || landings.length > 0 || contractActivations.length > 0 || summons.length > 0,
+        isMoving: motions.length > 0 || landings.length > 0 || contractActivations.length > 0 || summons.length > 0 || evolutions.length > 0,
         // Preserve temporary field stops that React batches away during instant effects.
         recordMovement: (_source: string, target: string, _type: 'discard' | 'void' | 'retrieve', card?: Card) => {
             if (!card) return;
-            const rect = refs.current.get(target)?.getBoundingClientRect();
-            if (rect) waypoints.current.set(card.instanceId, { key: target, rect });
+            const zone = refs.current.get(target);
+            if (zone) waypoints.current.set(card.instanceId, {
+                key: target, rect: zone.getBoundingClientRect(),
+                rotation: fieldCardRotation({ card, position: Position.ATTACK }, zone.dataset?.opposingSide === 'true')
+            });
         },
         recordActivation: (card: Card) => {
             activated.current.add(card.instanceId);

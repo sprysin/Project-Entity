@@ -1,0 +1,31 @@
+.beta-duel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+
+.beta-duel-heading {
+  padding-bottom: 0;
+}
+
+.beta-duel-heading > header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.beta-duel-frame {
+  contain: size;
+  overflow: hidden;
+}
+
+.beta-duel-stage {
+  display: flex;
+  position: relative;
+  contain: layout;
+  width: 2048px;
+  height: 1152px;
+  margin-inline: auto;
+  zoom: var(--beta-duel-scale, .7);
+}

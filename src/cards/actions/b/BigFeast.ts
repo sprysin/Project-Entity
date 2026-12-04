@@ -18,7 +18,7 @@ export default [{
         level: 0,
         atk: 0,
         def: 0,
-        effectText: 'Target 1 Beast, Primal, or Warrior Pawn on the field; its ATK and DEF are doubled. This Pawn cannot attack and is sent to the Discard during your next Standby Phase.'
+        effectText: 'Target 1 Beast, Primal, or Warrior Pawn on the field; its ATK and DEF are doubled. This Pawn cannot attack and is sent to the Discard during your next Launch Phase.'
     }, effect: {
         preventsAttachedPawnAttacks: true,
         canActivate: Condition.PawnMatchesFilter('both', zone => zone.position !== Position.HIDDEN && eligible(zone.card) && canTargetWithEffect(zone.card)),
@@ -35,7 +35,7 @@ export default [{
         onPhaseChange: buildEffect([
             (state, context) => {
                 const source = sourceZone(state, context);
-                if (state.currentPhase !== Phase.STANDBY || state.activePlayerIndex !== context.playerIndex
+                if (state.currentPhase !== Phase.LAUNCH || state.activePlayerIndex !== context.playerIndex
                     || source?.attachedDueTurn === undefined || state.turnNumber < source.attachedDueTurn) return { halt: true };
                 const index = state.players.findIndex(player => player.pawnZones.some(zone => zone && source.attachedToInstanceIds?.includes(zone.card.instanceId)));
                 if (index < 0) return { halt: true };

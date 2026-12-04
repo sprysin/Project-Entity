@@ -1,6 +1,5 @@
 import { Card, CardType, PawnType, Position } from '../../../types';
 import { buildEffect } from '../../engine/Builder';
-import { Cost } from '../../engine/Costs';
 import { Effect } from '../../engine/Effects';
 import { Condition, Require } from '../../engine/Requirements';
 import { sourceZone } from '../../../game/field';
@@ -18,16 +17,14 @@ export default [{
         level: 0,
         atk: 0,
         def: 0,
-        effectText: 'Once per turn: discard 1 card, target 1 face-up Primal or Plant Pawn on either field; send it to the Discard pile then put 1 Oven Counter on this card.'
+        effectText: 'Once per turn: target 1 face-up Primal or Plant Pawn on either field; send it to the Discard pile then put 1 Oven Counter on this card.'
     },
     effect: {
         canActivate: (state, context) => !sourceZone(state, context) || Condition.SoftOncePerTurn()(state, context)
-            && state.players[context.playerIndex].hand.length > 0
             && Condition.PawnMatchesFilter('both', zone => zone.position !== Position.HIDDEN && duelType(zone.card))(state, context),
         onFieldActivate: buildEffect([
             Effect.RequireFaceUpSource(),
             Effect.SetSoftOncePerTurn(),
-            Cost.DiscardCardFilter(),
             Require.Target('pawn', 'faceup', 'both', 0, duelType),
             Effect.SendTargetToDiscard(0, Effect.ModulateCounter('Oven Counters', 1))
         ])

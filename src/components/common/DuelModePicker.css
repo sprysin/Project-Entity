@@ -15,7 +15,7 @@
 .mode-pack-line__item .pack-art { width: 230px; height: 410px; overflow: visible; }
 .mode-pack-line__item .pack-art__halo { display: none; }
 .mode-pack-line__item .pack-art__floor { bottom: 12px; height: 10px; width: 180px; filter: blur(18px); opacity: .22; }
-.mode-pack-line__item .pack-art__wrapper { transform: rotate(-6deg) rotateY(-18deg); box-shadow: 16px 24px 28px #000b, inset -7px 0 12px #0009, inset 3px 0 5px #ffffff30; }
+.mode-pack-line__item .pack-art__wrapper { transform: rotate(-6deg) rotateY(-18deg); }
 .mode-pack-line__item:nth-child(even) .pack-art__wrapper { transform: rotate(5deg) rotateY(-18deg); }
 .duel-mode:hover .mode-pack-orbit, .duel-mode:focus-visible .mode-pack-orbit { animation-play-state: paused; }
 .mode-tower-art { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 12px; height: 320px; width: 100%; color: var(--ui-silver); margin-block: auto; pointer-events: none; }

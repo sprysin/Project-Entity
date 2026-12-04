@@ -2,9 +2,11 @@ import { cardRegistry } from '../cards/CardRegistry';
 import { createRuntimeDeck, createRuntimeReserve, type SavedDeck } from '../decks';
 import { autoPass, effectChoices, effectOption, fieldActivations, handActivations, resolveChainStep, startPendingResponse, startPendingTriggers, type EffectOption } from '../game/chains';
 import { isMandatoryReaction } from '../game/cardHelpers';
+import { launchStep } from '../game/phases';
 import { isAwaitingDecision } from '../game/decisions';
 import { applyCommand, applySystemCommand, createGame, type Transition } from '../game/engine';
 import { isLand } from '../game/field';
+import { attackStep } from '../game/responseTiming';
 import { Phase, type CardContext, type EffectTrigger, type GameState } from '../types';
 import type { EffectChoiceView, OnlineCommand, Seat } from './protocol';
 
@@ -67,7 +69,7 @@ export function beginEffect(state: GameState, seat: Seat, cardId: string): Effec
 }
 
 export function playCommand(state: GameState, seat: Seat, command: OnlineCommand): EffectDecision {
-    if ((command.type === 'phase' || command.type === 'end') && [Phase.DRAW, Phase.STANDBY, Phase.END].includes(state.currentPhase)
+    if ((command.type === 'phase' || command.type === 'end') && [Phase.LAUNCH, Phase.END].includes(state.currentPhase)
         || state.peekEvents?.length || state.pendingChainTarget || state.resolvingChain || state.response?.ready
         || state.pendingResponse && !state.response && !state.pendingReactions?.length && !state.pendingHandSummons?.length
             && !state.pendingVoidReturns?.length && !state.pendingVoidSelections?.length
@@ -104,13 +106,19 @@ export function nextDuelStep(state: GameState): { delay: number; run: () => Effe
     }
     if (state.resolvingChain) return step(450, () => resolveChainStep(state));
     if (state.response) {
-        if (state.response.ready && state.deferredAction) return {
-            delay: state.deferredAction.kind === 'attack' && !state.deferredAction.battleStep ? 1500 : 80,
-            run: () => ({ transition: applySystemCommand(state, { type: 'completeDeferred' }) }),
-        };
+        if (state.response.ready && state.deferredAction) {
+            const action = state.deferredAction;
+            const command = action.kind === 'attack' ? attackStep(action) : { type: 'completeDeferred' as const, delay: 80 };
+            return {
+                delay: command.delay,
+                run: () => ({ transition: applySystemCommand(state, command) }),
+            };
+        }
         if (!state.response.ready && !fieldActivations(state, state.response.priority, true).length) return step(80, () => autoPass(state));
         return;
     }
+    const launch = launchStep(state);
+    if (launch?.type === 'draw') return { delay: launch.delay, run: () => ({ transition: applySystemCommand(state, launch) }) };
     const reaction = state.pendingReactions?.[0];
     if (reaction) {
         if (!effectChoices(state, reaction.card, reaction.trigger, 1).length) {
@@ -121,12 +129,11 @@ export function nextDuelStep(state: GameState): { delay: number; run: () => Effe
     }
     if (isAwaitingDecision(state)) return;
     if (state.pendingTriggers?.length) return step(80, () => startPendingTriggers(state));
+    if (launch) return { delay: launch.delay, run: () => ({ transition: launch.type === 'phase'
+        ? applyCommand(state, state.activePlayerIndex, { type: 'phase' }) : applySystemCommand(state, launch) }) };
     if (state.pendingResponse) return step(380, () => startPendingResponse(state));
-    if (state.currentPhase === Phase.DRAW && (state.drawProgress?.turn !== state.turnNumber || state.drawProgress.remaining > 0)) {
-        return { delay: 300, run: () => ({ transition: applySystemCommand(state, { type: 'draw' }) }) };
-    }
-    if ([Phase.DRAW, Phase.STANDBY, Phase.END].includes(state.currentPhase)) {
-        return { delay: state.currentPhase === Phase.DRAW ? 500 : 900,
+    if (state.currentPhase === Phase.END) {
+        return { delay: 900,
             run: () => ({ transition: applyCommand(state, state.activePlayerIndex, { type: 'phase' }) }) };
     }
 }

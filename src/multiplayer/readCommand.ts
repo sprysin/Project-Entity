@@ -24,6 +24,10 @@ export function readCommand(value: unknown): OnlineCommand | undefined {
         case 'position': return slot(index) ? { type, index } : undefined;
         case 'cancelEffect': return shortId(cardId) ? { type, cardId } : undefined;
         case 'placeVoidReturn': return shortId(cardId) && slot(destination) ? { type, cardId, slot: destination } : undefined;
+        case 'resolveHandLimit': {
+            const { cardIds } = command;
+            return Array.isArray(cardIds) && cardIds.length <= 200 && cardIds.every(shortId) ? { type, cardIds } : undefined;
+        }
         case 'voidSelection': return shortId(cardId) && shortId(sourceId) ? { type, cardId, sourceId } : undefined;
         case 'declineHandSummon': return shortId(sourceId) ? { type, sourceId } : undefined;
         case 'confirmHandSummon': return shortId(cardId) && shortId(sourceId) && slot(destination) && position(command.position)

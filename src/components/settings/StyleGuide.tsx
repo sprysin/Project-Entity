@@ -378,7 +378,7 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
               </div>
               <h3>When building a new screen</h3>
               <p className="style-guide__note">Reuse the closest component shown in this guide before adding a new one. Compare duel elements against the field and menu elements against the account screen. Check the result with keyboard navigation and long text, including disabled states.</p>
-              <p className="style-guide__source">Visual references: common/PageChrome.css · hub/Home.css · settings/Settings.css · styles/global.css · styles/game.css. Component examples in this guide remain the implementation reference.</p>
+              <p className="style-guide__source">Visual references: common/PageChrome.css · hub/Home.css · settings/Settings.css · styles/global.css · styles/DuelBoard.css · styles/DuelOverlays.css. Component examples in this guide remain the implementation reference.</p>
             </GuideSection>
 
             <GuideSection title="Typography" active={activeSection === 'Typography'}>
@@ -441,7 +441,7 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
                 <button type="button" className="deck-secondary style-guide__artwork-button"
                   aria-label={`Add a temp card artwork: ${card.name}`} onClick={() => chooseArtwork(card.id)}>Add a temp card artwork</button>
               </div>)}</div>
-              {activeSection === 'Current Cards' && <p className="style-guide__source">cards/CardDetail.tsx · cards/CardPreview.tsx · styles/game.css. Use Card color test in Settings to experiment with frame colors.</p>}
+              {activeSection === 'Current Cards' && <p className="style-guide__source">cards/CardDetail.tsx · cards/CardPreview.tsx · styles/CardRendering.css. Use Card color test in Settings to experiment with frame colors.</p>}
             </GuideSection>}
 
             <GuideSection title="Game UI" active={activeSection === 'Game UI'} description="Player identity, life points, tribute progress, context actions, and the app’s icon vocabulary.">
@@ -449,10 +449,10 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
               <div className="style-guide__button-row"><code>Tribute progress · 3 / 5</code><LevelDiamonds required={5} selected={3} /></div>
               <div className="style-guide__context"><ContextMenu title="Card actions"><ContextMenuButton label="Activate" tone="gold" onClick={() => setFeedback('Context action selected.')} /><ContextMenuButton label="Set" onClick={() => setFeedback('Set example selected.')} /><ContextMenuButton label="Unavailable" disabled onClick={() => { }} /></ContextMenu></div>
               <div className="style-guide__icons">
-                <span><ActionCardIcon />Action</span><span><LandCardIcon />Land</span><span><AttributeIcon attribute={Attribute.NORMAL} />Normal</span><span><AttributeIcon attribute={Attribute.DARK} />Dark</span><span><AttributeIcon attribute={Attribute.LIGHT} />Light</span><span><AttributeIcon attribute={Attribute.EARTH} />Earth</span><span><AttributeIcon attribute={Attribute.AIR} />Air</span><span><ProfileAvatar image={null} />Profile</span>
+                <span><ActionCardIcon />Action</span><span><LandCardIcon />Land</span><span><AttributeIcon attribute={Attribute.NORMAL} />Normal</span><span><AttributeIcon attribute={Attribute.DARK} />Dark</span><span><AttributeIcon attribute={Attribute.LIGHT} />Light</span><span><AttributeIcon attribute={Attribute.EARTH} />Earth</span><span><AttributeIcon attribute={Attribute.AIR} />Air</span><span><AttributeIcon attribute={Attribute.WATER} />Water</span><span><AttributeIcon attribute={Attribute.FIRE} />Fire</span><span><AttributeIcon attribute={Attribute.ELECTRIC} />Electric</span><span><ProfileAvatar image={null} />Profile</span>
                 {['gear', 'magnifying-glass', 'layer-group', 'plus', 'trash', 'xmark', 'arrow-left', 'power-off'].map(icon => <span key={icon}><i className={`fa-solid fa-${icon}`} aria-hidden="true" />{icon}</span>)}
               </div>
-              <p className="style-guide__source">game/HealthHud.tsx · game/LevelDiamonds.tsx · game/ContextMenu.tsx · icons/ · Font Awesome Solid</p>
+              <p className="style-guide__source">game/HealthHud.tsx · game/LevelDiamonds.tsx · game/ContextMenu.tsx · styles/DuelBoard.css · game/GameView.css · icons/ · Font Awesome Solid</p>
             </GuideSection>
             <GuideSection title="Summon Animations" active={activeSection === 'Summon Animations'}>
               <SummonAnimationExamples />

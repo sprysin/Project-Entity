@@ -2,20 +2,35 @@ import { GameState, Phase, Player, Position } from '../types';
 import { checkVictory } from './finishEffect';
 import { cardRegistry } from '../cards/CardRegistry';
 import { destroyFieldCard } from './attachments';
+import { offerDirectAttackEvolution } from './evolutionSummons';
 import { battleAttack, fieldStats, canPawnAttack, canAttackDirectly, canTargetForAttack, spendCancelledAttack } from './cardHelpers';
 
 const quote = (value: string) => `"${value}"`;
 const lpLoss = (player: Player, amount: number) => `${quote(player.name)} -${amount} LP.`;
 
+/** The defender becomes public at the strike, before combat commits its position and reactions. */
+export function battleReveal(state: GameState) {
+    const action = state.deferredAction;
+    if (action?.kind !== 'attack' || !action.strike || action.targetId === 'direct') return;
+    return state.players[1 - state.activePlayerIndex].pawnZones.find(zone =>
+        zone?.card.instanceId === action.targetId && zone.position === Position.HIDDEN);
+}
+
+/** Resolve the attacking Pawn against the rules used at impact. */
+export function combatAttacker(gameState: GameState, attackerIndex: number) {
+    if (!gameState || gameState.winner || gameState.currentPhase !== Phase.BATTLE || gameState.turnNumber === 1) return;
+    const attacker = gameState.players[gameState.activePlayerIndex].pawnZones[attackerIndex];
+    if (!attacker || attacker.position !== Position.ATTACK) return;
+    if (attacker.attacksRemaining !== undefined ? attacker.attacksRemaining <= 0 : attacker.hasAttacked) return;
+    if (canPawnAttack(gameState, gameState.activePlayerIndex, attacker)) return attacker;
+}
+
 /** Resolve already-authorized combat. No timers, DOM access, or animation callbacks. */
 export function resolveCombat(gameState: GameState, attackerIndex: number, targetIndex: number | 'direct'): GameState {
-    if (!gameState || gameState.winner || gameState.currentPhase !== Phase.BATTLE || gameState.turnNumber === 1) return gameState;
+    const attacker = combatAttacker(gameState, attackerIndex);
+    if (!attacker) return gameState;
     const activeIndex = gameState.activePlayerIndex;
-    const opponentIndex = (activeIndex + 1) % 2;
-    const attacker = gameState.players[activeIndex].pawnZones[attackerIndex];
-    if (!attacker || attacker.position !== Position.ATTACK) return gameState;
-    if (attacker.attacksRemaining !== undefined ? attacker.attacksRemaining <= 0 : attacker.hasAttacked) return gameState;
-    if (!canPawnAttack(gameState, activeIndex, attacker)) return gameState;
+    const opponentIndex = 1 - activeIndex;
     if (targetIndex === 'direct' && !canAttackDirectly(gameState, activeIndex, attacker.card)) return gameState;
     if (targetIndex !== 'direct') {
         const target = gameState.players[opponentIndex].pawnZones[targetIndex];
@@ -146,6 +161,7 @@ export function resolveCombat(gameState: GameState, attackerIndex: number, targe
     if (cardRegistry.getEffect(attackingPawn.card.id)?.onAttackCompleted) {
         next.pendingReactions = [...(next.pendingReactions ?? []), { card: attackingPawn.card, playerIndex: activeIndex, trigger: 'attack_completed' }];
     }
+    if (targetIndex === 'direct' && placedAttacker) offerDirectAttackEvolution(next, activeIndex, placedAttacker.card);
     if (revealedSwitch) next.pendingReactions = [...(next.pendingReactions ?? []), { card: revealedSwitch, playerIndex: opponentIndex, trigger: 'switch' }];
     return checkVictory(next);
 

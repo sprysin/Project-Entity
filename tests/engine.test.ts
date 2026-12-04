@@ -32,6 +32,7 @@ function settle(state: GameState): GameState {
         else if (state.response && !state.response.ready) state = passPriority(state);
         else if (state.response?.ready) state = applySystemCommand(state, { type: 'completeDeferred' }).state;
         else if (state.pendingResponse) state = startPendingResponse(state);
+        else if (state.currentPhase === Phase.LAUNCH) state = applySystemCommand(state, { type: 'launchEffects' }).state;
         if (state === before) break;
     }
     return state;
@@ -50,7 +51,7 @@ it('runs opening turns, summons, and a winning attack with no React or timers', 
         expect(chosen.openingCoin).toBeUndefined();
         expect(chosen.activePlayerIndex).toBe(order === 'first' ? winnerIndex : 1 - winnerIndex);
         expect(command(chosen, { type: 'chooseTurnOrder', order }, winnerIndex)).toBe(chosen);
-        const main = nextPhase(nextPhase(applySystemCommand(chosen, { type: 'draw' }).state));
+        const main = nextPhase(applySystemCommand(chosen, { type: 'draw' }).state);
         expect(main.players[chosen.activePlayerIndex].hand).toHaveLength(5);
         expect(nextPhase(main).currentPhase).toBe(Phase.END);
         expect(nextPhase(nextPhase(main)).activePlayerIndex).toBe(1 - chosen.activePlayerIndex);
@@ -58,7 +59,6 @@ it('runs opening turns, summons, and a winning attack with no React or timers', 
     let state = freeze(game());
     expect(state.players[0].hand).toHaveLength(5);
     state = applySystemCommand(state, { type: 'draw' }).state;
-    state = nextPhase(state);
     state = nextPhase(state);
     state = command(state, { type: 'summon', cardId: state.players[0].hand[0].instanceId, hidden: false, slot: 0 });
     state = nextPhase(state);
@@ -69,12 +69,11 @@ it('runs opening turns, summons, and a winning attack with no React or timers', 
     state = applySystemCommand(state, { type: 'draw' }).state;
     expect(state.players[1].hand).toHaveLength(6);
     state = nextPhase(state);
-    state = nextPhase(state);
     state = command(state, { type: 'end' });
     state = settle(state);
     state = nextPhase(state);
     state = applySystemCommand(state, { type: 'draw' }).state;
-    state = nextPhase(nextPhase(state));
+    state = nextPhase(state);
     state = nextPhase(state);
     expect(state.currentPhase).toBe(Phase.BATTLE);
     state = { ...state, players: [state.players[0], { ...state.players[1], lp: 1 }] };

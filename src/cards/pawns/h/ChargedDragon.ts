@@ -17,16 +17,18 @@ const effect: IEffect = {
 };
 
 export default [
-{ cardData: {
-    id: 'P_High_Voltage_Charged_Dragon',
-    name: 'High Voltage - Charged Dragon',
-    type: CardType.PAWN,
-    rarity: 'Legendary',
-    level: 10,
-    attribute: Attribute.ELECTRIC,
-    pawnType: PawnType.DRAGON,
-    atk: 250,
-    def: 190,
-    effectText: 'ON FIELD: Discard 1 card; this card gains 10 ATK.',
-}, effect }
+    {
+        cardData: {
+            id: 'P_High_Voltage_Charged_Dragon',
+            name: 'High Voltage - Charged Dragon',
+            type: CardType.PAWN,
+            rarity: 'Legendary',
+            level: 10,
+            attribute: Attribute.ELECTRIC,
+            pawnType: PawnType.DRAGON,
+            atk: 250,
+            def: 190,
+            effectText: 'ON FIELD: Discard 1 card; this card gains 10 ATK until the end of the turn.',
+        }, effect
+    }
 ] satisfies CardModule;

@@ -273,7 +273,7 @@ export function handActivations(state: GameState, playerIndex: number): { card: 
 export function fieldActivations(state: GameState, playerIndex: number, responding = false): Activation[] {
     if (isDrawingForTurn(state)) return [];
     if (state.pendingActivation) return [];
-    if (state.winner || state.attackReplay || state.resolvingChain || state.pendingVoidReturns?.length || state.pendingVoidSelections?.length) return [];
+    if (state.winner || state.pendingHandLimit || state.attackReplay || state.resolvingChain || state.pendingVoidReturns?.length || state.pendingVoidSelections?.length) return [];
     const main = state.activePlayerIndex === playerIndex && [Phase.MAIN1, Phase.MAIN2].includes(state.currentPhase);
     const pending = new Set(state.chain?.map(link => link.context.card.instanceId));
     return fieldEntries(state).filter(entry => entry.target.type === 'land' || entry.target.playerIndex === playerIndex).flatMap(({ zone, target: { type, index } }) => {
@@ -416,7 +416,7 @@ export function resolveChain(state: GameState, chooseTargets?: (state: GameState
 
 /** Automatic triggers form a new chain; they never interrupt cost payment or combat. */
 export function startPendingTriggers(state: GameState): GameState {
-    if (isDrawingForTurn(state)) return state;
+    if (isDrawingForTurn(state) || state.drawnBombs?.length) return state;
     if (state.pendingActivation) return state;
     if (!state.pendingTriggers?.length || state.pendingReactions?.length || state.chain?.length || state.response || state.deferredAction
         || state.winner || state.pendingVoidReturns?.length || state.pendingVoidSelections?.length) return state;
@@ -541,7 +541,7 @@ export function openResponse(state: GameState, action: NonNullable<GameState['de
 
 /** Detect events from committed board changes, including summons performed by any card. */
 export function queueEventResponses(before: GameState, after: GameState): GameState {
-    if (before === after || after.winner) return after;
+    if (before === after || after.winner || after.pendingHandLimit) return after;
     refreshFieldTypes(after);
     const destructions = after.fieldDestructionEvents?.slice(before.fieldDestructionEvents?.length ?? 0);
     if (destructions?.length) after = { ...after, pendingResponse: {
@@ -581,7 +581,7 @@ export function queueEventResponses(before: GameState, after: GameState): GameSt
         return { ...queuePositionReactions(before, after), pendingResponse: { fieldDestructions: after.pendingResponse?.fieldDestructions, timing: 'summon', reason: summoned.map(entry => entry.card.name).join(', ') + ' summoned' } };
     }
     if (before.currentPhase !== after.currentPhase || before.turnNumber !== after.turnNumber) {
-        if (after.currentPhase === Phase.DRAW) return { ...after, pendingResponse: undefined };
+        if (after.currentPhase === Phase.LAUNCH) return { ...after, pendingResponse: undefined };
         return { ...queuePositionReactions(before, after), pendingResponse: { fieldDestructions: after.pendingResponse?.fieldDestructions, timing: 'phase_entry', reason: `Entered ${after.currentPhase}` } };
     }
     return queuePositionReactions(before, after);
@@ -589,7 +589,7 @@ export function queueEventResponses(before: GameState, after: GameState): GameSt
 
 /** Trigger decisions and full chain resolution always precede optional quick effects. */
 export function startPendingResponse(state: GameState): GameState {
-    if (isDrawingForTurn(state)) return state;
+    if (isDrawingForTurn(state) || state.drawnBombs?.length) return state;
     if (!state.pendingResponse || state.response || state.chain?.length || state.deferredAction || state.pendingActivation
         || state.resolvingChain || state.pendingReactions?.length || state.pendingTriggers?.length || state.pendingHandSummons?.length
         || state.pendingVoidReturns?.length || state.pendingVoidSelections?.length || state.attackReplay || state.openingCoin || state.winner) return state;

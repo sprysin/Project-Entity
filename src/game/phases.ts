@@ -19,10 +19,25 @@ function resetTurnPlayer(player: Player): void {
     });
 }
 
+export const END_TURN_HAND_LIMIT = 7;
+
 /** Applies one complete phase transition, including phase-entry maintenance. */
 export const advancePhaseState = (prev: GameState, destination?: Phase.END): GameState => {
-    if (prev.winner || isAwaitingDecision(prev)) return prev;
+    if (prev.winner || isAwaitingDecision(prev) || prev.currentPhase === Phase.LAUNCH && !launchComplete(prev)) return prev;
     prev = structuredClone(prev);
+    if (prev.currentPhase === Phase.END) {
+        const reactions = prev.pendingReactions?.length ?? 0;
+        for (const player of prev.players) player.pawnZones.forEach((zone, index) => {
+            if (!zone?.returnToOwnerEndPhase) return;
+            sendToOwnerPile(prev, zone.card, 'discard');
+            player.pawnZones[index] = null;
+        });
+        if ((prev.pendingReactions?.length ?? 0) > reactions) return prev;
+        if (prev.players[prev.activePlayerIndex].hand.length > END_TURN_HAND_LIMIT) {
+            prev.pendingHandLimit = true;
+            return prev;
+        }
+    }
     let nextPhase = prev.currentPhase;
     let activeIndex = prev.activePlayerIndex;
     let turnNumber = prev.turnNumber;
@@ -31,24 +46,16 @@ export const advancePhaseState = (prev: GameState, destination?: Phase.END): Gam
         nextPhase = Phase.END;
     } else {
         switch (prev.currentPhase) {
-            case Phase.DRAW: nextPhase = Phase.STANDBY; break;
-            case Phase.STANDBY: nextPhase = Phase.MAIN1; break;
+            case Phase.LAUNCH: nextPhase = Phase.MAIN1; break;
             case Phase.MAIN1: nextPhase = Phase.BATTLE; break;
             case Phase.BATTLE: nextPhase = Phase.MAIN2; break;
             case Phase.MAIN2: nextPhase = Phase.END; break;
             case Phase.END:
-                nextPhase = Phase.DRAW;
+                nextPhase = Phase.LAUNCH;
                 activeIndex = (activeIndex + 1) % 2;
                 turnNumber += 1;
                 break;
         }
-    }
-
-    if (nextPhase === Phase.DRAW && prev.players[activeIndex].skipNextDrawPhase) {
-        delete prev.players[activeIndex].skipNextDrawPhase;
-        resetTurnPlayer(prev.players[activeIndex]);
-        nextPhase = Phase.STANDBY;
-        prev.log = [`${prev.players[activeIndex].name} skips their Draw Phase.`, ...prev.log].slice(0, 50);
     }
 
     let currentPendingEffects = prev.pendingEffects || [];
@@ -77,7 +84,7 @@ export const advancePhaseState = (prev: GameState, destination?: Phase.END): Gam
         })) as [Player, Player];
     }
 
-    {
+    if (nextPhase !== Phase.LAUNCH) {
         const dueReturns = (prev.temporaryVoidReturns ?? []).filter(entry => entry.phase === nextPhase && entry.dueTurn <= turnNumber);
         prev.pendingVoidReturns = [...(prev.pendingVoidReturns ?? []), ...dueReturns.map(({ cardId, playerIndex, position }) => ({ cardId, playerIndex, position }))];
         prev.temporaryVoidReturns = prev.temporaryVoidReturns?.filter(entry => !dueReturns.includes(entry));
@@ -87,44 +94,6 @@ export const advancePhaseState = (prev: GameState, destination?: Phase.END): Gam
         prev = returnState;
         updatedLog = returnState.log;
     }
-    if (nextPhase === Phase.STANDBY) {
-        let phaseState: GameState = { ...prev, players: updatedPlayers as [Player, Player], currentPhase: nextPhase, activePlayerIndex: activeIndex, turnNumber };
-        const standbyPlayer = phaseState.players[activeIndex];
-        for (const card of [...standbyPlayer.discard]) {
-            if (!card.tributedByAction) continue;
-            const phaseEffect = cardRegistry.getEffect(card.id)?.onPhaseChange;
-            if (!phaseEffect) continue;
-            const context = { card, playerIndex: activeIndex };
-            const result = phaseEffect(phaseState, context);
-            if (result?.newState && !result.halted) {
-                const log = formatEffectLog(phaseState, result.newState, card, context, 'phase');
-                phaseState = notifyFieldEvent({ ...result.newState, log: [log, ...phaseState.log].slice(0, 50) },
-                    'onEffectActivated', { activatedCard: card, activatingPlayerIndex: activeIndex });
-            }
-        }
-        const fieldEffects = fieldEntries(phaseState).flatMap(({ zone, target }) =>
-            target.type !== 'pawn' && zone.position !== Position.HIDDEN && cardRegistry.getEffect(zone.card.id)?.onPhaseChange
-                ? [{ card: zone.card, playerIndex: target.playerIndex }] : []);
-        for (const context of fieldEffects) {
-            const result = cardRegistry.getEffect(context.card.id)!.onPhaseChange!(phaseState, context);
-            if (result.halted) continue;
-            if (needsChoice(result)) {
-                phaseState.pendingTriggers = [...(phaseState.pendingTriggers ?? []), { context, trigger: 'phase' }];
-                continue;
-            }
-            const next = notifyFieldEvent(notifyAttachedActivation(phaseState, result.newState, context.card),
-                'onEffectActivated', { activatedCard: context.card, activatingPlayerIndex: context.playerIndex });
-            next.log = [formatEffectLog(phaseState, next, context.card, context, 'phase'), ...next.log].slice(0, 50);
-            phaseState = checkVictory(next);
-            if (phaseState.winner) return phaseState;
-        }
-        prev = phaseState;
-        currentPendingEffects = phaseState.pendingEffects;
-        if (phaseState.winner) return phaseState;
-        updatedPlayers = phaseState.players;
-        updatedLog = phaseState.log;
-    }
-
     // Expire only after End Phase responses finish, immediately before the next turn.
     if (prev.currentPhase === Phase.END) {
         prev.battleRewards = [];
@@ -139,13 +108,6 @@ export const advancePhaseState = (prev: GameState, destination?: Phase.END): Gam
             delete zone.card.tributeBlockedThisTurn;
             delete zone.card.effectTargetBlockedThisTurn;
         }
-        for (const player of updatedPlayers) player.pawnZones.forEach((zone, index) => {
-            if (!zone?.returnToOwnerEndPhase) return;
-            const leaving = { ...prev, players: updatedPlayers as [Player, Player] };
-            sendToOwnerPile(leaving, zone.card, 'discard');
-            prev.pendingReactions = leaving.pendingReactions;
-            player.pawnZones[index] = null;
-        });
         const effectsToResolve = currentPendingEffects.filter(e => !e.duePhase && e.dueTurn === prev.turnNumber && (e.type === 'RESET_ATK' || e.type === 'RESET_DEF'));
         const remainingEffects = currentPendingEffects.filter(e => !effectsToResolve.includes(e));
         updatedPlayers = updatedPlayers.map(p => ({
@@ -186,30 +148,95 @@ export const advancePhaseState = (prev: GameState, destination?: Phase.END): Gam
     return checkVictory(next);
 };
 
+export function launchComplete(state: GameState): boolean {
+    return state.drawProgress?.turn === state.turnNumber && state.drawProgress.launchStage === 'complete';
+}
+
+export function launchStep(state: GameState) {
+    if (state.currentPhase !== Phase.LAUNCH || state.winner || isAwaitingDecision(state, isDrawingForTurn(state))
+        || state.openingCoin || state.response || state.resolvingChain || state.peekEvents?.length) return;
+    if (isDrawingForTurn(state)) return { type: 'draw' as const, delay: 300 };
+    if (state.pendingResponse || state.pendingTriggers?.length) return;
+    if (launchComplete(state)) return { type: 'phase' as const, delay: 0 };
+    return { type: 'launchEffects' as const, delay: state.drawProgress?.launchStage ? 0 : 1000 };
+}
+
+/** Launch effects finish before delayed Pawns can return from the Void. */
+export function stepLaunchEffects(state: GameState): GameState {
+    if (launchStep(state)?.type !== 'launchEffects') return state;
+    let phaseState = structuredClone(state);
+    const progress = phaseState.drawProgress!;
+    if (progress.launchStage === 'effects') {
+        const dueReturns = (phaseState.temporaryVoidReturns ?? []).filter(entry =>
+            entry.phase === Phase.LAUNCH && entry.dueTurn <= state.turnNumber);
+        phaseState.temporaryVoidReturns = phaseState.temporaryVoidReturns?.filter(entry => !dueReturns.includes(entry));
+        phaseState.pendingVoidReturns = dueReturns.map(({ cardId, playerIndex, position }) => ({ cardId, playerIndex, position }));
+        progress.launchStage = 'complete';
+        prepareVoidReturn(phaseState);
+        return phaseState;
+    }
+
+    progress.launchStage = 'effects';
+    const activeIndex = phaseState.activePlayerIndex;
+    const player = phaseState.players[activeIndex];
+    for (const card of [...player.discard]) {
+        if (!card.tributedByAction) continue;
+        const phaseEffect = cardRegistry.getEffect(card.id)?.onPhaseChange;
+        if (!phaseEffect) continue;
+        const context = { card, playerIndex: activeIndex };
+        const result = phaseEffect(phaseState, context);
+        if (result?.newState && !result.halted) {
+            const log = formatEffectLog(phaseState, result.newState, card, context, 'phase');
+            phaseState = notifyFieldEvent({ ...result.newState, log: [log, ...phaseState.log].slice(0, 50) },
+                'onEffectActivated', { activatedCard: card, activatingPlayerIndex: activeIndex });
+        }
+    }
+    const fieldEffects = fieldEntries(phaseState).flatMap(({ zone, target }) =>
+        target.type !== 'pawn' && zone.position !== Position.HIDDEN && cardRegistry.getEffect(zone.card.id)?.onPhaseChange
+            ? [{ card: zone.card, playerIndex: target.playerIndex }] : []);
+    for (const context of fieldEffects) {
+        const result = cardRegistry.getEffect(context.card.id)!.onPhaseChange!(phaseState, context);
+        if (result.halted) continue;
+        if (needsChoice(result)) {
+            phaseState.pendingTriggers = [...(phaseState.pendingTriggers ?? []), { context, trigger: 'phase' }];
+            continue;
+        }
+        const next = notifyFieldEvent(notifyAttachedActivation(phaseState, result.newState, context.card),
+            'onEffectActivated', { activatedCard: context.card, activatingPlayerIndex: context.playerIndex });
+        next.log = [formatEffectLog(phaseState, next, context.card, context, 'phase'), ...next.log].slice(0, 50);
+        phaseState = checkVictory(next);
+        if (phaseState.winner) return phaseState;
+    }
+    phaseState.pendingResponse ??= { timing: 'phase_entry', reason: 'Launch effects resolved' };
+    return phaseState;
+}
 
 /** A host may step draws individually for presentation; rules own the remaining count. */
 export function stepDraw(state: GameState): GameState {
-    if (state.winner || isAwaitingDecision(state) || state.currentPhase !== Phase.DRAW || state.response) return state;
+    if (launchStep(state)?.type !== 'draw') return state;
     let next = state;
     if (next.drawProgress?.turn !== next.turnNumber) {
         next = structuredClone(state);
         const player = next.players[next.activePlayerIndex];
         resetTurnPlayer(player);
-        next.drawProgress = { turn: next.turnNumber, remaining: (next.turnNumber === 1 ? 0 : Math.max(1, 5 - player.hand.length)) + (player.additionalDraws ?? 0) };
-        delete player.additionalDraws;
+        const skipsDraw = player.skipNextDrawPhase;
+        if (skipsDraw) {
+            delete player.skipNextDrawPhase;
+            next.log = [`${player.name} skips their draw.`, ...next.log].slice(0, 50);
+        }
+        const remaining = skipsDraw || next.turnNumber === 1 ? 0 : Math.max(1, 5 - player.hand.length) + (player.additionalDraws ?? 0);
+        next.drawProgress = { turn: next.turnNumber, remaining, launchStage: remaining ? undefined : 'complete' };
+        if (remaining) delete player.additionalDraws;
+        else next.temporaryVoidReturns = next.temporaryVoidReturns?.filter(entry =>
+            entry.phase !== Phase.LAUNCH || entry.dueTurn > next.turnNumber);
     }
     if (!next.drawProgress!.remaining) return next;
     next = drawCards(next, next.activePlayerIndex, 1);
     return { ...next, drawProgress: { turn: next.turnNumber, remaining: next.drawProgress!.remaining - 1 } };
 }
 
-export function pendingDrawCount(state: GameState): number {
-    if (state.winner || state.currentPhase !== Phase.DRAW || state.turnNumber === 1) return 0;
-    return state.drawProgress?.turn === state.turnNumber ? state.drawProgress.remaining : Math.max(1, 5 - state.players[state.activePlayerIndex].hand.length) + (state.players[state.activePlayerIndex].additionalDraws ?? 0);
-}
-
 /** The entire required turn draw completes before either player can activate effects. */
 export function isDrawingForTurn(state: GameState): boolean {
-    return state.currentPhase === Phase.DRAW && !state.winner
+    return state.currentPhase === Phase.LAUNCH && !state.winner
         && (state.drawProgress?.turn !== state.turnNumber || state.drawProgress.remaining > 0);
 }

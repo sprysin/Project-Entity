@@ -35,15 +35,19 @@ export const QuitDuelDialog: React.FC<{ onCancel: () => void; onConfirm: () => v
                 }
             }}
         >
-            <section className="quit-duel-dialog__panel" onClick={event => event.stopPropagation()}>
-                <div className="quit-duel-dialog__icon" aria-hidden="true"><i className="fa-solid fa-power-off" /></div>
-                <h2 id="quit-duel-title">{title}</h2>
-                <p id="quit-duel-description">{message}</p>
-                <div className="quit-duel-dialog__actions">
-                    <button data-sound="cancellation" ref={cancelButton} type="button" onClick={onCancel}>Keep Playing</button>
-                    <button data-sound="select-small" ref={confirmButton} type="button" className="quit-duel-dialog__confirm" onClick={onConfirm}>Quit Duel</button>
-                </div>
-            </section>
+            <div className="quit-duel-dialog__shell">
+                <section className="quit-duel-dialog__panel" onClick={event => event.stopPropagation()}>
+                    <header className="quit-duel-dialog__header">
+                        <div className="quit-duel-dialog__icon" aria-hidden="true"><i className="fa-solid fa-power-off" /></div>
+                        <h2 id="quit-duel-title">{title}</h2>
+                    </header>
+                    <p id="quit-duel-description">{message}</p>
+                    <div className="quit-duel-dialog__actions">
+                        <button data-sound="cancellation" ref={cancelButton} type="button" className="quit-duel-dialog__cancel" onClick={onCancel}>Keep Playing</button>
+                        <button data-sound="select-small" ref={confirmButton} type="button" className="quit-duel-dialog__confirm" onClick={onConfirm}>Quit Duel</button>
+                    </div>
+                </section>
+            </div>
         </div>
     );
 };

@@ -21,15 +21,15 @@ type Topic = {
 const topics: Topic[] = [
   {
     id: 'basics', title: 'Starting Info', subtitle: 'Your objective & your deck', icon: 'fa-flag-checkered', rules: [
-      'Start with 800 Life Points (LP). Reduce your opponent’s LP to 0 or below to win, through combat or card effects.',
+      'Both players start with 800 Life Points (LP) and traditionally the goal is to reduce your opponent’s LP to 0 or below to win, through combat or card effects. However you could also win through other methods like running your opponent out of cards in their deck.',
       'A deck contains 40–60 cards, with no more than 3 copies of any one card.',
       'The three card types are Pawns, Actions and Conditions. Actions and Conditions have Normal, Lingering, Attach and Contract subtypes; Actions also have Land and Bomb subtypes.',
     ]
   },
   {
-    id: 'draw-phase', title: 'Drawing each turn', subtitle: 'Draw according to your hand size', icon: 'fa-layer-group',
+    id: 'draw-phase', title: 'Drawing during Launch', subtitle: 'Draw according to your hand size', icon: 'fa-layer-group',
     table: {
-      headings: ['Draw Phase', 'What to draw'], rows: [
+      headings: ['Launch Phase', 'What to draw'], rows: [
         ['First turn of the game', 'The starting player skips drawing.'],
         ['Later turns: fewer than 5 cards in hand', 'Draw the number of cards needed to reach 5, based on your starting hand size.'],
         ['Later turns: 5 or more cards in hand', 'Draw 1 card.'],
@@ -37,23 +37,22 @@ const topics: Topic[] = [
     }, note: 'Bombs are generated Action cards with grey borders, shuffled into a deck by card effects. When drawn, a Bomb applies its ON DRAW effect, is revealed, then destroyed and disappears. It consumes one draw and does not enter your hand or Discard; you do not draw a replacement.'
   },
   {
-    id: 'turn', title: 'The turn', subtitle: 'Breakdown of all six phases', icon: 'fa-repeat',
+    id: 'turn', title: 'The turn', subtitle: 'Breakdown of all five phases', icon: 'fa-repeat',
     table: {
       headings: ['Phase', 'What happens'], rows: [
-        ['01 · Draw', 'Draw according to your hand size.'],
-        ['02 · Standby', 'Apply effects that specify this phase.'],
-        ['03 · Main 1', 'Summon or set Pawns, play Actions, set Conditions and use eligible effects.'],
-        ['04 · Battle', 'Attack with your Attack Position Pawns.'],
-        ['05 · Main 2', 'Another Main Phase, with the same options as Main 1.'],
-        ['06 · End', 'Apply end-of-turn effects, then the other player begins their turn.'],
+        ['01 · Launch', 'Draw according to your hand size. Resolve effects triggered by drawing and allow responses, then resolve Launch Phase effects after a brief pause. If you skip the draw, skip the Launch Phase effects too. Any Pawn due to return from the Void stays there.'],
+        ['02 · Main 1', 'Summon or set Pawns, play Actions, set Conditions and use eligible effects.'],
+        ['03 · Combat', 'Attack with your Attack Position Pawns.'],
+        ['04 · Main 2', 'Another Main Phase, with the same options as Main 1.'],
+        ['05 · End', 'Resolve end-of-turn effects first. If you have more than 7 cards in hand, choose cards to send to the Void until you have 7. Then the other player begins their turn.'],
       ]
-    }, note: 'First turn: go directly from Main 1 to End. Skip both Battle and Main 2.'
+    }, note: 'First turn: go directly from Main 1 to End. Skip both Combat and Main 2.'
   },
   {
     id: 'chains', title: 'Responses & chains', subtitle: 'The flow of compounding effects', icon: 'fa-link', rules: [
       'Simultaneous triggered effects form one chain in this order: turn player mandatory effects, opponent mandatory effects, turn player optional effects, opponent optional effects. Optional effects are included only if activated. Build the entire chain before resolving it in reverse order.',
       'Before an attack, phase change or effect resolves, the other player gets a response opportunity. A window appears only if that player has an eligible card, and shows the number of activatable cards.',
-      'Eligible responses are Conditions set on an earlier turn and face-up Pawns or Lingering Actions with an explicitly designated quick effect. Ordinary Pawn and Action effects cannot join a chain as responses.',
+      'Eligible responses are Conditions set on an earlier turn and face-up Pawns or Lingering Actions with an explicitly designated Swift effect. Ordinary Pawn and Action effects cannot join a chain as responses.',
       'After a card is added to a chain, the other player may respond. A player with no eligible effects doesnt get a response opportunity.',
       'Resolve the last effect in the chain first, then work backward. Removing an effect’s source does not itself negate that effect.',
       'Once the chain finishes, the pending attack or phase change continues if still legal. No new links are added while a chain is resolving.',
@@ -71,15 +70,14 @@ const topics: Topic[] = [
   {
     id: 'summoning', title: 'Summoning Pawns', subtitle: 'Levels 1–10', icon: 'fa-chess-pawn',
     table: {
-      headings: ['Level', 'Requirement', 'Per-turn allowance'], rows: [
+      headings: ['Level', 'Requirement', 'Per-turn limit'], rows: [
         ['1–4', 'No tribute', '1 Normal Summon + 1 separate face-down set'],
         ['5–7', 'Tribute 1 Pawn you control', 'Unlimited Tribute Summons and tribute sets'],
         ['8–10', 'Tribute 2 Pawns you control', 'Unlimited Tribute Summons and tribute sets'],
       ]
     }, rules: [
-      'Summon or set during either of your Main Phases. The allowances are shared across the whole turn.',
+      'You can normal summon or set mostly only during your Main Phases.',
       'When you Tribute Summon or tribute set, the sacrificed Pawns go to the Discard Pile.',
-      'You may tribute with all 5 Pawn zones occupied, then place the new Pawn in a zone freed by the tributes.',
       'A face-up Tribute Summon counts as a Normal Summon for “on Normal Summon” effects.',
     ]
   },
@@ -87,7 +85,7 @@ const topics: Topic[] = [
     id: 'reserve', title: 'The Reserve', subtitle: 'An additional deck toolbox', icon: 'fa-layer-group', rules: [
       'Your Reserve is separate from your deck and holds up to 10 extra Pawns. A Reserve can hold either Vassal or Merge Pawns. When a card or effect is activated that requires a Pawn that originated from the Reserve is sent back to the hand or deck, its sent back to the Reserve instead.',
       'Vassal Pawns are known for their red frame. To summon a Vassal from the Reserve, use a Contract Action or Contract Condition and follow its tribute and summon requirements.',
-      'Contract Actions follow normal Action timing. Contract Conditions must be set first and can activate on a later turn, following normal Condition timing.',
+      '.',
       'A Contract summons its Vassal in face-up Attack or Defense Position. This counts as a Special Summon.',
       'Merge Pawns have a violet frame. Their required materials are listed directly below the artwork.',
       'During either Main Phase, Merge Summon by sending the listed face-up Pawns you control to the Discard Pile.',
@@ -105,9 +103,8 @@ const topics: Topic[] = [
     ]
   },
   {
-    id: 'combat', title: 'Attacking & combat', subtitle: 'How to fight in the Battle Phase', icon: 'fa-burst', rules: [
-      'Each Attack Position Pawn may attack once per turn, during its controller’s Battle Phase.',
-      'A Pawn may attack on the turn it is summoned.',
+    id: 'combat', title: 'Attacking & combat', subtitle: 'How to fight in the Combat Phase', icon: 'fa-burst', rules: [
+      'Each Attack Position Pawn may attack once per turn, during its controller’s Combat Phase.',
       'If your opponent controls any Pawns, you must attack them first before you can attack directly.',
       'An attacked face-down Pawn flips into face-up Defense Position before combat resolves.',
     ], table: {
@@ -213,7 +210,7 @@ const chapterGroups: { title: string; description: string; chapters: Chapter[] }
       },
       {
         ...topicById['pawn-info'], title: 'Pawns', sections: [
-          { id: 'pawn-card', title: 'Read a Pawn card', content: 'pawn-card' },
+          { id: 'pawn-card', title: 'Playing a Pawn card', content: 'pawn-card' },
           ...referenceSections,
         ]
       },
@@ -235,7 +232,7 @@ const chapterGroups: { title: string; description: string; chapters: Chapter[] }
   {
     title: 'Play a turn', description: 'Understand the turn phases, Pawn summons, and battle rules.', chapters: [
       {
-        ...topicById.turn, title: 'Turn sequence & drawing', sections: [
+        ...topicById.turn, title: 'Turn sequence & Launch', sections: [
           topicById.turn,
           topicById['draw-phase'],
         ]
@@ -306,15 +303,15 @@ function ExampleCard({ id, decorative = false }: { id: string; decorative?: bool
 
 function SectionContent({ section }: { section: RuleSection }) {
   if (section.content === 'pawn-card') return <div className="rulebook-pawn-fields">
-    <p className="rulebook-page-intro">Every Pawn card shows the information below. Read these fields together to understand how the Pawn enters play, what effects can interact with it, and how it performs in combat.</p>
+    <p className="rulebook-page-intro">Below lists the information on every main deck Pawn card. Most are descriptors that help describe what effects can interact with it. The effect Text is most important as it describes what the card can do.</p>
     <div className="rulebook-pawn-example"><ExampleCard id={examples[0].id} /><dl>{pawnCardFields.map(([label, description]) => <div key={label}><dt>{label}</dt><dd>{description}</dd></div>)}</dl></div>
   </div>;
   if (section.content === 'types') return <>
-    <p className="rulebook-page-intro">A Pawn’s Type appears beneath its name as <strong>[Type/Pawn]</strong>, or sometimes a Pawn can have an additional identifier like <strong>[Type/Switch/Pawn]</strong> for a Switch Pawn. The list of all Types are as follows:</p>
+    <p className="rulebook-page-intro">A Pawn’s Type appears beneath its artwork as <strong>Type/Pawn</strong>, or sometimes a Pawn can have an additional identifier like <strong>Type/Switch/Pawn</strong> for a Switch Pawn. The list of all Types are as follows:</p>
     <div className="rulebook-type-grid">{pawnTypes.map(type => <div key={type}>{type}</div>)}</div>
   </>;
   if (section.content === 'attributes') return <>
-    <p className="rulebook-page-intro">The circular icon beside a Pawn’s Type shows its Attribute. Like Types, Attributesalso  are classifications mentioned by card effects. The list of all Attributes are as follows:</p>
+    <p className="rulebook-page-intro">The circular icon under the effect text shows its Attribute. Like Types, Attributes also are classifications mentioned by card effects. The list of all Attributes are as follows:</p>
     <div className="rulebook-attribute-grid">{attributes.map(attribute => <article key={attribute} data-attribute={attribute} style={{ '--attribute-color': attributeColors[attribute] } as React.CSSProperties}><span className="rulebook-attribute-glyph"><AttributeIcon attribute={attribute} /></span><h3>{attribute}</h3></article>)}</div>
   </>;
   return <div className={section.examples?.length === 1 ? 'rulebook-illustrated-section' : section.examples ? 'rulebook-multiple-examples' : undefined}>

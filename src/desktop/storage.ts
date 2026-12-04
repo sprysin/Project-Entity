@@ -32,9 +32,9 @@ export interface SaveData {
   decks: SavedDeck[];
   collection: Pick<SavedDeck, 'cards' | 'reserve'>;
   account: { totalXp: number; lastDuelId: string | null; statistics: AccountStatistics };
-  settings: { activationPopupMode: ActivationPopupMode; username: string; profileImage: string | null; volume: number; fannedOutPiles: boolean; blueGreenBoard: boolean };
+  settings: { activationPopupMode: ActivationPopupMode; username: string; profileImage: string | null; volume: number; fannedOutPiles: boolean; artGlow: boolean };
 }
-const empty = (): SaveData => ({ version: 1, decks: [], collection: { cards: [], reserve: [] }, account: { totalXp: 0, lastDuelId: null, statistics: emptyStatistics() }, settings: { activationPopupMode: 'auto', username: 'Player 1', profileImage: null, volume: 80, fannedOutPiles: false, blueGreenBoard: false } });
+const empty = (): SaveData => ({ version: 1, decks: [], collection: { cards: [], reserve: [] }, account: { totalXp: 0, lastDuelId: null, statistics: emptyStatistics() }, settings: { activationPopupMode: 'auto', username: 'Player 1', profileImage: null, volume: 80, fannedOutPiles: false, artGlow: true } });
 
 function collectionFromDecks(decks: SavedDeck[]): SaveData['collection'] {
   const pool: SaveData['collection'] = { cards: [], reserve: [] };
@@ -72,11 +72,11 @@ export function migrateSave(raw: unknown, onCardPoolChange?: () => void): SaveDa
   const profileImage = data.settings.profileImage ?? null;
   const volume = data.settings.volume ?? 80;
   const fannedOutPiles = data.settings.fannedOutPiles ?? false;
-  const blueGreenBoard = data.settings.blueGreenBoard ?? false;
+  const artGlow = data.settings.artGlow ?? true;
   if (typeof username !== 'string' || !username.trim() || username.trim().length > 24 ||
       (profileImage !== null && (typeof profileImage !== 'string' || profileImage.length > 1_500_000 || !/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(profileImage))) ||
       typeof volume !== 'number' || !Number.isFinite(volume) || volume < 0 || volume > 100 ||
-      typeof fannedOutPiles !== 'boolean' || typeof blueGreenBoard !== 'boolean') throw new Error('Invalid settings in save file.');
+      typeof fannedOutPiles !== 'boolean' || typeof artGlow !== 'boolean') throw new Error('Invalid settings in save file.');
   const account = data.account === undefined ? empty().account : data.account;
   if (!account || !Number.isSafeInteger(account.totalXp) || account.totalXp < 0 ||
       account.lastDuelId !== null && (typeof account.lastDuelId !== 'string' || !account.lastDuelId || account.lastDuelId.length > 128)) throw new Error('Invalid account progress in save file.');
@@ -89,7 +89,7 @@ export function migrateSave(raw: unknown, onCardPoolChange?: () => void): SaveDa
     if (original.some(entry => !loaded.some(card => card.cardId === entry.cardId))) onCardPoolChange?.();
     collection = { cards: parsed.cards, reserve: parsed.reserve ?? [] };
   }
-  return { version: 1, decks, collection, account: { ...account, statistics: parseStatistics(account.statistics) }, settings: { activationPopupMode, username: username.trim(), profileImage, volume, fannedOutPiles, blueGreenBoard } };
+  return { version: 1, decks, collection, account: { ...account, statistics: parseStatistics(account.statistics) }, settings: { activationPopupMode, username: username.trim(), profileImage, volume, fannedOutPiles, artGlow } };
 }
 
 let current = empty();
@@ -153,9 +153,9 @@ export async function awardDuelXp(state: GameState) {
   });
   return { beforeXp: afterXp - xp, afterXp, xp };
 }
-export const saveSettings = (settings: Pick<SaveData['settings'], 'username' | 'volume' | 'fannedOutPiles' | 'blueGreenBoard'>) => {
+export const saveSettings = (settings: Pick<SaveData['settings'], 'username' | 'volume' | 'fannedOutPiles' | 'artGlow'>) => {
   const validated = migrateSave({ ...current, settings: { ...current.settings, ...settings } }).settings;
-  return update(previous => ({ ...previous, settings: { ...previous.settings, username: validated.username, volume: validated.volume, fannedOutPiles: validated.fannedOutPiles, blueGreenBoard: validated.blueGreenBoard } }));
+  return update(previous => ({ ...previous, settings: { ...previous.settings, username: validated.username, volume: validated.volume, fannedOutPiles: validated.fannedOutPiles, artGlow: validated.artGlow } }));
 };
 export const saveProfile = (profile: Pick<SaveData['settings'], 'username' | 'profileImage'>) => {
   const validated = migrateSave({ ...current, settings: { ...current.settings, ...profile } }).settings;

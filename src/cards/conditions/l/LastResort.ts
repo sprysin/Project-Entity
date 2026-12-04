@@ -27,7 +27,7 @@ export default [
             level: 0,
             atk: 0,
             def: 0,
-            effectText: 'During attack declaration, pay 50 LP; target 1 pawn on the field, it gains 50 ATK until the end of the battle phase.',
+            effectText: 'During attack declaration, pay 50 LP; target 1 pawn on the field, it gains 50 ATK until the end of the Combat Phase.',
         }, effect
     }
 ] satisfies CardModule;

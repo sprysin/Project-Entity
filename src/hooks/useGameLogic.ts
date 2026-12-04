@@ -2,18 +2,20 @@ import { isLand } from '../game/field';
 import { handSummonCandidates } from '../game/summonReactions';
 import { chooseAIAction, chooseAIHandSummon, observeGame } from '../game/opponentAI';
 import { canTribute, isContract, isMandatoryReaction } from '../game/cardHelpers';
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from 'react';
 import {
     GameState, Card, Position, Phase, CardSelectionRequest, PlaytestDebugSettings,
     EffectTrigger, HandSelectionRequest, OpponentMode, TargetSelectMode, TargetSelectPosition,
     TargetSelectScope, TargetSelectType, TributeSelectionRequest, PeekSelectionRequest, ShuffleSelectionRequest
 } from '../types';
 import { effectChoices, fieldActivations, resolveChainStep, startPendingResponse, startPendingTriggers } from '../game/chains';
-import { shouldPromptResponse } from '../game/responseTiming';
+import { ATTACK_APPROACH_MS, attackStep, isAttackStrike, shouldPromptResponse } from '../game/responseTiming';
 import { applyCommand, applySystemCommand, canMergeSummon, canPlayCard as engineCanPlayCard, createGame } from '../game/engine';
 import { mergeMaterialSets } from '../game/mergeSummons';
 import { useOpponentAI } from './useOpponentAI';
+import { END_TURN_HAND_LIMIT, isDrawingForTurn } from '../game/phases';
 import { isAwaitingDecision } from '../game/decisions';
+import { readyEvolution } from '../game/evolutionSummons';
 import { createDeck, createReserve } from '../constants';
 import { useAnimations } from './useAnimations';
 import { useCardMotion } from './useCardMotion';
@@ -29,9 +31,14 @@ import { getActivationPopupMode, getSettings, saveActivationPopupMode } from '..
 import { showMessage } from '../desktop/files';
 import type { OnlineCommand, RemoteDuel } from '../multiplayer/protocol';
 
-export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] = [null, null], opponentMode: OpponentMode = 'self', debugSettings: PlaytestDebugSettings = {}, remote?: RemoteDuel) => {
+export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] = [null, null], opponentMode: OpponentMode = 'self', debugSettings: PlaytestDebugSettings = {}, incomingRemote?: RemoteDuel, createInitialState?: () => GameState) => {
     // Core Game State
     const [localGame, setGameState] = useState<GameState | null>(null);
+    const incomingView = incomingRemote?.view;
+    const [remoteView, setRemoteView] = useState(incomingView);
+    const remote = incomingRemote && remoteView ? { ...incomingRemote, view: remoteView } : incomingRemote;
+    const remoteStrikeAt = useRef(performance.now());
+    const queuedImpact = useRef<RemoteDuel['view']>();
     const gameState = remote?.view.game ?? localGame;
     const online = !!remote;
     const submit = (command: OnlineCommand, actor: (state: GameState) => number = state => state.activePlayerIndex) => {
@@ -124,9 +131,9 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
     useEffect(() => {
         if (activationPopupMode !== previousPopupPreference.current) {
             previousPopupPreference.current = activationPopupMode;
-            void saveActivationPopupMode(activationPopupMode).catch(() => showMessage('Could not save the activation popup setting. It will apply for this session only.'));
+            if (!createInitialState) void saveActivationPopupMode(activationPopupMode).catch(() => showMessage('Could not save the activation popup setting. It will apply for this session only.'));
         }
-    }, [activationPopupMode]);
+    }, [activationPopupMode, createInitialState]);
 
     // A selected hand card only describes an action in the current phase. Clear
     // it when the turn/phase moves so placement highlights cannot leak into
@@ -146,6 +153,33 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
     const schedule = useManagedTimeout();
     const cardMotion = useCardMotion(gameState, animations.zoneRefs, remote?.seat ?? (opponentMode === 'ai' ? 0 : undefined), visuallyDestroyedCardIds,
         (key, source) => animations.triggerShatter(key, source, 'action-condition-destroyed'), remote?.view.motionSources);
+
+    useLayoutEffect(() => {
+        if (incomingView === remoteView) return;
+        const next = incomingView && (queuedImpact.current ?? incomingView);
+        const sameDuel = !!remoteView && !!next && remoteView.game.duelId === next.game.duelId;
+        const striking = sameDuel && isAttackStrike(remoteView.game);
+        const nextStriking = isAttackStrike(next?.game);
+        const present = () => {
+            queuedImpact.current = undefined;
+            if (nextStriking && !striking) remoteStrikeAt.current = performance.now();
+            // Capture the exposed face while the previous board still contains it.
+            if (sameDuel) for (const event of next.events) {
+                const key = `${event.playerIndex}-pawn-${event.index}`;
+                const face = animations.zoneRefs.current.get(key)?.querySelector<HTMLElement>('[data-field-card-id]');
+                if (face?.dataset.fieldCardId === event.card.instanceId) animations.triggerShatter(key);
+            }
+            setRemoteView(next);
+        };
+        // Preserve the impact frame if network delivery bunches it with later snapshots.
+        const remaining = remoteStrikeAt.current + ATTACK_APPROACH_MS - performance.now();
+        if (striking && !nextStriking && remaining > 0 && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            queuedImpact.current = next;
+            const timer = setTimeout(present, remaining);
+            return () => clearTimeout(timer);
+        }
+        present();
+    }, [incomingView, remoteView]);
 
     const { effectChoiceReq, handleEffectChoice, pawnPlacementReq, handlePawnPlacement, reserveSelectionReq, handleReserveSelection, levelTributeReq, handleLevelTribute, resolveEffect, handleDiscardSelection, handleHandSelection, handlePeekSelection, handleDeckSelection, handleShuffleSelection } = useEffectResolution(
         online ? null : gameState, setGameState, cardMotion.recordMovement,
@@ -236,9 +270,23 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
             { type: 'voidSelection', sourceId: pending.source.instanceId, cardId: chosen.instanceId }).state : prev);
     }, [gameState, opponentMode, effectDecisionPending]);
 
+    useEffect(() => {
+        if (!gameState?.pendingHandLimit || gameState.activePlayerIndex !== 1 || opponentMode !== 'ai' || online) return;
+        const hand = gameState.players[1].hand;
+        const value = (card: Card) => card.level + card.atk + card.def;
+        const cardIds = [...hand].sort((a, b) => value(a) - value(b))
+            .slice(0, hand.length - END_TURN_HAND_LIMIT).map(card => card.instanceId);
+        setGameState(previous => previous === gameState
+            ? applyCommand(previous, 1, { type: 'resolveHandLimit', cardIds }).state : previous);
+    }, [gameState, opponentMode, online, setGameState]);
+
     /** Initialization */
     useEffect(() => {
         if (online) return;
+        if (createInitialState) {
+            setGameState(createInitialState());
+            return;
+        }
         const p1Deck = initialDecks[0] ? createRuntimeDeck(initialDecks[0], 'player1') : createDeck('player1');
         const p2Deck = initialDecks[1] ? createRuntimeDeck(initialDecks[1], 'player2') : createDeck('player2');
         animations.lastLp.current = [800, 800];
@@ -287,15 +335,13 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
         submit({ type: 'attack', attackerIndex, targetIndex });
     };
     useEffect(() => {
-        if (online) {
-            for (const event of remote?.view.events ?? []) animations.triggerShatter(`${event.playerIndex}-pawn-${event.index}`);
-            return;
-        }
+        if (online) return;
         if (!gameState?.response?.ready || gameState.winner || effectDecisionPending || isAwaitingDecision(gameState)) return;
         const action = gameState.deferredAction;
+        const step = action?.kind === 'attack' ? attackStep(action) : { type: 'completeDeferred' as const, delay: 0 };
         const complete = () => {
-            const result = applySystemCommand(gameState, { type: 'completeDeferred' });
-            if (action?.kind === 'attack' && action.targetId !== 'direct') {
+            const result = applySystemCommand(gameState, step);
+            if (result.events.length && action?.kind === 'attack' && action.targetId !== 'direct') {
                 const defeated = gameState.players[1 - gameState.activePlayerIndex].pawnZones
                     .find(zone => zone?.card.instanceId === action.targetId)?.card;
                 const summoned = defeated && result.state.players[gameState.activePlayerIndex].pawnZones
@@ -312,8 +358,8 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
             }
             setGameState(prev => prev === gameState ? result.state : prev);
         };
-        if (action?.kind !== 'attack' || action.battleStep) { complete(); return; }
-        const timeout = setTimeout(complete, 1500);
+        if (!step.delay) { complete(); return; }
+        const timeout = setTimeout(complete, step.delay);
         return () => clearTimeout(timeout);
     }, [gameState, effectDecisionPending]);
     const responseOptions = useMemo(() => remote?.view.responses ?? (gameState?.response && !gameState.response.ready
@@ -348,7 +394,7 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
     }, [gameState, cardMotion.isMoving, effectDecisionPending, setGameState]);
     useEffect(() => {
         const pending = gameState?.pendingReactions?.[0];
-        if (online || !pending || triggeredEffect || pendingEffectCard || gameState?.response || gameState?.winner || gameState.pendingVoidReturns?.length || gameState.pendingVoidSelections?.length) return;
+        if (online || !pending || !gameState || cardMotion.evolutions.length || isDrawingForTurn(gameState) || gameState.drawnBombs?.length || triggeredEffect || pendingEffectCard || gameState.response || gameState?.winner || gameState.pendingVoidReturns?.length || gameState.pendingVoidSelections?.length) return;
         const trigger = pending.trigger;
         const choices = effectChoices(gameState, pending.card, trigger, 1);
         if (!choices.length) {
@@ -372,7 +418,7 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
         }
         setPendingTriggerType(trigger);
         setTriggeredEffect(pending.card);
-    }, [gameState, opponentMode, triggeredEffect, pendingEffectCard, resolveEffect]);
+    }, [gameState, opponentMode, triggeredEffect, pendingEffectCard, resolveEffect, cardMotion.evolutions.length]);
     const respond = (instanceId: string) => {
         const activation = responseOptions.find(option => option.card.instanceId === instanceId);
         if (!activation || pendingEffectCard) return;
@@ -417,7 +463,7 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
 
     // === RETURN ===
     return {
-        gameState, setGameState,
+        gameState, setGameState, remote,
         state: {
             opponentMode, responseOptions, effectDecisionPending, pawnPlacementReq: gameState?.pendingVoidReturns?.[0] ?? pawnPlacementReq, effectChoiceReq,
             startingHandCards: startingHandGame?.players[0].initialDeck ?? null,
@@ -433,7 +479,8 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
             phaseFlash: animations.phaseFlash, turnFlash: animations.turnFlash,
             lpFlash: animations.lpFlash,
             viewingDiscardIdx, viewingVoidIdx, viewingReserveIdx, inspectedPileCard, reserveSelectionReq, levelTributeReq,
-            cardMotions: cardMotion.motions, summonEffects: cardMotion.summons, finishMotion: cardMotion.finishMotion, cardMovementPending: cardMotion.isMoving,
+            cardMotions: cardMotion.motions, summonEffects: cardMotion.summons, evolutions: cardMotion.evolutions,
+            finishMotion: cardMotion.finishMotion, cardMovementPending: cardMotion.isMoving,
             contractActivations: cardMotion.contractActivations,
             floatingTexts: animations.floatingTexts, shatterEffects: animations.shatterEffects,
             discardFlash: animations.discardFlash, voidFlash: animations.voidFlash,
@@ -468,7 +515,7 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
                 setSelectedFieldSlot(null);
             },
             destroyDrawnBomb: (source: Parameters<typeof animations.triggerShatter>[1]) => animations.triggerShatter('drawn-bomb', source, 'card-destruction'),
-            dismissDrawnBomb: (id: string) => setGameState(prev => prev ? { ...prev, drawnBombs: prev.drawnBombs?.filter(event => event.card.instanceId !== id) } : prev),
+            dismissDrawnBomb: (id: string) => setGameState(prev => prev ? startPendingTriggers({ ...prev, drawnBombs: prev.drawnBombs?.filter(event => event.card.instanceId !== id) }) : prev),
             chooseAttackReplay: (retry: boolean) => {
                 if (!gameState?.attackReplay) return;
                 submit({ type: 'attackReplay', retry });
@@ -495,6 +542,7 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
                 }
             },
             handleEffectChoice,
+            resolveHandLimit: (cardIds: string[]) => submit({ type: 'resolveHandLimit', cardIds }),
             chooseVoidCard: (sourceId: string, cardId: string) => submit({ type: 'voidSelection', sourceId, cardId }, prev => prev.pendingVoidSelections?.[0]?.playerIndex ?? -1),
             setSelectedHandIndex, setSelectedFieldSlot, setTargetSelectMode, setTargetSelectType, setTargetSelectPosition, setTargetSelectScope,
             setHandSummonSelectedHandIndex,
@@ -551,6 +599,14 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
             changePosition: (index: number) => submit({ type: 'position', index }),
             declineReaction: (cardId: string) => submit({ type: 'cancelEffect', cardId },
                 prev => prev.pendingReactions?.find(entry => entry.card.instanceId === cardId)?.playerIndex ?? prev.activePlayerIndex),
+            chooseEvolution: (cardId: string | null) => {
+                if (online) return;
+                setIsPeekingField(false);
+                setGameState(previous => {
+                    const decision = previous && readyEvolution(previous);
+                    return previous && decision ? applyCommand(previous, decision.playerIndex, { type: 'chooseEvolution', cardId }).state : previous;
+                });
+            },
             handleAttack: requestAttack,
             handSummonChooseCard: (index: number) => {
                 const pending = gameState?.pendingHandSummons?.[0];
