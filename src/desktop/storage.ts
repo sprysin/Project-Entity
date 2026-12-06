@@ -56,15 +56,8 @@ export function migrateSave(raw: unknown, onCardPoolChange?: () => void): SaveDa
   const activationPopupMode = data.settings.activationPopupMode === undefined ? (data.settings.activationPopupsEnabled ? 'on' : 'off') : data.settings.activationPopupMode;
   if (!['off', 'auto', 'on'].includes(activationPopupMode)) throw new Error('Invalid settings in save file.');
   const decks = data.decks.map(deck => {
-    let parsed: SavedDeck;
-    try {
-      parsed = parseDeck(deck, false);
-    } catch (error) {
-      if (!onCardPoolChange) throw error;
-      parsed = parseDeck(deck, false, true);
-    }
-    const loadedIds = new Set([...parsed.cards, ...parsed.reserve ?? []].map(entry => entry.cardId));
-    if ([...deck.cards, ...deck.reserve ?? []].some(entry => !loadedIds.has(entry.cardId))) onCardPoolChange?.();
+    const parsed = parseDeck(deck, false, !!onCardPoolChange);
+    if (parsed.cards.length !== deck.cards.length || parsed.reserve?.length !== deck.reserve?.length) onCardPoolChange?.();
     return parsed;
   });
   if (new Set(decks.map(deck => deck.id)).size !== decks.length) throw new Error('Duplicate deck IDs in save file.');
@@ -84,9 +77,7 @@ export function migrateSave(raw: unknown, onCardPoolChange?: () => void): SaveDa
   if (data.collection !== undefined) {
     if (!data.collection || !Array.isArray(data.collection.cards)) throw new Error('Invalid card collection in save file.');
     const parsed = parseDeck({ ...data.collection, version: 1, id: 'collection', name: 'Collection' }, false, !!onCardPoolChange);
-    const original = [...data.collection.cards, ...data.collection.reserve ?? []];
-    const loaded = [...parsed.cards, ...parsed.reserve ?? []];
-    if (original.some(entry => !loaded.some(card => card.cardId === entry.cardId))) onCardPoolChange?.();
+    if (parsed.cards.length !== data.collection.cards.length || parsed.reserve?.length !== data.collection.reserve?.length) onCardPoolChange?.();
     collection = { cards: parsed.cards, reserve: parsed.reserve ?? [] };
   }
   return { version: 1, decks, collection, account: { ...account, statistics: parseStatistics(account.statistics) }, settings: { activationPopupMode, username: username.trim(), profileImage, volume, fannedOutPiles, artGlow } };

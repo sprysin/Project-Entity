@@ -1,6 +1,5 @@
 import { isGeneratedCard, isReservePawn, shuffleDeck } from './game/cardHelpers';
 import { cardRegistry, CardDefinition } from './cards/CardRegistry';
-import { LEGACY_CARD_IDS } from './cards/legacyIds';
 import { Card, CardType } from './types';
 import './cards/pawns';
 import './cards/actions';
@@ -32,8 +31,7 @@ export const canAddCard = (deck: SavedDeck, cardId: string, pool?: CardPool) => 
 export const isDeckInPool = (deck: SavedDeck, pool: CardPool) =>
     [...deck.cards, ...deck.reserve ?? []].every(entry => entry.quantity <= (pool[entry.cardId] ?? 0));
 export const isDeckPlayable = (deck: SavedDeck) => {
-    try { parseDeck(deck); } catch { return false; }
-    return deckSize(deck) >= MIN_DECK_SIZE;
+    try { return deckSize(parseDeck(deck)) >= MIN_DECK_SIZE; } catch { return false; }
 };
 const order = { [CardType.PAWN]: 0, [CardType.ACTION]: 1, [CardType.CONDITION]: 2 };
 let catalogSize = -1;
@@ -75,27 +73,29 @@ function expandEntries(entries: SavedDeck['cards'], playerId: string): Card[] {
 }
 
 // Only stable card IDs and quantities belong in files, never runtime game state.
-export function parseDeck(value: unknown, enforceLimits = true, allowUnavailableCards = false): SavedDeck {
+export function parseDeck(value: unknown, enforceLimits = true, recoverChangedCards = false): SavedDeck {
     const deck = value as SavedDeck;
     if (!deck || deck.version !== 1 || typeof deck.id !== 'string' || !deck.id.trim() ||
         typeof deck.name !== 'string' || !deck.name.trim() || deck.name.length > 80 || !Array.isArray(deck.cards)) {
         throw new Error('This is not a supported deck JSON file.');
     }
     if (deck.reserve !== undefined && !Array.isArray(deck.reserve)) throw new Error('The Reserve must be a list of cards.');
-    const known = new Map(sortedCards().map(c => [c.id, c]));
     const seen = new Set<string>();
     const readEntries = (entries: SavedDeck['cards'], reserve: boolean) => entries.flatMap(entry => {
-        if (entry && Object.hasOwn(LEGACY_CARD_IDS, entry.cardId)) entry = { ...entry, cardId: LEGACY_CARD_IDS[entry.cardId] };
-        if (!entry || typeof entry.cardId !== 'string' || seen.has(entry.cardId) || !Number.isSafeInteger(entry.quantity) || entry.quantity < 1 || entry.quantity > 999) {
+        if (!entry || typeof entry.cardId !== 'string' || !entry.cardId.trim() || seen.has(entry.cardId) || !Number.isSafeInteger(entry.quantity) || entry.quantity < 1 || entry.quantity > 999) {
             throw new Error('The deck contains unknown cards or invalid quantities.');
         }
         seen.add(entry.cardId);
-        if (!known.has(entry.cardId)) {
-            if (allowUnavailableCards) return [];
+        const card = cardRegistry.getCard(entry.cardId);
+        if (!card) return [];
+        if (isGeneratedCard(card)) {
+            if (recoverChangedCards) return [];
             throw new Error('The deck contains unknown cards or invalid quantities.');
         }
-        if (allowUnavailableCards && isReservePawn(known.get(entry.cardId)!) !== reserve) return [];
-        if (isReservePawn(known.get(entry.cardId)!) !== reserve) throw new Error('Vassal and Merge Pawns belong in the Reserve; other cards belong in the main deck.');
+        if (isReservePawn(card) !== reserve) {
+            if (recoverChangedCards) return [];
+            throw new Error('Vassal and Merge Pawns belong in the Reserve; other cards belong in the main deck.');
+        }
         return [{ cardId: entry.cardId, quantity: entry.quantity }];
     });
     const cards = readEntries(deck.cards, false);

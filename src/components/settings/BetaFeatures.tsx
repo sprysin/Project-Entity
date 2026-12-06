@@ -2,9 +2,13 @@ import { useId, useState } from 'react';
 import BackToHubButton from '../common/BackToHubButton';
 import PageBrand from '../common/PageBrand';
 import FlintlockDemo from './FlintlockDemo';
+import ExpeditionDemo from './ExpeditionDemo';
 import './StyleGuide.css';
 
-const features = [{ name: 'Flintlock Pawn', Demo: FlintlockDemo }];
+const features = [
+    { name: 'Flintlock Pawn', Demo: FlintlockDemo },
+    { name: 'Expeditions', Demo: ExpeditionDemo },
+];
 
 export default function BetaFeatures({ onBack }: { onBack: () => void }) {
     const id = useId();

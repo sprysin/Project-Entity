@@ -1,7 +1,7 @@
 import { Card, GameState } from '../types';
 import { clearFieldReduction, isGeneratedCard, isReservePawn } from './cardHelpers';
 import { cardRegistry } from '../cards/CardRegistry';
-import { notifyFieldEvent } from './fieldEvents';
+import { dealEffectDamage, notifyFieldEvent } from './fieldEvents';
 
 /** Cards keep their original owner even while controlled by the other player. */
 export function sendToOwnerPile(state: GameState, card: Card, pile: 'discard' | 'void' | 'hand' | 'deck'): void {
@@ -27,6 +27,10 @@ export function sendToOwnerPile(state: GameState, card: Card, pile: 'discard' | 
         state.pendingReactions = [...(state.pendingReactions ?? []), {
             card: cleared, playerIndex: state.players.indexOf(owner), trigger: 'sent_discard'
         }];
+    }
+    if (placement?.leaveDamage) {
+        const controller = state.players.findIndex(player => player.pawnZones.includes(placement));
+        dealEffectDamage(state, placement.leaveDamage, controller, placement.leaveDamage.amount);
     }
     if (owner && destination === 'hand') Object.assign(state, notifyFieldEvent(state, 'onCardSentToHand', {
         returnedCard: cleared, receivingPlayerIndex: state.players.indexOf(owner)

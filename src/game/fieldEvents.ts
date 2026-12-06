@@ -1,5 +1,5 @@
 import { fieldEntries } from './field';
-import { EffectResult, GameState, IEffect, Position } from '../types';
+import { CardContext, EffectResult, GameState, IEffect, Position } from '../types';
 import { cardRegistry } from '../cards/CardRegistry';
 import { formatEffectLog } from './effectLog';
 
@@ -21,4 +21,25 @@ export function notifyFieldEvent<K extends 'onEffectActivated' | 'onEffectDamage
         }
     }
     return next;
+}
+
+export function dealEffectDamage(state: GameState, context: CardContext, recipient: number, amount: number): void {
+    if (amount <= 0) return;
+
+    if (recipient !== context.playerIndex) {
+        state.damageEvents = [...(state.damageEvents ?? []), {
+            card: { ...context.card }, playerIndex: context.playerIndex,
+            amount, kind: 'effect'
+        }];
+    }
+    state.effectDamageTaken = [...(state.effectDamageTaken ?? [])];
+    state.effectDamageTaken[recipient] = (state.effectDamageTaken[recipient] ?? 0) + amount;
+    state.players[recipient].lp -= amount;
+    const players = state.players;
+    const observed = notifyFieldEvent(state, 'onEffectDamage', {
+        damageCard: context.card, damageEffectId: context.effectId,
+        damagedPlayerIndex: recipient, amount
+    });
+    players.forEach((player, index) => Object.assign(player, observed.players[index]));
+    Object.assign(state, observed, { players });
 }

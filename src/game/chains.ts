@@ -325,7 +325,7 @@ function appendChainLink(state: GameState, context: CardContext, trigger: Effect
     if (trigger !== 'phase' && trigger !== 'battle_destroy' && eligibility && !eligibility(state, context)) return state;
     if (effect?.targetsAtResolution) {
         if (!effectChoices(state, context.card, trigger, 1).length) return state;
-        context = { ...context, target: undefined, targets: undefined };
+        context = { ...context, target: undefined, targets: undefined, shuffleCardIds: undefined, pawnPlacements: undefined };
     }
     const peek = runEffect(state, effect?.targetsAtResolution ? { ...context, execution: 'reserve' } : context, trigger);
     if (peek.halted || needsChoice(peek)) return state;
@@ -438,12 +438,14 @@ export function resolveChainStep(state: GameState, selection?: CardTarget[] | Ca
             ...(!Array.isArray(selection) ? selection : {}), execution: 'resolve' as const };
         const effect = cardRegistry.getEffect(context.card.id);
         if (effect?.targetsAtResolution) {
-            if (selectedTargets?.length) {
-                context.targets = selectedTargets;
-                context.target = selectedTargets[0];
+            if (selection && (!Array.isArray(selection) || selection.length)) {
+                if (selectedTargets?.length) {
+                    context.targets = selectedTargets;
+                    context.target = selectedTargets[0];
+                }
                 const preview = runEffect(next, context, link.trigger);
                 if (preview.halted || needsChoice(preview)) return state;
-                next = { ...next, targetEvents: [...(next.targetEvents ?? []), ...selectedTargets] };
+                if (selectedTargets?.length) next = { ...next, targetEvents: [...(next.targetEvents ?? []), ...selectedTargets] };
             } else if (!selectedTargets && effectChoices(next, context.card, link.trigger, 1, context).length) {
                 return { ...next, pendingChainTarget: true };
             }
@@ -542,6 +544,7 @@ export function openResponse(state: GameState, action: NonNullable<GameState['de
 /** Detect events from committed board changes, including summons performed by any card. */
 export function queueEventResponses(before: GameState, after: GameState): GameState {
     if (before === after || after.winner || after.pendingHandLimit) return after;
+    if (after.players.some(player => player.lp <= 0)) return checkVictory(after);
     refreshFieldTypes(after);
     const destructions = after.fieldDestructionEvents?.slice(before.fieldDestructionEvents?.length ?? 0);
     if (destructions?.length) after = { ...after, pendingResponse: {

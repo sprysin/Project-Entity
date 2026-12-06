@@ -1,6 +1,9 @@
 import type { CSSProperties } from 'react';
 import { Attribute } from '../../types';
-import { SUMMON_REVEAL_MS, VASSAL_IMPACT_MS, type SummonEffect } from '../../hooks/useCardMotion';
+import {
+  SUMMON_REVEAL_MS, SUMMON_REVERB_RING_MS, SUMMON_REVERB_RING_STAGGER_MS,
+  SUMMON_REVERB_ZONE_MS, SUMMON_REVERB_ZONE_STAGGER_MS, VASSAL_IMPACT_MS, type SummonEffect
+} from '../../hooks/useCardMotion';
 import { CardDetail } from '../cards/CardDetail';
 import { attributeColors } from '../cards/attributeColors';
 import './SummonEffects.css';
@@ -12,13 +15,16 @@ export function SummonReverb({ events }: { events: SummonEffect[] }) {
     key={event.id}
     className="summon-reverb"
     style={{ '--reverb-color': summonColor(event), '--reverb-slot': event.slot,
-      '--reverb-delay': `${event.fieldDelay}ms` } as CSSProperties}
+      '--reverb-delay': `${event.revealDelay - event.reverbDuration}ms`,
+      '--reverb-ring-duration': `${SUMMON_REVERB_RING_MS}ms`,
+      '--reverb-ring-stagger': `${SUMMON_REVERB_RING_STAGGER_MS}ms`,
+      '--reverb-zone-duration': `${SUMMON_REVERB_ZONE_MS}ms` } as CSSProperties}
     aria-hidden="true"
   >
     <span className="summon-reverb__ring" />
     <span className="summon-reverb__ring summon-reverb__ring--two" />
     <span className="summon-reverb__ring summon-reverb__ring--three" />
-    <span className="summon-reverb__zones">{Array.from({ length: 5 }, (_, index) => <span key={index} style={{ '--wave-delay': `${Math.abs(index - event.slot) * 65}ms` } as CSSProperties} />)}</span>
+    <span className="summon-reverb__zones">{Array.from({ length: 5 }, (_, index) => <span key={index} style={{ '--wave-delay': `${Math.abs(index - event.slot) * SUMMON_REVERB_ZONE_STAGGER_MS}ms` } as CSSProperties} />)}</span>
   </div>)}</>;
 }
 

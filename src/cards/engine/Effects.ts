@@ -8,7 +8,7 @@ import { getEffectTarget } from './Targets';
 import { drawCards } from '../../game/draw';
 import { sendToOwnerPile } from '../../game/cardOwnership';
 import { destroyFieldCard, destroyOrphanedAttachments } from '../../game/attachments';
-import { notifyFieldEvent } from '../../game/fieldEvents';
+import { dealEffectDamage } from '../../game/fieldEvents';
 import { chooseCard, randomSelection, selectFieldCards, takeSelectedCard } from './Selections';
 import { canPayLevelTribute, LevelTributeOptions } from '../../game/levelTributes';
 import { recordDuelAction } from '../../game/duelReport';
@@ -54,34 +54,40 @@ export const Effect = {
         }
     },
     /** Select several identities, then choose each Pawn's position and zone. */
-    SpecialSummonCards: (location: 'hand' | 'discard' | 'hand or discard', filter: CardFilter, maximum: number, upTo = true): EffectStep => (state, context) => {
+    SpecialSummonCards: (location: 'hand' | 'discard' | 'hand or discard', filter: CardFilter, maximum: number | 'asMany', upTo = true,
+        options: { opponent?: boolean; position?: Position; leaveDamage?: number } = {}): EffectStep => (state, context) => {
         const player = state.players[context.playerIndex];
+        const destination = options.opponent ? 1 - context.playerIndex : context.playerIndex;
+        const zones = state.players[destination].pawnZones;
         const piles = location === 'hand or discard' ? [player.hand, player.discard] : [player[location]];
         const eligible = (card: Card) => card.type === CardType.PAWN && filter(card)
             && (!isReservePawn(card) || player.discard.some(discarded => discarded.instanceId === card.instanceId));
         const available = piles.flatMap(pile => pile.filter(eligible));
-        const freeSlots = player.pawnZones.filter(zone => !zone).length;
-        if (!upTo && Math.min(freeSlots, available.length) < maximum) return { halt: true };
+        const freeSlots = zones.filter(zone => !zone).length;
+        const count = maximum === 'asMany' ? Math.min(freeSlots, available.length) : maximum;
+        const optional = maximum !== 'asMany' && upTo;
+        if (!count || !optional && Math.min(freeSlots, available.length) < count) return { halt: true };
         const ids = context.shuffleCardIds;
-        if (!ids) return { requireShuffleSelection: { playerIndex: context.playerIndex, location, count: Math.min(maximum, freeSlots), upTo, filter: eligible, purpose: 'summon' } };
-        if ((upTo ? ids.length > maximum : ids.length !== maximum) || new Set(ids).size !== ids.length) return { halt: true };
+        if (!ids) return { requireShuffleSelection: { playerIndex: context.playerIndex, location, count: Math.min(count, freeSlots), upTo: optional, filter: eligible, purpose: 'summon' } };
+        if ((optional ? ids.length > count : ids.length !== count) || new Set(ids).size !== ids.length) return { halt: true };
         const placements = context.pawnPlacements ?? [];
         for (let index = 0; index < ids.length; index++) {
             if (!available.some(card => card.instanceId === ids[index])) {
-                if (upTo && context.execution === 'resolve') continue;
+                if (optional && context.execution === 'resolve') continue;
                 return { halt: true };
             }
-            const slots = player.pawnZones.flatMap((zone, slot) => !zone && !placements.slice(0, index).some(value => value?.slot === slot) ? [slot] : []);
+            const slots = zones.flatMap((zone, slot) => !zone && !placements.slice(0, index).some(value => value?.slot === slot) ? [slot] : []);
             const placement = placements[index];
-            if (!placement) return { requirePawnPlacement: { playerIndex: context.playerIndex, slots, placementIndex: index } };
-            if (!slots.includes(placement.slot) || ![Position.ATTACK, Position.DEFENSE].includes(placement.position)) return { halt: true };
+            if (!placement) return { requirePawnPlacement: { playerIndex: destination, position: options.position, slots, placementIndex: index } };
+            if (!slots.includes(placement.slot) || options.position && placement.position !== options.position || ![Position.ATTACK, Position.DEFENSE].includes(placement.position)) return { halt: true };
         }
         for (let index = 0; index < ids.length; index++) {
             const pile = piles.find(pile => pile.some(card => card.instanceId === ids[index] && eligible(card)));
             if (!pile) continue;
             const slot = pile.findIndex(card => card.instanceId === ids[index]);
             const [card] = pile.splice(slot, 1), placement = placements[index];
-            player.pawnZones[placement.slot] = {
+            zones[placement.slot] = {
+                ...(options.leaveDamage ? { leaveDamage: { card: context.card, playerIndex: context.playerIndex, amount: options.leaveDamage } } : {}),
                 card, position: placement.position, hasAttacked: false, hasChangedPosition: false,
                 summonedTurn: state.turnNumber, isSetTurn: false, specialSummoned: true, summonedFromDiscard: pile === player.discard
             };
@@ -660,7 +666,6 @@ export const Effect = {
         if (resolvedAmount <= 0) return;
 
         Object.assign(draftState, drawCards(draftState, context.playerIndex, resolvedAmount));
-
     },
 
     /** Deals damage to a specific player's LP. */
@@ -668,21 +673,7 @@ export const Effect = {
         const resolvedAmount = resolveDynamic(amount, draftState, context);
         const resolvedPlayerIndex = resolveDynamic(playerIndex, draftState, context);
 
-        if (resolvedAmount <= 0) return;
-
-        if (resolvedPlayerIndex !== context.playerIndex) {
-            draftState.damageEvents = [...(draftState.damageEvents ?? []), {
-                card: { ...context.card }, playerIndex: context.playerIndex,
-                amount: resolvedAmount, kind: 'effect'
-            }];
-        }
-        draftState.effectDamageTaken = [...(draftState.effectDamageTaken ?? [])];
-        draftState.effectDamageTaken[resolvedPlayerIndex] = (draftState.effectDamageTaken[resolvedPlayerIndex] ?? 0) + resolvedAmount;
-        draftState.players[resolvedPlayerIndex].lp -= resolvedAmount;
-        Object.assign(draftState, notifyFieldEvent(draftState, 'onEffectDamage', {
-            damageCard: context.card, damageEffectId: context.effectId,
-            damagedPlayerIndex: resolvedPlayerIndex, amount: resolvedAmount
-        }));
+        dealEffectDamage(draftState, context, resolvedPlayerIndex, resolvedAmount);
     },
 
     SkipNextDrawPhase: (): EffectStep => (state, context) => {

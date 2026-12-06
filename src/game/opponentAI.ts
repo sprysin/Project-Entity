@@ -6,7 +6,7 @@ import { addChainLink, combinations, effectChoices, fieldActivations, handActiva
 import { needsChoice } from '../cards/engine/Builder';
 import { applyCommand, GameCommand } from './engine';
 import { handSummonCandidates } from './summonReactions';
-import { resolveCombat } from './combat';
+import { applyAttackDeclaration, resolveCombat } from './combat';
 import { advancePhaseState } from './phases';
 import { mergeMaterialSets } from './mergeSummons';
 
@@ -134,7 +134,8 @@ export function simulateAttack(state: GameState, index: number, target: number |
         const defender = estimate.players[1 - estimate.activePlayerIndex].pawnZones[target];
         if (defender?.card.id === 'unknown') defender.card = { ...defender.card, atk: 100, def: 100 };
     }
-    let next = resolveCombat(estimate, index, target);
+    const declared = state.deferredAction?.kind === 'attack' || state.attackReplay ? estimate : applyAttackDeclaration(estimate, index);
+    let next = resolveCombat(declared, index, target);
     // Complete mandatory battle reactions through the same card contracts as gameplay.
     for (let step = 0; step < 8 && !next.winner; step++) {
         const reaction = next.pendingReactions?.find(entry => isMandatoryReaction(entry.card, entry.trigger));

@@ -12,16 +12,24 @@ export const MERGE_SUMMON_MS = 2600;
 export const MERGE_CONVERGENCE_MS = MERGE_SUMMON_MS * .8;
 export const SUMMON_REVEAL_MS = 1550;
 export const EVOLUTION_MS = 2000;
-// Leave room for the field ripple and for Pawns that travel through a waypoint.
-const SUMMON_REVEAL_DELAY = { pawn: 1600, vassal: VASSAL_IMPACT_MS + 1200, merge: 1200 };
+export const SUMMON_REVERB_RING_MS = 720;
+export const SUMMON_REVERB_RING_STAGGER_MS = 110;
+export const SUMMON_REVERB_ZONE_MS = 550;
+export const SUMMON_REVERB_ZONE_STAGGER_MS = 65;
+
+export function summonReverbDuration(reducedMotion: boolean) {
+    // With reduced motion, only the zone glow plays and all zones start together.
+    return reducedMotion ? SUMMON_REVERB_ZONE_MS : SUMMON_REVERB_RING_MS + 2 * SUMMON_REVERB_RING_STAGGER_MS;
+}
 
 export type SummonEffect = {
     id: number;
-    kind: keyof typeof SUMMON_REVEAL_DELAY;
+    kind: 'pawn' | 'vassal' | 'merge';
     card: Card;
     playerIndex: number;
     slot: number;
     fieldDelay: number;
+    reverbDuration: number;
     revealDelay: number;
 };
 
@@ -165,9 +173,11 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
                 mergePawns.add(id);
                 materials.forEach(source => {
                     mergeMaterials.add(source!.card.instanceId);
-                    batch.push({ id: `${source!.card.instanceId}-merge-${performance.now()}`, card: source!.card,
+                    batch.push({
+                        id: `${source!.card.instanceId}-merge-${performance.now()}`, card: source!.card,
                         hidden: false, from: source!.rect!, to: destination.rect!, fromRotation: source!.rotation,
-                        rotation: destination.rotation, duration: MERGE_SUMMON_MS, mergeMaterial: true });
+                        rotation: destination.rotation, duration: MERGE_SUMMON_MS, mergeMaterial: true
+                    });
                 });
             }
         }
@@ -231,12 +241,15 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
                 if (featured) {
                     const kind = origin === 'vassal' || origin === 'merge' ? origin : 'pawn';
                     const fieldDelay = reducedMotion ? 0 : merge ? MERGE_CONVERGENCE_MS : kind === 'vassal' ? VASSAL_IMPACT_MS : 0;
-                    const leadIn = reducedMotion ? 140 : (kind === 'merge' ? fieldDelay : 0) + SUMMON_REVEAL_DELAY[kind];
+                    const reverbDuration = summonReverbDuration(reducedMotion);
+                    const leadIn = fieldDelay + reverbDuration;
                     const now = performance.now();
                     const revealDelay = Math.max(leadIn, revealEndsAt.current - now);
                     revealEndsAt.current = now + revealDelay + SUMMON_REVEAL_MS;
-                    summonBatch.push({ id: ++summonSerial.current, kind, card: dest.card,
-                        playerIndex: pawn.playerIndex, slot: pawn.slot, fieldDelay, revealDelay });
+                    summonBatch.push({
+                        id: ++summonSerial.current, kind, card: dest.card,
+                        playerIndex: pawn.playerIndex, slot: pawn.slot, fieldDelay, reverbDuration, revealDelay
+                    });
                     if (kind === 'pawn') schedule(() => playSound('high-effect'), revealDelay);
                 }
             }
@@ -247,8 +260,10 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
             // A hand index changing is reflow, not a zone transfer.
             if (previousGame.current && motionSources && src?.key === dest.key && dest.rect && !dest.hidden
                 && newActivations.has(id) && !isContract(dest.card)) {
-                batch.push({ id: `${id}-activate-${performance.now()}`, card: dest.card, hidden: false,
-                    from: dest.rect, to: dest.rect, rotation: dest.rotation, fromRotation: dest.rotation, activation: true });
+                batch.push({
+                    id: `${id}-activate-${performance.now()}`, card: dest.card, hidden: false,
+                    from: dest.rect, to: dest.rect, rotation: dest.rotation, fromRotation: dest.rotation, activation: true
+                });
             }
             if (!src || src.key === dest.key || src.key.replace(/-hand-\d+$/, '-hand') === dest.key.replace(/-hand-\d+$/, '-hand')) return;
             if (/^deck-\d+$/.test(src.key) && /^\d+-hand-\d+$/.test(dest.key)) playSound('draw-tick');

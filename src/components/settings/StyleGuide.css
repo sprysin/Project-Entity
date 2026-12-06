@@ -526,47 +526,16 @@
   margin-top: auto;
 }
 
-.style-guide__summon-stage {
-  display: flex;
-  justify-content: safe center;
-  overflow: auto;
-  margin-top: 24px;
-  padding: 64px 32px;
-  border: 1px solid #45413a;
-  background: radial-gradient(ellipse at center, #27231a, #101114 74%);
+.style-guide__summon-examples {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 16px;
+  height: 100%;
 }
 
-.style-guide__summon-stage .game-field-zones { flex: none; }
-.style-guide__summon-stage .field-zone { cursor: default; }
-
-.style-guide__summon-stage--merge .field-zone--occupied > [data-card-face] {
-  animation: guide-summon-arrival 180ms ease-out var(--guide-summon-impact) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .style-guide__summon-stage--merge .card-travel--merge-material {
-    display: block;
-    animation-name: guide-material-fade;
-  }
-
-  .style-guide__summon-stage--merge .card-travel-face { animation: none; }
-  .style-guide__summon-stage--merge .merge-material-color { display: none; }
-  .style-guide__summon-stage--merge .field-zone--occupied > [data-card-face] { animation-name: guide-summon-fade; }
-}
-
-@keyframes guide-material-fade {
-  0%, 80% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
-@keyframes guide-summon-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes guide-summon-arrival {
-  from { opacity: 0; transform: scale(1.03); }
-  to { opacity: 1; transform: scale(1); }
+.style-guide__summon-examples .settings-tabs {
+  margin-top: 0;
+  flex-wrap: wrap;
 }
 
 .style-guide__cards {

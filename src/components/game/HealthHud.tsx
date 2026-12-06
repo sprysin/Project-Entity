@@ -5,7 +5,7 @@ import ProfileAvatar from '../common/ProfileAvatar';
 type LpFlash = 'damage' | 'heal' | null;
 
 interface HealthHudProps {
-    player: Player;
+    player: Pick<Player, 'id' | 'lp'> & Partial<Pick<Player, 'name'>>;
     flash: LpFlash;
     position: 'active' | 'opponent';
     profileImage?: string | null;
@@ -43,12 +43,12 @@ export const HealthHud: React.FC<HealthHudProps> = ({ player, flash, position, p
             className={`health-hud health-hud--${position}`}
             data-player-id={player.id}
         >
-            <div className="health-hud__identity">
+            {player.name !== undefined && <div className="health-hud__identity">
                 <span className={`health-hud__emblem${profileImage ? ' health-hud__emblem--profile' : ''}`} aria-hidden="true">
                     {profileImage ? <ProfileAvatar image={profileImage} /> : <span />}
                 </span>
                 <span className="health-hud__name">{player.name}</span>
-            </div>
+            </div>}
             <div className="health-hud__rule" />
             <div className="health-hud__frame">
                 <div className="health-hud__plate">

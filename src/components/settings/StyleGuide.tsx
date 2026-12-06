@@ -1,10 +1,8 @@
-import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { cardRegistry } from '../../cards/CardRegistry';
 import { rarityColor } from '../../cards/rarity';
 import { createGame } from '../../game/engine';
-import { Attribute, CARD_RARITIES, Position, type Card, type GameState } from '../../types';
-import { playSound } from '../../audio';
-import { MERGE_CONVERGENCE_MS, MERGE_SUMMON_MS, VASSAL_IMPACT_MS, type CardMotion, type SummonEffect } from '../../hooks/useCardMotion';
+import { Attribute, CARD_RARITIES, type Card, type GameState } from '../../types';
 import { CardDetail, cardFrameClass } from '../cards/CardDetail';
 import { CardPreview } from '../cards/CardPreview';
 import { attributeColors } from '../cards/attributeColors';
@@ -13,13 +11,10 @@ import CatalogPagination from '../catalog/CatalogPagination';
 import BackToHubButton from '../common/BackToHubButton';
 import PageBrand from '../common/PageBrand';
 import ProfileAvatar from '../common/ProfileAvatar';
-import { CardTravels } from '../game/CardTravels';
 import { DeckViewModal, PileViewModal } from '../game/CollectionModals';
 import { ContextMenu, ContextMenuButton } from '../game/ContextMenu';
 import { DuelPrompt } from '../game/DuelPrompt';
 import { OpeningCoin } from '../game/OpeningCoin';
-import { SummonReverb, SummonReveal, VassalRitual } from '../game/SummonEffects';
-import { Zone } from '../game/Zone';
 import { HealthHud } from '../game/HealthHud';
 import { LevelDiamonds } from '../game/LevelDiamonds';
 import { QuitDuelDialog, WinnerModal } from '../game/MatchModals';
@@ -31,6 +26,7 @@ import { CardSelectionModal } from '../game/SelectionModals';
 import { ActionCardIcon } from '../icons/ActionCardIcon';
 import { LandCardIcon } from '../icons/LandCardIcon';
 import { AttributeIcon } from '../icons/AttributeIcon';
+import SummonAnimationExamples from './SummonAnimationExamples';
 import '../decks/DeckCreator.css';
 import '../game/GameView.css';
 import './StyleGuide.css';
@@ -87,99 +83,7 @@ const reportExamples = [
   { id: 'report-defeat', title: 'Defeat', detail: 'No victory bonus' },
   { id: 'report-combo', title: 'Combo', detail: 'Overkill · multi-level XP' },
 ] as const;
-const summonExamples = [
-  { kind: 'pawn', label: 'Level 8–10 Pawn reveal' },
-  { kind: 'vassal', cardId: 'P_Thunder_Cracken', label: 'Vassal summon' },
-  { kind: 'vassal', cardId: 'P_Thunder_Cracken', label: 'Vassal summon (Defense)', position: Position.DEFENSE },
-  { kind: 'merge', cardId: 'P_Arc_Angel_Tangent', label: 'Merge summon' },
-] as const;
-const pawnRevealCards = ['P_Void_Arch_Magnis', 'P_Gilded_Glass_Paladin', 'P_High_Voltage_Charged_Dragon', 'P_Gelorex_The_Stomper'];
 type Preview = typeof modalExamples[number]['id'] | typeof reportExamples[number]['id'] | null;
-
-function SummonAnimationExamples() {
-  const [preview, setPreview] = useState<{ event: SummonEffect; materials: CardMotion[]; position: Position }>();
-  const serial = useRef(0);
-  const nextPawn = useRef(0);
-  const row = useRef<HTMLDivElement>(null);
-  const event = preview?.event;
-  const fieldPreview = event && event.kind !== 'pawn' ? event : undefined;
-
-  useEffect(() => {
-    if (!event) return;
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const impact = event.kind === 'merge' ? event.fieldDelay : event.kind === 'vassal' && !reducedMotion ? VASSAL_IMPACT_MS : 0;
-    if (!impact) {
-      playSound('high-effect');
-      return;
-    }
-    const timer = window.setTimeout(() => playSound('high-effect'), impact);
-    return () => window.clearTimeout(timer);
-  }, [event]);
-
-  const replay = (example: typeof summonExamples[number]) => {
-    const { kind } = example;
-    const cardId = example.kind === 'pawn' ? pawnRevealCards[nextPawn.current++ % pawnRevealCards.length] : example.cardId;
-    const definition = cardRegistry.getCard(cardId);
-    if (!definition) return;
-    const id = ++serial.current;
-    const slot = 2;
-    const card = { ...definition, instanceId: `guide-${cardId}`, ownerId: 'guide' };
-    const materials: CardMotion[] = [];
-    let fieldDelay = kind === 'vassal' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? VASSAL_IMPACT_MS : 0;
-    if (kind === 'merge') {
-      const zones = row.current?.querySelectorAll<HTMLElement>(':scope > .field-zone');
-      const bounds = (zone?: HTMLElement) => zone && new DOMRect(zone.offsetLeft, zone.offsetTop, zone.offsetWidth, zone.offsetHeight);
-      const to = bounds(zones?.[slot]);
-      const sourceSlots = [0, 4];
-      const definitions = cardRegistry.getAllCards();
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const duration = reducedMotion ? 900 : MERGE_SUMMON_MS;
-      const names = card.mergeMaterials ?? [];
-      names.forEach((name, index) => {
-        const material = definitions.find(candidate => candidate.name === name);
-        const from = bounds(zones?.[sourceSlots[index]]);
-        if (!material || !from || !to) return;
-        materials.push({
-          id: `guide-merge-${id}-${index}`, card: { ...material, instanceId: `guide-material-${index}`, ownerId: 'guide' },
-          hidden: false, from, to, rotation: 0, fromRotation: 0, duration, mergeMaterial: true
-        });
-      });
-      if (materials.length === names.length && materials.length) fieldDelay = duration * (MERGE_CONVERGENCE_MS / MERGE_SUMMON_MS);
-      else materials.length = 0;
-    }
-    setPreview({
-      event: {
-        id, kind, card, playerIndex: 0, slot, fieldDelay,
-        revealDelay: kind === 'pawn' ? 0 : fieldDelay + 340
-      }, materials,
-      position: 'position' in example ? example.position : Position.ATTACK
-    });
-  };
-
-  return <>
-    <div className="style-guide__button-row">
-      {summonExamples.map(example => <button key={example.label} type="button" className="deck-secondary"
-        onClick={() => replay(example)}>{example.label}</button>)}
-    </div>
-    <div className={`style-guide__summon-stage${event?.kind === 'merge' ? ' style-guide__summon-stage--merge' : ''}`}
-      style={{ '--guide-summon-impact': `${event?.kind === 'merge' ? event.fieldDelay : VASSAL_IMPACT_MS}ms` } as CSSProperties}>
-      <div ref={row} className="game-field-zones game-field-zones--pawns">
-        <SummonReverb events={fieldPreview ? [fieldPreview] : []} />
-        {Array.from({ length: 5 }, (_, slot) => {
-          const placement = fieldPreview?.slot === slot ? fieldPreview : undefined;
-          return <Zone key={placement ? `summon-${placement.id}` : slot} type="pawn"
-            card={placement && preview ? {
-              card: placement.card, position: preview.position, hasAttacked: false,
-              hasChangedPosition: false, summonedTurn: 1, isSetTurn: false
-            } : null}
-            summonRitual={placement?.kind === 'vassal' ? <VassalRitual event={placement} /> : undefined} />;
-        })}
-        {preview && <CardTravels motions={preview.materials} />}
-      </div>
-    </div>
-    {event && <SummonReveal events={[event]} />}
-  </>;
-}
 
 function sampleResult(preview: Preview): GameState {
   return {
@@ -454,9 +358,7 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
               </div>
               <p className="style-guide__source">game/HealthHud.tsx · game/LevelDiamonds.tsx · game/ContextMenu.tsx · styles/DuelBoard.css · game/GameView.css · icons/ · Font Awesome Solid</p>
             </GuideSection>
-            <GuideSection title="Summon Animations" active={activeSection === 'Summon Animations'}>
-              <SummonAnimationExamples />
-            </GuideSection>
+            {activeSection === 'Summon Animations' && <SummonAnimationExamples />}
             <GuideSection title="Duel Report" active={activeSection === 'Duel Report'}>
               <div className="style-guide__reports">
                 <div className="style-guide__report-previews">{reportExamples.map(example => <button key={example.id}

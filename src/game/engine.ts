@@ -6,7 +6,7 @@ import { cardRegistry } from '../cards/CardRegistry';
 import { addChainLink, autoPass, effectChoices, fieldActivations, handActivations, openResponse, passPriority, queueEventResponses, resolveChainStep, runEffect, startPendingTriggers } from './chains';
 import { destroyOrphanedAttachments, notifyAttachedActivation } from './attachments';
 import { formatSummonLog } from './effectLog';
-import { combatAttacker, resolveCombat } from './combat';
+import { applyAttackDeclaration, combatAttacker, resolveCombat } from './combat';
 import { advancePhaseState, END_TURN_HAND_LIMIT, isDrawingForTurn, launchComplete, launchStep, stepDraw, stepLaunchEffects } from './phases';
 import { sendToOwnerPile } from './cardOwnership';
 import { prepareVoidReturn } from './voidReturns';
@@ -325,6 +325,8 @@ function reduceCommand(state: GameState, actor: number, command: GameCommand): G
             const targetId = command.targetIndex === 'direct' ? 'direct' : opponent.pawnZones[command.targetIndex]?.card.instanceId;
             if (!targetId || targetId === 'direct' && !canAttackDirectly(state, actor, attacker.card)) return state;
             if (command.targetIndex !== 'direct' && !canTargetForAttack(state, actor, opponent.pawnZones[command.targetIndex]!)) return state;
+            state = applyAttackDeclaration(state, command.attackerIndex);
+            if (state.winner) return state;
             return openResponse({ ...state, attackReplay: undefined, attacksThisTurn: [...(state.attacksThisTurn ?? []).filter(event => event.turn === state.turnNumber), { turn: state.turnNumber, card: { ...attacker.card }, playerIndex: actor }] }, { kind: 'attack', attackerId: attacker.card.instanceId, targetId }, `${attacker.card.name} declares an attack`);
         }
         case 'pass': return state.response?.priority === actor ? passPriority(state) : state;

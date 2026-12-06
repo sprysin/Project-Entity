@@ -105,6 +105,7 @@ export interface Card {
 
 export interface PlacedCard {
   summonedFromDiscard?: boolean;
+  leaveDamage?: { card: Card; playerIndex: number; amount: number };
   pawnOnlyAttacks?: number;
   attachedDueTurn?: number;
   pawnTypeOverride?: { value: PawnType; dueTurn?: number };
@@ -409,6 +410,8 @@ export interface IEffect {
   preventsBattleDestructionOfOpponent?: boolean;
   /** Reactions without optional wording must be completed when legal choices exist. */
   mandatoryReactions?: boolean | readonly EffectTrigger[];
+  onAttackDeclared?(state: GameState, context: CardContext): EffectResult;
+  attachedBattleDestroyReaction?: boolean;
   onAttackCompleted?(state: GameState, context: CardContext): EffectResult;
   onSentToDiscard?(state: GameState, context: CardContext): EffectResult;
   /** Immediate, selection-free observers while this source is face-up. */

@@ -25,6 +25,14 @@ export function combatAttacker(gameState: GameState, attackerIndex: number) {
     if (canPawnAttack(gameState, gameState.activePlayerIndex, attacker)) return attacker;
 }
 
+export function applyAttackDeclaration(state: GameState, attackerIndex: number): GameState {
+    const playerIndex = state.activePlayerIndex;
+    const card = state.players[playerIndex].pawnZones[attackerIndex]?.card;
+    if (!card || state.attackReplay) return state;
+    const handler = cardRegistry.getEffect(card.id)?.onAttackDeclared;
+    return handler ? checkVictory(handler(state, { card, playerIndex }).newState) : state;
+}
+
 /** Resolve already-authorized combat. No timers, DOM access, or animation callbacks. */
 export function resolveCombat(gameState: GameState, attackerIndex: number, targetIndex: number | 'direct'): GameState {
     const attacker = combatAttacker(gameState, attackerIndex);
@@ -143,6 +151,16 @@ export function resolveCombat(gameState: GameState, attackerIndex: number, targe
         }
     }
     for (const { pawnId, target } of victories) {
+        // Use the pre-battle attachments so a simultaneous destruction still counts.
+        gameState.players.forEach((player, playerIndex) => {
+            if (!gameState.players[1 - playerIndex].pawnZones.some(zone => zone?.card.instanceId === target.instanceId)) return;
+            for (const zone of player.actionZones) {
+                if (zone && zone.position !== Position.HIDDEN && zone.attachedToInstanceIds?.includes(pawnId)
+                    && cardRegistry.getEffect(zone.card.id)?.attachedBattleDestroyReaction) {
+                    next.pendingReactions = [...(next.pendingReactions ?? []), { card: zone.card, playerIndex, trigger: 'battle_destroy', destroyedCard: target }];
+                }
+            }
+        });
         const playerIndex = players.findIndex(player => player.pawnZones.some(zone => zone?.card.instanceId === pawnId));
         if (playerIndex < 0) continue;
         const card = players[playerIndex].pawnZones.find(zone => zone?.card.instanceId === pawnId)!.card;

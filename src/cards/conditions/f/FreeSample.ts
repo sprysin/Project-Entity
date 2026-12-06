@@ -1,13 +1,9 @@
 import { Card, CardType, Position } from '../../../types';
 import { buildEffect } from '../../engine/Builder';
-import { Cost } from '../../engine/Costs';
-import { Require } from '../../engine/Requirements';
 import { Effect } from '../../engine/Effects';
-import { matchesCardName } from '../../../game/cardHelpers';
 import { CardModule } from '../../CardRegistry';
 
-const oven = (card: Card) => matchesCardName(card, 'Monstrous Oven');
-const counter = 'Oven Counters';
+const levelOne = (card: Card) => card.type === CardType.PAWN && card.level === 1;
 
 export default [{
     cardData: {
@@ -18,13 +14,14 @@ export default [{
         level: 0,
         atk: 0,
         def: 0,
-        effectText: 'When your opponent declares an attack: remove 1 counter from "Monstrous Oven", then negate that attack.'
+        effectText: 'Special summon as many level 1 pawns from your discard to your opponents field in defense mode. If a special summoned pawn by this effect leave the field, the controller takes 10 damage.'
     },
     effect: {
-        canActivate: (state, context) => state.deferredAction?.kind === 'attack' && !state.deferredAction.battleStep
-            && state.activePlayerIndex !== context.playerIndex && state.players[context.playerIndex].actionZones.some(zone =>
-                zone && zone.position !== Position.HIDDEN && oven(zone.card) && (zone.counters?.[counter] ?? 0) > 0),
-        onActivate: buildEffect([Require.Target('action', 'faceup', 'active', 0, oven), Cost.RemoveCounters(counter, 1), Effect.NegateAttack()])
+        canActivate: (state, context) => state.players[context.playerIndex].discard.some(levelOne)
+            && state.players[1 - context.playerIndex].pawnZones.includes(null),
+        targetsAtResolution: true,
+        onActivate: buildEffect([Effect.SpecialSummonCards('discard', levelOne, 'asMany', false, {
+            opponent: true, position: Position.DEFENSE, leaveDamage: 10
+        })])
     }
 }] satisfies CardModule;
-

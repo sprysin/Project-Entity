@@ -103,23 +103,16 @@ it('migrates legacy arrays and rejects future versions and duplicate IDs', () =>
 });
 
 it('recovers changed card pools without overwriting saves, but still rejects damaged saves', async () => {
-  const unaffected = newDeck();
-  for (const oldId of ['A_Law_Of_The_Normal', 'action_law_of_the_normal']) {
-    const deck = { ...newDeck(), cards: [{ cardId: oldId, quantity: 2 }] };
-    const raw = JSON.stringify({ version: 1, decks: [deck, unaffected], settings: { activationPopupMode: 'off', username: 'Drake', volume: 35 } });
-    disk.files.set('save.json', raw);
-    await initializeStorage();
-    expect(getSavedDecks()).toEqual([{ ...deck, cards: [{ cardId: 'A_On_Common_Ground', quantity: 2 }] }, unaffected]);
-    expect(hasCardPoolChanges()).toBe(true);
-    expect(disk.files.get('save.json')).toBe(raw);
-  }
-  const deck = { ...newDeck(), cards: [{ cardId: 'A_On_Common_Ground', quantity: 2 }, { cardId: 'A_Removed', quantity: 1 }], reserve: [{ cardId: 'P_Removed', quantity: 3 }] };
-  disk.files.set('save.json', JSON.stringify([deck, unaffected]));
+  const deck = { ...newDeck(), cards: [{ cardId: 'A_On_Common_Ground', quantity: 2 }, { cardId: 'A_Law_Of_The_Normal', quantity: 1 }], reserve: [{ cardId: 'P_Removed', quantity: 3 }] };
+  const other = { ...newDeck(), cards: [deck.cards[1]] };
+  const raw = JSON.stringify({ ...migrateSave([]), decks: [deck, other], collection: { cards: deck.cards, reserve: deck.reserve } });
+  disk.files.set('save.json', raw);
   await initializeStorage();
-  expect(getSavedDecks()).toEqual([{ ...deck, cards: [deck.cards[0]], reserve: [] }, unaffected]);
+  expect(getSavedDecks()).toEqual([{ ...deck, cards: [deck.cards[0]], reserve: [] }, { ...other, cards: [] }]);
+  expect(getCollection()).toEqual({ cards: [deck.cards[0]], reserve: [] });
   expect(hasCardPoolChanges()).toBe(true);
-  expect(() => migrateSave([deck])).toThrow('unknown cards');
-  await saveDeckLibrary(getSavedDecks());
+  expect(disk.files.get('save.json')).toBe(raw);
+  await saveDeckLibrary([deck, other]);
   await initializeStorage();
   expect(hasCardPoolChanges()).toBe(false);
   const invalid = { ...deck, cards: [{ cardId: 'A_Removed', quantity: -1 }] };
@@ -136,6 +129,7 @@ it('round-trips native deck files with a fresh import ID and rejects oversized f
   const deck = { ...newDeck(), name: 'My deck' };
   vi.mocked(save).mockResolvedValueOnce('chosen.json');
   expect(await exportDeck(deck)).toBe(true);
+  disk.files.set('chosen.json', JSON.stringify({ ...JSON.parse(disk.files.get('chosen.json')!), cards: [{ cardId: 'P_Removed', quantity: 1 }] }));
   vi.mocked(open).mockResolvedValueOnce('chosen.json');
   const imported = await importDeck();
   expect(imported).toMatchObject({ name: deck.name, cards: [] });

@@ -1,6 +1,5 @@
 import { CardType } from '../src/types';
 import { CardRegistry, cardRegistry } from '../src/cards/CardRegistry';
-import { LEGACY_CARD_IDS } from '../src/cards/legacyIds';
 import { act, create } from 'react-test-renderer';
 import CatalogPagination, { useCatalogPage } from '../src/components/catalog/CatalogPagination';
 import { useCatalogFilters } from '../src/components/catalog/CatalogFilters';
@@ -10,7 +9,7 @@ import { isReservePawn } from '../src/game/cardHelpers';
 import { PACK_SIZE } from '../src/shop/PackLogic';
 import { createDraftDuel } from '../src/game/draftDuel';
 
-it('paginates a large catalog and validates deck copy limits and legacy IDs', () => {
+it('paginates a large catalog and validates deck copy limits', () => {
     const registry = new CardRegistry();
     const definition = sortedCards()[0];
     for (let i = 0; i < 1000; i++) registry.register({ ...definition, id: `scale-${i}` }, {});
@@ -56,20 +55,13 @@ it('paginates a large catalog and validates deck copy limits and legacy IDs', ()
     const legacy = { ...deck, cards: [{ cardId, quantity: 4 }] };
     expect(() => parseDeck(legacy)).toThrow('Only 3 copies');
     expect(parseDeck(legacy, false)).toEqual(legacy);
-    for (const [oldId, id] of Object.entries(LEGACY_CARD_IDS)) {
-        const card = cardRegistry.getCard(id)!;
-        if (card.pawnSubtype === 'Token') continue;
-        const location = isReservePawn(card) ? 'reserve' : 'cards';
-        const saved = { ...newDeck(), [location]: [{ cardId: oldId, quantity: 1 }] };
-        expect(parseDeck(saved)[location]).toEqual([{ cardId: id, quantity: 1 }]);
-        expect(() => parseDeck({ ...saved, [location]: [...saved[location], { cardId: id, quantity: 1 }] })).toThrow('unknown cards or invalid quantities');
-    }
 });
 
 it('enforces deck, Reserve and draft ownership limits and rejects malformed imports', () => {
     const mainCards = sortedCards().filter(card => !isReservePawn(card));
     const atSize = (size: number) => ({ ...newDeck(), cards: Array.from({ length: Math.ceil(size / 3) }, (_, i) => ({ cardId: mainCards[i].id, quantity: Math.min(3, size - i * 3) })) });
-    expect(isDeckPlayable(atSize(39))).toBe(false);
+    const shortDeck = atSize(39);
+    expect(isDeckPlayable({ ...shortDeck, cards: [...shortDeck.cards, { cardId: 'P_Removed', quantity: 1 }] })).toBe(false);
     expect(isDeckPlayable(atSize(40))).toBe(true);
     expect(isDeckPlayable(atSize(60))).toBe(true);
     expect(isDeckPlayable(atSize(61))).toBe(false);
@@ -88,7 +80,7 @@ it('enforces deck, Reserve and draft ownership limits and rejects malformed impo
     expect(canAddCard(fullReserve, vassal.id)).toBe(false);
     expect(() => parseDeck({ ...fullReserve, reserve: [...fullReserve.reserve, { cardId: vassal.id, quantity: 1 }] })).toThrow('10 cards');
     const entry = { cardId: sortedCards()[0].id, quantity: 1 };
-    for (const cards of [[{ ...entry, cardId: 'missing' }], [{ ...entry, quantity: -1 }], [{ ...entry, quantity: 1.5 }], [entry, entry], [null]]) {
+    for (const cards of [[{ ...entry, cardId: '' }], [{ ...entry, quantity: -1 }], [{ ...entry, quantity: 1.5 }], [entry, entry], [null]]) {
         expect(() => parseDeck({ ...newDeck(), cards })).toThrow();
     }
     expect(() => parseDeck({ ...newDeck(), version: 2 })).toThrow();

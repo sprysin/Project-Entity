@@ -148,7 +148,9 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
   const privatePeek = gameState.peekEvents?.[0];
   const handSummonViewer = gameState.pendingHandSummons?.[0] && !gameState.response && !gameState.resolvingChain
     && !state.triggeredEffect && !state.pendingEffectCard ? gameState.pendingHandSummons[0].playerIndex : undefined;
-  const responseViewer = gameState.response?.ready && gameState.deferredAction?.kind === 'attack' ? undefined : gameState.response?.priority;
+  // Priority can remain on the other player while a chain resolves. Only a live response prompt needs their view.
+  const responseViewer = gameState.response && !gameState.response.ready && !gameState.resolvingChain
+    && state.showResponsePopup && state.responseOptions.length > 0 ? gameState.response.priority : undefined;
   const viewIndex = remote?.seat ?? (opponentMode === 'ai' ? 0 : gameState.pendingVoidReturns?.[0]?.playerIndex ?? gameState.pendingVoidSelections?.[0]?.playerIndex ?? state.peekSelectionReq?.playerIndex ?? privatePeek?.viewerPlayerIndex ?? selectingPlayer ?? handSummonViewer ?? responseViewer ?? gameState.activePlayerIndex);
   const turnIsMine = !gameState.openingCoin && viewIndex === gameState.activePlayerIndex;
   const availableFieldEffects = React.useMemo(() => remote?.view.field ?? fieldActivations(gameState, viewIndex), [gameState, viewIndex, remote?.view.field]);
