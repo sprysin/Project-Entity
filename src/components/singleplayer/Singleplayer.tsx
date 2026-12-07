@@ -15,7 +15,7 @@ import DeckCreator from '../decks/DeckCreator';
 import GameView from '../game/GameView';
 import DuelIntro from '../game/DuelIntro';
 import { QuitDuelDialog } from '../game/MatchModals';
-import { WorkInProgress } from '../hub/Home';
+import Campaign from '../campaign/Campaign';
 import { PackOpening } from '../shop/PackOpening';
 import './DraftPortrait.css';
 import DraftPackReveal from './DraftPackReveal';
@@ -28,7 +28,7 @@ type Run = ReturnType<typeof createDraftDuel> & { stage: Stage; packIndex: numbe
 
 export default function Singleplayer({ onBack }: { onBack: () => void }) {
   const [run, setRun] = useState<Run | null>(null);
-  const [towers, setTowers] = useState(false);
+  const [campaign, setCampaign] = useState(false);
   const [quitting, setQuitting] = useState(false);
   const [inspected, setInspected] = useState<CardDefinition | null>(null);
   const [error, setError] = useState('');
@@ -36,7 +36,7 @@ export default function Singleplayer({ onBack }: { onBack: () => void }) {
   const finishIntro = useCallback(() => {
     setRun(current => current?.stage === 'intro' ? { ...current, stage: 'packs' } : current);
   }, []);
-  useEffect(() => { heading.current?.focus(); }, [run?.stage, run?.packIndex, towers]);
+  useEffect(() => { heading.current?.focus(); }, [run?.stage, run?.packIndex, campaign]);
   useEffect(() => {
     setCloseReason('draft', run && run.stage !== 'result' ? 'Your Draft Duel run and its cards will be lost.' : null);
     return () => setCloseReason('draft', null);
@@ -70,7 +70,7 @@ export default function Singleplayer({ onBack }: { onBack: () => void }) {
     }
   };
 
-  if (towers) return <WorkInProgress feature="towers" onBack={() => setTowers(false)} />;
+  if (campaign) return <Campaign onBack={() => setCampaign(false)} />;
   if (run?.stage === 'intro') return <DuelIntro title="Draft Duel" opponent={{ name: 'AI', ai: true }} onComplete={finishIntro} />;
   if (run?.stage === 'editing') return <DeckCreator onBack={() => setRun({ ...run, stage: 'standby' })}
     draft={{ deck: run.deck, pool: run.pool, onDone: useDeck }} />;
@@ -90,7 +90,7 @@ export default function Singleplayer({ onBack }: { onBack: () => void }) {
         <h1 className="entity-title" ref={heading} tabIndex={-1}>{!run ? 'SINGLEPLAYER' : run.stage === 'opening' ? batch!.pack.name : run.stage === 'standby' ? <>DUEL STANDBY <span className="draft-standby-game-heading">– Prepare for Game {run.games + 1}</span></> : 'DRAFT DUEL'}</h1>
       </div>
       {error && <p role="alert">{error}</p>}
-      {!run ? <DuelModePicker onDraft={start} otherLabel="TOWERS" onOther={() => setTowers(true)} />
+      {!run ? <DuelModePicker onDraft={start} otherLabel="CAMPAIGN" onOther={() => setCampaign(true)} />
         : run.stage === 'packs' ? <DraftPackReveal packs={run.packs} onOpen={() => { playSound('to-the-void'); setRun({ ...run, stage: 'opening' }); }} /> : run.stage === 'opening' && batch ? <>
           <p className="shop-session-progress">PACK {run.packIndex + 1} / 10 · {batch.pack.name} {run.packIndex % 5 + 1} / 5</p>
           <React.Fragment key={run.packIndex}><PackOpening pack={batch.pack} cards={batch.cards} onInspect={setInspected} onContinue={openNext}

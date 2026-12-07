@@ -42,6 +42,8 @@ function IconButton({ label, icon, onClick, disabled = false, active = false, so
 export default function DeckCreator({ onBack, draft }: {
     onBack: () => void; draft?: {
         deck: SavedDeck; pool: CardPool; onDone: (deck: SavedDeck) => void;
+        /** Campaign decks draw from the owned collection instead of a draft pool. */
+        campaign?: boolean;
     }
 }) {
     const cards = sortedCards().filter(card => !draft || (draft.pool[card.id] ?? 0) > 0);
@@ -109,7 +111,7 @@ export default function DeckCreator({ onBack, draft }: {
         catch (error) { setPrompt({ title: 'Could not save deck', message: error instanceof Error ? error.message : 'Please check your deck.' }); return; }
         if (draft) {
             if (!isDeckPlayable(saved) || !isDeckInPool(saved, draft.pool)) {
-                setPrompt({ title: 'Deck not ready', message: 'Use 40–60 cards from your draft pool, up to 3 owned copies per card, and up to 10 Reserve cards.' });
+                setPrompt({ title: 'Deck not ready', message: `Use 40–60 cards from your ${draft.campaign ? 'collection' : 'draft pool'}, up to 3 owned copies per card, and up to 10 Reserve cards.` });
                 return;
             }
             draft.onDone(saved);
@@ -198,7 +200,7 @@ export default function DeckCreator({ onBack, draft }: {
                 <header className="deck-center-header">
                     <input aria-label="Deck name" maxLength={80} value={deck.name} onChange={e => { setDeck({ ...deck, name: e.target.value }); setDirty(true); setNotice(''); }} placeholder="Deck name" />
                     <span className="deck-unsaved" title={dirty ? 'Unsaved changes' : 'Saved'} aria-label={dirty ? 'Unsaved changes' : 'Saved'}>{dirty ? '●' : ''}</span>
-                    <button data-sound="select" className="deck-primary" onClick={save} title={draft ? "Continue to duel standby" : "Save deck locally"}>{draft ? <>Continue <i className="fa-solid fa-arrow-right" aria-hidden="true" /></> : <><i className="fa-solid fa-floppy-disk" aria-hidden="true" /> Save</>}</button>
+                    <button data-sound="select" className="deck-primary" onClick={save} title={draft ? (draft.campaign ? 'Save campaign deck' : 'Continue to duel standby') : 'Save deck locally'}>{draft ? <>Continue <i className="fa-solid fa-arrow-right" aria-hidden="true" /></> : <><i className="fa-solid fa-floppy-disk" aria-hidden="true" /> Save</>}</button>
                     {!draft && <IconButton sound="select-small" label="Export deck to JSON" icon="fa-file-export" onClick={exportJson} />}
                 </header>
                 <div className="deck-counts"><span>{total(deck)} <span className="text-slate-500">cards</span></span>{types.map((type, i) => <span key={type} title={type} aria-label={`${type} count`}><TypeIcon type={type} icon={icons[i]} className={`deck-type-${type}`} /> {deck.cards.filter(e => cards.find(c => c.id === e.cardId)?.type === type).reduce((sum, e) => sum + e.quantity, 0)}</span>)}</div>
@@ -214,7 +216,7 @@ export default function DeckCreator({ onBack, draft }: {
                     </section>)}
                 </div>
             </main>
-            <aside className="deck-catalog" aria-label={draft ? "Draft card pool" : "All cards"}>
+            <aside className="deck-catalog" aria-label={draft ? (draft.campaign ? 'Collection' : 'Draft card pool') : 'All cards'}>
                 <label className="deck-search"><i className="fa-solid fa-search" aria-hidden="true" /><input aria-label="Search cards" placeholder="Search" value={relatedTo ? '' : search} onChange={e => { setSearch(e.target.value); setRelatedTo(null); }} /></label>
                 <div className="catalog-toolbar">
                     {!relatedTo && <CatalogFilters {...filters} />}

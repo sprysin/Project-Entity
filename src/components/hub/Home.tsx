@@ -8,8 +8,6 @@ import { CardDetail } from '../cards/CardDetail';
 import ProfileAvatar from '../common/ProfileAvatar';
 import './Home.css';
 
-export type HomePreview = 'towers';
-
 interface HomeProps {
   onTraining: () => void;
   onSingleplayer: () => void;
@@ -136,21 +134,5 @@ export default function Home({ onSingleplayer, onTraining, onDeckEditor, onCardD
       )}
     </div>
     <footer className="home-footer"><span>◈ &nbsp; </span><span> &nbsp; ◈</span></footer>
-  </main>;
-}
-
-const previewDetails: Record<HomePreview, { label: string; icon: string }> = {
-  towers: { label: 'TOWERS', icon: 'fa-chess-rook' },
-};
-
-export function WorkInProgress({ feature, onBack }: { feature: HomePreview; onBack: () => void }) {
-  const { label, icon } = previewDetails[feature];
-  return <main className="work-screen">
-    <div className="work-screen__panel">
-      <span className="work-screen__icon"><i className={`fa-solid ${icon}`} aria-hidden="true" /></span>
-      <span className="work-screen__eyebrow">PROJECT ENTITY / {label}</span>
-      <h1>WORK IN PROGRESS</h1>
-      <button type="button" data-sound="cancellation" onClick={onBack}><i className="fa-solid fa-arrow-left" aria-hidden="true" /> &nbsp; BACK TO HOME</button>
-    </div>
   </main>;
 }

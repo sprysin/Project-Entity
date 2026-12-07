@@ -43,11 +43,11 @@ export type GameEvent = { type: 'destroyed'; playerIndex: number; index: number;
 export interface Transition { state: GameState; events: GameEvent[] }
 
 export function createGame(players: [
-    { id: string; name: string; deck: Card[]; reserve?: Card[]; deckName?: string },
-    { id: string; name: string; deck: Card[]; reserve?: Card[]; deckName?: string }
+    { id: string; name: string; deck: Card[]; reserve?: Card[]; deckName?: string; lp?: number },
+    { id: string; name: string; deck: Card[]; reserve?: Card[]; deckName?: string; lp?: number }
 ], coinWinner?: 0 | 1): GameState {
     const makePlayer = (input: typeof players[number]): Player => ({
-        ...structuredClone(input), lp: 800, initialDeck: structuredClone(input.deck),
+        ...structuredClone(input), lp: input.lp ?? 800, initialDeck: structuredClone(input.deck),
         deck: structuredClone(input.deck.slice(5)), hand: structuredClone(input.deck.slice(0, 5)),
         reserve: structuredClone(input.reserve ?? []),
         discard: [], void: [], pawnZones: Array(5).fill(null), actionZones: Array(5).fill(null),

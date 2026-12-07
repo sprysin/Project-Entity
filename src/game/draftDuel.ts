@@ -20,7 +20,7 @@ export function createDraftDuel(random = Math.random) {
 
 export const createDraftStarter = () => parseDeck(starterDeck);
 
-export function draftPool(deck: ReturnType<typeof createDraftStarter>, packs: readonly (readonly { id: string }[])[]) {
+export function draftPool(deck: Pick<ReturnType<typeof createDraftStarter>, 'cards' | 'reserve'>, packs: readonly (readonly { id: string }[])[]) {
   const pool: Record<string, number> = {};
   for (const entry of [...deck.cards, ...deck.reserve ?? []]) pool[entry.cardId] = entry.quantity;
   for (const cards of packs) for (const card of cards) pool[card.id] = (pool[card.id] ?? 0) + 1;

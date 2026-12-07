@@ -1,0 +1,194 @@
+.campaign-expeditions .shop-pack:disabled { cursor: default; opacity: .5; }
+
+/* Hub street scene. Each building borrows the tone of its matching Expedition space. */
+.campaign-body { display: flex; flex-direction: column; padding: 28px 48px; overflow: hidden; }
+.campaign-town {
+  --street: 24%;
+  --exp-pin-height: 92px;
+  --exp-pin-gap: 0px;
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ui-gold-border) 55%, #252525);
+  background:
+    radial-gradient(ellipse 60% 30% at 50% calc(100% - var(--street)), color-mix(in srgb, var(--ui-gold) 22%, transparent), transparent 70%),
+    radial-gradient(ellipse 40% 50% at 85% 10%, #3c2a5a55, transparent 70%),
+    linear-gradient(#05070c, #0c0f18 60%, #1a1716);
+}
+.campaign-town__skyline {
+  position: absolute;
+  z-index: -1;
+  inset: 12% 0 var(--street);
+  background:
+    linear-gradient(90deg, #0a0d14 0 58%, transparent 58%) 0 100% / 97px 38% repeat-x,
+    linear-gradient(90deg, transparent 0 22%, #0c1019 22% 74%, transparent 74%) 30px 100% / 151px 62% repeat-x,
+    linear-gradient(90deg, transparent 0 40%, #0e121c 40% 88%, transparent 88%) 70px 100% / 233px 86% repeat-x;
+  mask-image: linear-gradient(transparent, #000 30%);
+}
+.campaign-town__skyline::after {
+  content: '';
+  position: absolute;
+  inset: 30% 0 0;
+  background: repeating-linear-gradient(90deg, transparent 0 41px, #e4b94f30 41px 44px, transparent 44px 83px) 0 0 / 100% 9px;
+  mask-image: repeating-linear-gradient(transparent 0 26px, #000 26px 35px);
+  opacity: .7;
+}
+.campaign-town__street {
+  position: absolute;
+  z-index: 0;
+  inset: auto 0 0;
+  height: var(--street);
+  overflow: hidden;
+  perspective: 420px;
+  border-top: 2px solid var(--ui-gold);
+  box-shadow: 0 -6px 26px color-mix(in srgb, var(--ui-gold) 45%, transparent);
+  background: linear-gradient(#17140f, #090a0d);
+}
+.campaign-town__street span {
+  position: absolute;
+  inset: 0 -50% -120%;
+  transform: rotateX(62deg);
+  transform-origin: top;
+  background:
+    linear-gradient(90deg, #e4b94f26 1px, transparent 1px) center / 64px 64px,
+    linear-gradient(#e4b94f26 1px, transparent 1px) center / 64px 64px;
+}
+.campaign-town__glint { position: absolute; z-index: 3; top: 22px; right: 26px; background: #0b0d12d9; }
+.campaign-town__error { position: absolute; z-index: 3; top: 22px; left: 26px; margin: 0; }
+.campaign-town__district { position: absolute; inset: 0; z-index: 1; }
+
+.campaign-building {
+  --tone: var(--ui-gold);
+  --width: 260px;
+  --height: 46%;
+  position: absolute;
+  left: var(--x);
+  bottom: var(--street);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--width);
+  height: var(--height);
+  padding: 0;
+  border: 0;
+  color: var(--tone);
+  background: none;
+  cursor: pointer;
+  transform: translateX(-50%);
+  transition: transform 220ms cubic-bezier(.16, 1, .3, 1), filter 220ms;
+}
+.campaign-building--expeditions { --width: 300px; --height: 60%; }
+.campaign-building--merchant { --tone: #91d8ff; --width: 290px; --height: 42%; }
+.campaign-building--deck { --tone: #84e2bb; --width: 270px; --height: 48%; }
+.campaign-building--collection { --tone: #d6afff; --width: 230px; --height: 66%; }
+.campaign-building--entities { --tone: #ff9b93; --width: 280px; --height: 50%; }
+
+.campaign-building__sign {
+  position: relative;
+  z-index: 2;
+  margin-bottom: -2px;
+  padding: 8px 16px;
+  border: 2px solid var(--tone);
+  color: var(--tone);
+  background: #07090d;
+  font: 500 22px 'Nippo Medium', Orbitron, sans-serif;
+  letter-spacing: .08em;
+  text-shadow: 0 0 10px color-mix(in srgb, var(--tone) 70%, transparent);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--tone) 40%, transparent), inset 0 0 12px color-mix(in srgb, var(--tone) 22%, transparent);
+  transition: box-shadow 220ms, color 220ms;
+}
+.campaign-building__body {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  border-top: 3px solid var(--tone);
+  background: linear-gradient(#161b24, #0d1016);
+  box-shadow: 0 -4px 18px color-mix(in srgb, var(--tone) 30%, transparent);
+}
+/* Lit window grid: vertical light stripes cut into rows by dark bands. */
+.campaign-building__body::before {
+  content: '';
+  position: absolute;
+  inset: 22px 22px 38%;
+  background:
+    repeating-linear-gradient(transparent 0 14px, #0d1016 14px 30px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--tone) 30%, transparent) 0 18px, transparent 18px 34px);
+}
+.campaign-building__door {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 30%;
+  height: 28%;
+  transform: translateX(-50%);
+  border: 2px solid var(--tone);
+  border-bottom: 0;
+  background: linear-gradient(color-mix(in srgb, var(--tone) 35%, #07090d), #07090d);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--tone) 45%, transparent);
+  transition: box-shadow 220ms, background 220ms;
+}
+.campaign-building__detail {
+  position: absolute;
+  top: calc(100% + 16px);
+  white-space: nowrap;
+  color: var(--tone);
+  font: 12px Orbitron, sans-serif;
+  letter-spacing: .14em;
+}
+
+/* Expeditions: a descent gate with a hazard-striped shutter. */
+.campaign-building--expeditions .campaign-building__body { clip-path: polygon(0 12%, 18% 0, 82% 0, 100% 12%, 100% 100%, 0 100%); }
+.campaign-building--expeditions .campaign-building__body::before { inset: 30px 30px 62%; }
+.campaign-building--expeditions .campaign-building__door {
+  width: 62%;
+  height: 52%;
+  background:
+    linear-gradient(#07090dcc, transparent 30%, #07090d),
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--tone) 55%, #07090d) 0 12px, #0b0c10 12px 24px);
+}
+/* Merchant: a striped awning over a wide shopfront. */
+.campaign-building--merchant .campaign-building__body::after {
+  content: '';
+  position: absolute;
+  inset: 40% -14px auto;
+  height: 34px;
+  clip-path: polygon(0 0, 100% 0, 94% 100%, 6% 100%);
+  background: repeating-linear-gradient(90deg, var(--tone) 0 22px, #1a2230 22px 44px);
+  opacity: .85;
+}
+.campaign-building--merchant .campaign-building__body::before { inset: 18px 22px 66%; }
+.campaign-building--merchant .campaign-building__door { width: 60%; height: 34%; }
+/* Collection: a stepped archive tower. */
+.campaign-building--collection .campaign-building__body { clip-path: polygon(20% 0, 80% 0, 80% 8%, 100% 8%, 100% 100%, 0 100%, 0 8%, 20% 8%); }
+.campaign-building--collection .campaign-building__body::before { inset: 48px 26px 32%; }
+/* Entities: a domed hall. */
+.campaign-building--entities .campaign-building__body { border-radius: 50% 50% 0 0 / 34% 34% 0 0; }
+.campaign-building--entities .campaign-building__body::before { inset: 34% 30px 36%; }
+
+.campaign-building:focus-visible { outline: none; }
+.campaign-building:focus-visible .campaign-building__sign { outline: 2px solid #fff; outline-offset: 4px; }
+@media (hover: hover) {
+  .campaign-building:hover:not(:disabled) { transform: translateX(-50%) translateY(-6px); filter: brightness(1.15); }
+}
+.campaign-building:is(:hover, :focus-visible):not(:disabled) .campaign-building__sign {
+  color: #fff;
+  box-shadow: 0 0 28px color-mix(in srgb, var(--tone) 70%, transparent), inset 0 0 18px color-mix(in srgb, var(--tone) 40%, transparent);
+}
+.campaign-building:is(:hover, :focus-visible):not(:disabled) .campaign-building__door {
+  box-shadow: 0 0 40px color-mix(in srgb, var(--tone) 80%, transparent);
+}
+.campaign-building:disabled { cursor: default; filter: grayscale(.85) brightness(.55); }
+.campaign-building[aria-disabled="true"] { pointer-events: none; }
+
+.campaign-town__player {
+  --exp-pin-gap: 0px;
+  z-index: 2;
+  top: calc(100% - var(--street) + 70px);
+  width: 58px;
+  transition: left 600ms cubic-bezier(.45, 0, .25, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .campaign-building, .campaign-town__player { transition: none; }
+}

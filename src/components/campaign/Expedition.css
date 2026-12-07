@@ -596,3 +596,12 @@ button.expedition__arrow:active .expedition__tile-face { transform: translateY(3
 @container (max-width: 430px) {
     .expedition__steps { flex-direction: column; gap: 3px; font-size: 10px; text-align: center; }
 }
+
+.campaign-expedition { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.campaign-expedition .expedition { flex: 1; min-height: 0; padding: 24px 56px 32px; }
+.expedition__dialog--cards { width: min(820px, 92vw); }
+.expedition__cards { max-height: 52vh; margin-top: 18px; overflow-y: auto; }
+.expedition__cards .shop-result { display: grid; gap: 10px; }
+.expedition__cards .shop-result__card { display: block; padding: 0; border: 0; background: none; cursor: pointer; }
+.expedition__stock { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
+.expedition__stock li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--page-rule, #ffffff1f); }

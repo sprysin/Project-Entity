@@ -50,6 +50,8 @@ interface GameViewProps {
   debugSettings?: PlaytestDebugSettings;
   remote?: RemoteDuel;
   createInitialState?: () => GameState;
+  /** Player one's LP when it carries over from an earlier duel. */
+  startingLp?: number;
 }
 
 type DuelEntryProps = GameViewProps & {
@@ -82,8 +84,8 @@ const GameView: React.FC<DuelEntryProps> = ({ introTitle, onlineIntro, ...props 
  * GameView Component
  * The core battle interface. Manages game state, turn logic, animations, and user interactions.
  */
-const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, quitMessage, initialDecks, opponentMode = 'self' as OpponentMode, debugSettings = {} as PlaytestDebugSettings, remote: incomingRemote, createInitialState }) => {
-  const { gameState, state, actions, remote } = useGameLogic(initialDecks, opponentMode, debugSettings, incomingRemote, createInitialState);
+const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, quitMessage, initialDecks, opponentMode = 'self' as OpponentMode, debugSettings = {} as PlaytestDebugSettings, remote: incomingRemote, createInitialState, startingLp }) => {
+  const { gameState, state, actions, remote } = useGameLogic(initialDecks, opponentMode, debugSettings, incomingRemote, createInitialState, startingLp);
   const [startingHandIndices, setStartingHandIndices] = React.useState<number[]>([]);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const entry = React.useRef<HTMLDivElement>(null);

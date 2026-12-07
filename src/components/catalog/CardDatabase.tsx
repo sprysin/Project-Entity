@@ -3,7 +3,7 @@ import CatalogFilters, { useCatalogFilters } from './CatalogFilters';
 import BackToHubButton from '../common/BackToHubButton';
 import PageBrand from '../common/PageBrand';
 import { matchesCardCatalog, cardSubtype } from '../../cards/CardRegistry';
-import { sortedCards } from '../../decks';
+import { sortedCards, type CardPool } from '../../decks';
 import { CardDetail } from '../cards/CardDetail';
 import { CardPreview } from '../cards/CardPreview';
 import { CardType, Card, PawnSubtype } from '../../types';
@@ -13,6 +13,8 @@ import './CardDatabase.css';
 
 interface CardDatabaseProps {
     onBack: () => void;
+    /** Campaign collections list owned cards only. */
+    owned?: CardPool;
 }
 
 const rarityCodes: Record<Card['rarity'], string> = {
@@ -26,12 +28,12 @@ const catalogTypes = [
     { type: CardType.CONDITION, label: 'Conditions', icon: <i className="fa-solid fa-hourglass-half" aria-hidden="true" />, tone: 'condition' },
 ] as const;
 
-const CardDatabase: React.FC<CardDatabaseProps> = ({ onBack }) => {
+const CardDatabase: React.FC<CardDatabaseProps> = ({ onBack, owned }) => {
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedCard, setSelectedCard] = useState<Card | null>(null);
     const [inspected, setInspected] = useState<Card | null>(null);
     const filters = useCatalogFilters();
-    const filteredCards = sortedCards().filter(card => matchesCardCatalog(card, searchQuery) && filters.matches(card));
+    const filteredCards = sortedCards().filter(card => (!owned || owned[card.id] > 0) && matchesCardCatalog(card, searchQuery) && filters.matches(card));
     const sections = searchQuery.trim()
         ? [{ type: 'search', label: 'Search results', icon: <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />, tone: 'pawn', entries: [...filteredCards].sort((a, b) => a.name.localeCompare(b.name)) }]
         : catalogTypes.map(section => ({ ...section, entries: filteredCards.filter(card => card.type === section.type)
@@ -40,17 +42,17 @@ const CardDatabase: React.FC<CardDatabaseProps> = ({ onBack }) => {
 
     return <div className="card-database entity-page">
         <header className="entity-topbar database-topbar">
-            <PageBrand section="CARD DATABASE / INDEX" />
-            <BackToHubButton onClick={onBack} />
+            <PageBrand section={owned ? 'CAMPAIGN / COLLECTION' : 'CARD DATABASE / INDEX'} />
+            <BackToHubButton onClick={onBack} label={owned ? 'Back to campaign' : undefined} />
         </header>
 
         <div className="database-body">
             <main className="database-main">
                 <div className="database-intro">
                     <div>
-                        <h1>CARD <em>DATABASE</em></h1>
+                        <h1>{owned ? <>CARD <em>COLLECTION</em></> : <>CARD <em>DATABASE</em></>}</h1>
                     </div>
-                    <span className="database-total">{String(filteredCards.length).padStart(2, '0')}<small>{searchQuery || filters.active ? 'MATCHING CARDS' : 'CARDS IN GAME'}</small></span>
+                    <span className="database-total">{String(filteredCards.length).padStart(2, '0')}<small>{searchQuery || filters.active ? 'MATCHING CARDS' : owned ? 'CARDS OWNED' : 'CARDS IN GAME'}</small></span>
                 </div>
 
                 <div className="database-tools">

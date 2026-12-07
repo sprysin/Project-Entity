@@ -16,7 +16,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(), save: vi.fn(), confirm: vi.fn(), message: vi.fn() }));
 
-import { awardDuelXp, getAccount, getCollection, flushSaves, getSettings, saveProfile, saveSettings, getSavedDecks, hasCardPoolChanges, initializeStorage, migrateSave, saveActivationPopupMode, saveDeckLibrary } from '../src/desktop/storage';
+import { awardDuelXp, changeCampaign, getAccount, getCampaign, getCollection, flushSaves, getSettings, saveProfile, saveSettings, getSavedDecks, hasCardPoolChanges, initializeStorage, migrateSave, saveActivationPopupMode, saveDeckLibrary } from '../src/desktop/storage';
 import { createGame } from '../src/game/engine';
 import { cardRegistry } from '../src/cards/CardRegistry';
 import { newDeck, deckSize, isDeckPlayable } from '../src/decks';
@@ -64,9 +64,13 @@ it('keeps the previous save and cached state when replacement fails, then suppor
   expect(pool.cards).toEqual(starter.cards);
   starter.cards.length = 0;
   expect(getCollection()).toEqual(pool);
+  await expect(changeCampaign(-1)).rejects.toThrow('Not enough Glint');
+  await changeCampaign(30, ['P_Eggolem']);
   await saveDeckLibrary([]);
   await initializeStorage();
   expect(getSavedDecks()).toEqual([]);
+  expect(getCampaign().glint).toBe(30);
+  expect(getCampaign().collection.cards).toContainEqual({ cardId: 'P_Eggolem', quantity: 1 });
   expect(getCollection()).toEqual(pool);
   const deck = newDeck();
   await saveDeckLibrary([deck]);
@@ -89,6 +93,7 @@ it('migrates legacy arrays and rejects future versions and duplicate IDs', () =>
   expect(migrateSave(legacy).account).toMatchObject({ ...legacy.account, statistics: { wins: 0, highestDuelScore: 0, trackedSince: expect.any(String) } });
   expect(() => migrateSave({ ...legacy, account: { ...legacy.account, statistics: { ...getAccount().statistics, wins: -1 } } })).toThrow('Invalid account statistics');
   expect(() => migrateSave({ ...migrateSave([]), account: { totalXp: -1, lastDuelId: null } })).toThrow('Invalid account');
+  expect(() => migrateSave({ ...migrateSave([]), campaign: { ...migrateSave([]).campaign, glint: -1 } })).toThrow('Invalid campaign');
   expect(migrateSave({ version: 1, decks: [], settings: { activationPopupsEnabled: false, profileIcon: 'star', blueGreenBoard: true } }).settings).toEqual({ activationPopupMode: 'off', username: 'Player 1', profileImage: null, volume: 80, fannedOutPiles: false, artGlow: true });
   expect(() => migrateSave({ version: 1, decks: [], settings: { activationPopupMode: 'always' } })).toThrow('Invalid settings');
   for (const settings of [{ username: ' ' }, { username: 'x'.repeat(25) }, { profileImage: 'https://example.com/image.png' }, { volume: -1 }, { volume: 101 }, { fannedOutPiles: 'yes' }]) {

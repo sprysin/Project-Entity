@@ -31,7 +31,7 @@ import { getActivationPopupMode, getSettings, saveActivationPopupMode } from '..
 import { showMessage } from '../desktop/files';
 import type { OnlineCommand, RemoteDuel } from '../multiplayer/protocol';
 
-export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] = [null, null], opponentMode: OpponentMode = 'self', debugSettings: PlaytestDebugSettings = {}, incomingRemote?: RemoteDuel, createInitialState?: () => GameState) => {
+export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] = [null, null], opponentMode: OpponentMode = 'self', debugSettings: PlaytestDebugSettings = {}, incomingRemote?: RemoteDuel, createInitialState?: () => GameState, startingLp = 800) => {
     // Core Game State
     const [localGame, setGameState] = useState<GameState | null>(null);
     const incomingView = incomingRemote?.view;
@@ -289,9 +289,9 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
         }
         const p1Deck = initialDecks[0] ? createRuntimeDeck(initialDecks[0], 'player1') : createDeck('player1');
         const p2Deck = initialDecks[1] ? createRuntimeDeck(initialDecks[1], 'player2') : createDeck('player2');
-        animations.lastLp.current = [800, 800];
+        animations.lastLp.current = [startingLp, 800];
         const initialGame = createGame([
-            { id: 'player1', name: getSettings().username, deck: p1Deck, reserve: initialDecks[0] ? createRuntimeReserve(initialDecks[0], 'player1') : createReserve('player1'), deckName: initialDecks[0]?.name ?? 'Random test deck' },
+            { id: 'player1', name: getSettings().username, deck: p1Deck, reserve: initialDecks[0] ? createRuntimeReserve(initialDecks[0], 'player1') : createReserve('player1'), deckName: initialDecks[0]?.name ?? 'Random test deck', lp: startingLp },
             { id: 'player2', name: opponentMode === 'ai' ? 'AI' : 'Player 2', deck: p2Deck, reserve: initialDecks[1] ? createRuntimeReserve(initialDecks[1], 'player2') : createReserve('player2'), deckName: initialDecks[1]?.name ?? 'Random test deck' }
         ], opponentMode === 'ai' && debugSettings.alwaysGoFirst ? undefined : Math.random() < 0.5 ? 0 : 1);
         if (opponentMode === 'ai' && debugSettings.chooseStartingHand) setStartingHandGame(initialGame);
