@@ -70,7 +70,7 @@ export default function Singleplayer({ onBack }: { onBack: () => void }) {
     }
   };
 
-  if (campaign) return <Campaign onBack={() => setCampaign(false)} />;
+  if (campaign) return <Campaign onBack={() => setCampaign(false)} onHome={onBack} />;
   if (run?.stage === 'intro') return <DuelIntro title="Draft Duel" opponent={{ name: 'AI', ai: true }} onComplete={finishIntro} />;
   if (run?.stage === 'editing') return <DeckCreator onBack={() => setRun({ ...run, stage: 'standby' })}
     draft={{ deck: run.deck, pool: run.pool, onDone: useDeck }} />;

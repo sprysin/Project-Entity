@@ -192,3 +192,9 @@
 @media (prefers-reduced-motion: reduce) {
   .campaign-building, .campaign-town__player { transition: none; }
 }
+
+/* Expedition travel intro: the bar fills while the player heads to the location. */
+.campaign-travel { cursor: pointer; }
+.campaign-travel__bar { width: min(560px, 80vw); margin: 28px auto 0; }
+.campaign-travel__bar i { width: 100%; animation: campaign-travel-fill linear both; }
+@keyframes campaign-travel-fill { from { width: 0; } }

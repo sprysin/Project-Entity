@@ -5,7 +5,7 @@ import { CardDetail, ScaledCard } from '../cards/CardDetail';
 import { DuelPrompt } from './DuelPrompt';
 import { playSound } from '../../audio';
 
-export const QuitDuelDialog: React.FC<{ onCancel: () => void; onConfirm: () => void; title?: string; message?: string }> = ({ onCancel, onConfirm, title = 'Quit this duel?', message = 'Your current duel progress will be lost. Neither player will earn XP.' }) => {
+export const QuitDuelDialog: React.FC<{ onCancel: () => void; onConfirm: () => void; title?: string; message?: string; cancelLabel?: string; confirmLabel?: string }> = ({ onCancel, onConfirm, title = 'Quit this duel?', message = 'Your current duel progress will be lost. Neither player will earn XP.', cancelLabel = 'Keep Playing', confirmLabel = 'Quit Duel' }) => {
     const cancelButton = React.useRef<HTMLButtonElement>(null);
     const confirmButton = React.useRef<HTMLButtonElement>(null);
 
@@ -43,8 +43,8 @@ export const QuitDuelDialog: React.FC<{ onCancel: () => void; onConfirm: () => v
                     </header>
                     <p id="quit-duel-description">{message}</p>
                     <div className="quit-duel-dialog__actions">
-                        <button data-sound="cancellation" ref={cancelButton} type="button" className="quit-duel-dialog__cancel" onClick={onCancel}>Keep Playing</button>
-                        <button data-sound="select-small" ref={confirmButton} type="button" className="quit-duel-dialog__confirm" onClick={onConfirm}>Quit Duel</button>
+                        <button data-sound="cancellation" ref={cancelButton} type="button" className="quit-duel-dialog__cancel" onClick={onCancel}>{cancelLabel}</button>
+                        <button data-sound="select-small" ref={confirmButton} type="button" className="quit-duel-dialog__confirm" onClick={onConfirm}>{confirmLabel}</button>
                     </div>
                 </section>
             </div>

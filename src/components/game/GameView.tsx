@@ -52,6 +52,8 @@ interface GameViewProps {
   createInitialState?: () => GameState;
   /** Player one's LP when it carries over from an earlier duel. */
   startingLp?: number;
+  /** Dev builds only: pressing X wins the duel through `onComplete`. */
+  devInstantWin?: boolean;
 }
 
 type DuelEntryProps = GameViewProps & {
@@ -84,8 +86,17 @@ const GameView: React.FC<DuelEntryProps> = ({ introTitle, onlineIntro, ...props 
  * GameView Component
  * The core battle interface. Manages game state, turn logic, animations, and user interactions.
  */
-const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, quitMessage, initialDecks, opponentMode = 'self' as OpponentMode, debugSettings = {} as PlaytestDebugSettings, remote: incomingRemote, createInitialState, startingLp }) => {
+const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, quitMessage, initialDecks, opponentMode = 'self' as OpponentMode, debugSettings = {} as PlaytestDebugSettings, remote: incomingRemote, createInitialState, startingLp, devInstantWin }) => {
   const { gameState, state, actions, remote } = useGameLogic(initialDecks, opponentMode, debugSettings, incomingRemote, createInitialState, startingLp);
+  React.useEffect(() => {
+    if (!import.meta.env.DEV || !devInstantWin || !gameState || !onComplete) return;
+    const win = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'x' || event.repeat || (event.target as Element).closest?.('input, textarea')) return;
+      onComplete({ ...gameState, winner: gameState.players[0].name, isDraw: false });
+    };
+    window.addEventListener('keydown', win);
+    return () => window.removeEventListener('keydown', win);
+  }, [devInstantWin, gameState, onComplete]);
   const [startingHandIndices, setStartingHandIndices] = React.useState<number[]>([]);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const entry = React.useRef<HTMLDivElement>(null);

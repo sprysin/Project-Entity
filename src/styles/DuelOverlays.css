@@ -1592,6 +1592,30 @@
   outline-offset: 2px;
 }
 
+/* Deck plus Stash: a taller panel that scrolls both sections together. */
+.deck-view-panel--stash {
+  width: min(1560px, 100%);
+  height: 100%;
+  max-height: none;
+}
+
+.deck-view-panel--stash .deck-view-collection {
+  overflow-y: auto;
+}
+
+.deck-view-panel--stash .deck-view-grid {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  overflow: visible;
+}
+
+.deck-view-section {
+  margin: 4px 0 10px;
+  color: var(--ui-gold);
+  font: 700 12px Orbitron, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
 @media (max-width: 900px) {
   .deck-view-overlay {
     padding: 12px;

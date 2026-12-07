@@ -63,10 +63,14 @@ export const DeckViewModal: React.FC<{
     deck: Card[];
     playerName: string;
     deckName?: string;
-}> = ({ isOpen, onClose, deck, playerName, deckName }) => {
+    /** Cards held beside the deck (an Expedition's Stash), shown as a second section in a larger panel. */
+    stash?: Card[];
+}> = ({ isOpen, onClose, deck, playerName, deckName, stash }) => {
     const sortedDeck = React.useMemo(() => {
         return [...deck].sort((a, b) => typeOrder[a.type] - typeOrder[b.type] || a.name.localeCompare(b.name));
     }, [deck]);
+    const sortedStash = React.useMemo(() => [...stash ?? []]
+        .sort((a, b) => typeOrder[a.type] - typeOrder[b.type] || a.name.localeCompare(b.name)), [stash]);
 
     const [selectedCard, setSelectedCard] = React.useState<Card | null>(null);
 
@@ -91,10 +95,28 @@ export const DeckViewModal: React.FC<{
     }, [isOpen, onClose]);
 
     if (!isOpen) return null;
+    const grid = (cards: Card[]) => <div className="deck-view-grid">
+        {cards.map(card => {
+            const isSelected = selectedCard?.instanceId === card.instanceId;
+            return (
+                <button
+                    data-sound="select-small"
+                    type="button"
+                    key={card.instanceId}
+                    aria-label={`View ${card.name}`}
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedCard(card)}
+                    className={`deck-view-card ${isSelected ? 'is-selected' : ''}`}
+                >
+                    <CardDetail card={card} className="pointer-events-none h-full w-full" />
+                </button>
+            );
+        })}
+    </div>;
 
     return (
         <div className="deck-view-overlay animate-in fade-in duration-200" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-            <section className="deck-view-panel" role="dialog" aria-modal="true" aria-labelledby="deck-view-title">
+            <section className={`deck-view-panel${stash ? ' deck-view-panel--stash' : ''}`} role="dialog" aria-modal="true" aria-labelledby="deck-view-title">
                 <header className="deck-view-header">
                     <div className="deck-view-mark" aria-hidden="true"><i className="fa-solid fa-layer-group" /></div>
                     <div className="deck-view-heading">
@@ -119,24 +141,9 @@ export const DeckViewModal: React.FC<{
                     </div>
 
                     <div className="deck-view-collection">
-                        <div className="deck-view-grid">
-                            {sortedDeck.map(card => {
-                                const isSelected = selectedCard?.instanceId === card.instanceId;
-                                return (
-                                    <button
-                                        data-sound="select-small"
-                                        type="button"
-                                        key={card.instanceId}
-                                        aria-label={`View ${card.name}`}
-                                        aria-pressed={isSelected}
-                                        onClick={() => setSelectedCard(card)}
-                                        className={`deck-view-card ${isSelected ? 'is-selected' : ''}`}
-                                    >
-                                        <CardDetail card={card} className="pointer-events-none h-full w-full" />
-                                    </button>
-                                );
-                            })}
-                        </div>
+                        {stash && <h3 className="deck-view-section">Deck</h3>}
+                        {grid(sortedDeck)}
+                        {stash && <><h3 className="deck-view-section">Stash</h3>{grid(sortedStash)}</>}
                     </div>
                 </div>
             </section>

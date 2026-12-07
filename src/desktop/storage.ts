@@ -5,6 +5,7 @@ import { isReservePawn } from '../game/cardHelpers';
 import { ActivationPopupMode, GameState } from '../types';
 import { DuelStats, emptyDuelStats, getDuelReport } from '../game/duelReport';
 import starterDeck from '../data/starter-deck.json';
+import { parseSavedRun } from '../game/expedition';
 
 export interface AccountStatistics extends DuelStats {
   trackedSince: string;
@@ -35,12 +36,13 @@ export interface SaveData {
   collection: Pick<SavedDeck, 'cards' | 'reserve'>;
   account: { totalXp: number; lastDuelId: string | null; statistics: AccountStatistics };
   /** Campaign cards are earned separately from the free card pool. */
-  campaign: { glint: number; collection: Pick<SavedDeck, 'cards' | 'reserve'>; deck: SavedDeck };
+  /** `run` is a saved Expedition (see `serializeRun`); Campaign resumes it while present. */
+  campaign: { glint: number; collection: Pick<SavedDeck, 'cards' | 'reserve'>; deck: SavedDeck; run: unknown };
   settings: { activationPopupMode: ActivationPopupMode; username: string; profileImage: string | null; volume: number; fannedOutPiles: boolean; artGlow: boolean };
 }
 function newCampaign(): SaveData['campaign'] {
   const deck = parseDeck({ ...starterDeck, id: 'campaign-deck' });
-  return { glint: 0, collection: { cards: deck.cards, reserve: deck.reserve ?? [] }, deck };
+  return { glint: 0, collection: { cards: deck.cards, reserve: deck.reserve ?? [] }, deck, run: null };
 }
 const empty = (): SaveData => ({ version: 1, decks: [], collection: { cards: [], reserve: [] }, account: { totalXp: 0, lastDuelId: null, statistics: emptyStatistics() }, campaign: newCampaign(), settings: { activationPopupMode: 'auto', username: 'Player 1', profileImage: null, volume: 80, fannedOutPiles: false, artGlow: true } });
 
@@ -95,7 +97,11 @@ export function migrateSave(raw: unknown, onCardPoolChange?: () => void): SaveDa
   let campaign = newCampaign();
   if (data.campaign !== undefined) {
     if (!data.campaign || !Number.isSafeInteger(data.campaign.glint) || data.campaign.glint < 0) throw new Error('Invalid campaign progress in save file.');
-    campaign = { glint: data.campaign.glint, collection: parsePool(data.campaign.collection), deck: parseOwned(data.campaign.deck) };
+    campaign = {
+      glint: data.campaign.glint, collection: parsePool(data.campaign.collection), deck: parseOwned(data.campaign.deck),
+      // A damaged run save is dropped rather than blocking the rest of the save.
+      run: parseSavedRun(data.campaign.run) ? data.campaign.run : null,
+    };
   }
   return { version: 1, decks, collection, account: { ...account, statistics: parseStatistics(account.statistics) }, campaign, settings: { activationPopupMode, username: username.trim(), profileImage, volume, fannedOutPiles, artGlow } };
 }
@@ -205,7 +211,14 @@ export const saveCampaignDeck = (deck: SavedDeck) => {
   return update(previous => ({ ...previous, campaign: { ...previous.campaign, deck: parsed } }));
 };
 /** Adds or spends Glint and adds earned cards in one write; never allows a negative balance. */
-export const changeCampaign = (glint: number, cardIds: readonly string[] = []) => update(previous => {
+export const changeCampaign = (glint: number, cardIds: readonly string[] = []) => update(previous => withRewards(previous, glint, cardIds));
+export const saveExpeditionRun = (run: unknown) => update(previous => ({ ...previous, campaign: { ...previous.campaign, run } }));
+/** Rewards and clearing the run save share one write, so a resumed run can never pay out twice. */
+export const finishExpedition = (glint: number, cardIds: readonly string[]) => update(previous => {
+  const next = withRewards(previous, glint, cardIds);
+  return { ...next, campaign: { ...next.campaign, run: null } };
+});
+function withRewards(previous: SaveData, glint: number, cardIds: readonly string[]): SaveData {
   const balance = previous.campaign.glint + glint;
   if (!Number.isSafeInteger(balance) || balance < 0) throw new Error('Not enough Glint.');
   const collection = structuredClone(previous.campaign.collection);
@@ -219,5 +232,5 @@ export const changeCampaign = (glint: number, cardIds: readonly string[] = []) =
     else pile.push({ cardId, quantity: 1 });
   }
   return { ...previous, campaign: { ...previous.campaign, glint: balance, collection } };
-});
+}
 export const flushSaves = () => pendingWrite;

@@ -2,9 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { cardRegistry, type CardDefinition } from '../../cards/CardRegistry';
 import { deckSize, isDeckPlayable, type SavedDeck } from '../../decks';
 import { setCloseReason } from '../../desktop/lifecycle';
-import { changeCampaign, getCampaign, saveCampaignDeck } from '../../desktop/storage';
+import { changeCampaign, finishExpedition, getCampaign, saveCampaignDeck } from '../../desktop/storage';
 import { draftPool } from '../../game/draftDuel';
-import { EXPEDITIONS, PACK_PRICE, type Expedition as ExpeditionData } from '../../game/expedition';
+import { EXPEDITIONS, PACK_PRICE, parseSavedRun, type Expedition as ExpeditionData } from '../../game/expedition';
 import { rarityColor } from '../../shop/PackLogic';
 import { CARD_RARITY_TIERS } from '../../types';
 import { CardDetail } from '../cards/CardDetail';
@@ -13,11 +13,11 @@ import CardDatabase from '../catalog/CardDatabase';
 import BackToHubButton from '../common/BackToHubButton';
 import PageBrand from '../common/PageBrand';
 import DeckCreator from '../decks/DeckCreator';
-import { PackArtwork } from '../shop/PackOpening';
 import Shop from '../shop/Shop';
 import pinFrames from '../../assets/expedition-player-pin.png';
 import Expedition, { type ExpeditionResult } from './Expedition';
 import '../shop/Shop.css';
+import '../game/DuelIntro.css';
 import './Campaign.css';
 
 type View = 'hub' | 'expeditions' | 'merchant' | 'deck' | 'collection';
@@ -26,11 +26,35 @@ const outcomeTitles: Record<ExpeditionResult['outcome'], string> = {
   complete: 'EXPEDITION COMPLETE', extracted: 'EXTRACTED', failed: 'EXPEDITION FAILED',
 };
 
-/** The Campaign hub: earned cards, Glint and the modes that spend or award them. */
-export default function Campaign({ onBack }: { onBack: () => void }) {
+const TRAVEL_MS = 2600;
+/** The trip to an Expedition: its name and a bar that fills on the way. A click skips it. */
+function ExpeditionTravel({ name, onArrive }: { name: string; onArrive: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  useEffect(() => {
+    heading.current?.focus();
+    const timer = window.setTimeout(onArrive, reducedMotion ? 1200 : TRAVEL_MS);
+    return () => window.clearTimeout(timer);
+  }, [onArrive, reducedMotion]);
+  return <main className="duel-intro campaign-travel" aria-labelledby="campaign-travel-title" onClick={onArrive}
+    onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ' || event.key === 'Escape') onArrive(); }}>
+    <div className="duel-intro__stage">
+      <h1 id="campaign-travel-title" className="duel-intro__title" ref={heading} tabIndex={-1}>{name}</h1>
+      <div className="expedition__floor-bar campaign-travel__bar" aria-hidden="true">
+        <i style={{ animationDuration: `${reducedMotion ? 0 : TRAVEL_MS}ms` }} />
+      </div>
+    </div>
+  </main>;
+}
+
+/** The Campaign hub: earned cards, Glint and the modes that spend or award them. A saved Expedition opens straight away. */
+export default function Campaign({ onBack, onHome }: { onBack: () => void; onHome: () => void }) {
   const [campaign, setCampaign] = useState(getCampaign);
   const [view, setView] = useState<View>('hub');
-  const [expedition, setExpedition] = useState<ExpeditionData | null>(null);
+  const [saved, setSaved] = useState(() => parseSavedRun(getCampaign().run));
+  const [expedition, setExpedition] = useState<ExpeditionData | null>(() => EXPEDITIONS.find(entry => entry.id === saved?.expedition) ?? null);
+  const [travelling, setTravelling] = useState(false);
+  const arrive = React.useCallback(() => setTravelling(false), []);
   const [result, setResult] = useState<ExpeditionResult & { saved: boolean } | null>(null);
   const [inspected, setInspected] = useState<CardDefinition | null>(null);
   const [error, setError] = useState('');
@@ -50,7 +74,7 @@ export default function Campaign({ onBack }: { onBack: () => void }) {
   async function secure(outcome: ExpeditionResult) {
     setError('');
     try {
-      if (outcome.outcome !== 'failed') await changeCampaign(outcome.glint, outcome.cards);
+      await finishExpedition(outcome.glint, outcome.cards);
       setResult({ ...outcome, saved: true });
     } catch {
       setResult({ ...outcome, saved: false });
@@ -66,8 +90,9 @@ export default function Campaign({ onBack }: { onBack: () => void }) {
     setView('hub');
   }
 
-  if (expedition) return <Expedition expedition={expedition} deck={campaign.deck}
-    onFinish={outcome => { setExpedition(null); setView('hub'); void secure(outcome); }} />;
+  if (expedition && travelling) return <ExpeditionTravel name={expedition.name} onArrive={arrive} />;
+  if (expedition) return <Expedition expedition={expedition} deck={campaign.deck} saved={saved}
+    onFinish={outcome => { setExpedition(null); setSaved(null); setView('hub'); void secure(outcome); }} onSaveAndQuit={onHome} />;
   if (view === 'merchant') return <Shop onBack={() => setView('hub')} merchant={{
     glint: campaign.glint,
     buy: async (cost, cardIds) => { await changeCampaign(-cost, cardIds); refresh(); },
@@ -139,11 +164,10 @@ export default function Campaign({ onBack }: { onBack: () => void }) {
         {error && <p className="settings-error" role="alert">{error}</p>}
         <>
           {!playable && <p className="shop-notice" role="status">Your campaign deck needs 40–60 cards.</p>}
-          <div className="shop-pack-grid campaign-expeditions">{EXPEDITIONS.map(entry => <button key={entry.pack.id} type="button"
-            className="shop-pack entity-panel" style={tone(entry.pack.color)} data-sound="select" disabled={!playable} onClick={() => setExpedition(entry)}>
+          <div className="shop-pack-grid campaign-expeditions">{EXPEDITIONS.map(entry => <button key={entry.id} type="button"
+            className="shop-pack entity-panel" data-sound="select" disabled={!playable} onClick={() => { setExpedition(entry); setTravelling(true); }}>
             <span className="shop-pack__top">{String(entry.floors).padStart(2, '0')} FLOORS</span>
-            <PackArtwork pack={entry.pack} />
-            <div className="shop-pack__copy"><h2>{entry.pack.name}</h2></div>
+            <div className="shop-pack__copy"><h2>{entry.name}</h2></div>
           </button>)}</div>
         </>
       </>}

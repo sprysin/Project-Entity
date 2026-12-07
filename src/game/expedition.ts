@@ -1,14 +1,18 @@
 import { npcDecks } from '../data/NPC decks';
-import type { CardDefinition } from '../cards/CardRegistry';
+import { cardRegistry, type CardDefinition } from '../cards/CardRegistry';
+import { parseDeck, type SavedDeck } from '../decks';
 import { openPack } from '../shop/PackLogic';
-import { PACKS, type Pack } from '../shop/packs';
+import { PACKS } from '../shop/packs';
 import { CARD_RARITY_TIERS } from '../types';
 
 // Tuning values for the open economy decisions. Adjust after playtesting.
 export const MAX_LP = 800;
 export const PACK_PRICE = 150;
 const GLINT_PER_SCORE = 1 / 20;
-const PACK_REWARD_CHANCE = 0.15;
+const DUEL_CARD_CHANCE = 0.5;
+const DOUBLE_CARD_CHANCE = 0.25;
+/** Share of ??? spaces that hide a card find. */
+const MYSTERY_CARD_SHARE = 0.3;
 // Junctions per floor. Floors grow with depth up to this cap.
 const MAX_NODES = { columns: 8, rows: 6 };
 
@@ -17,18 +21,27 @@ export const TRADER_ITEMS = {
     controlled: { label: 'Controlled roll', price: 80, tone: 'var(--ui-gold)' },
     reroll: { label: 'Reroll', price: 40, tone: 'var(--ui-silver)' },
     boost: { label: 'Movement +1', price: 30, tone: 'var(--ui-text)' },
+    double: { label: 'Double dice', price: 60, tone: '#d0694f' },
+    micro: { label: 'Micro dice', price: 40, tone: '#6fa3c9' },
     map: { label: 'Floor map', price: 60, tone: '' },
     extraction: { label: 'Card extraction', price: 250, tone: '' },
 } as const;
 export type TraderItem = keyof typeof TRADER_ITEMS;
-export const DICE_ITEMS = ['controlled', 'reroll', 'boost'] as const;
+export const DICE_ITEMS = ['controlled', 'reroll', 'boost', 'double', 'micro'] as const;
+/** Sides of each die thrown by a roll. */
+const DICE = { d6: [6], double: [6, 6], micro: [3] } as const;
+export type DieKind = keyof typeof DICE;
+export const rollFaces = (kind: DieKind, random = Math.random) => DICE[kind].map(sides => 1 + Math.floor(random() * sides));
 export const cardPrice = (card: CardDefinition) => 60 + 40 * CARD_RARITY_TIERS[card.rarity];
 /** Floors repeat this cadence of Exfil Zones; the final exit always completes the run. */
 export const EXFIL_EVERY = 3;
 
-/** Each themed pack is one Expedition and its reward pool. */
-export const EXPEDITIONS = PACKS.filter(pack => pack.rotationWeight > 0).map((pack, index) => ({ pack, floors: 4 + index }));
-export type Expedition = (typeof EXPEDITIONS)[number];
+/** Every card can drop, with the Collector Pack's rarity odds. */
+const REWARD_POOL = PACKS.find(pack => pack.id === 'master')!;
+export type Expedition = { id: string; name: string; floors: number };
+export const EXPEDITIONS: readonly Expedition[] = [
+    { id: 'black-market', name: 'The Untamed Underground Black-market', floors: 6 },
+];
 
 const expeditionNpcIds = ['frosted-horrors', 'ember-brigade', 'forest-hunters'];
 const floorNpcIds: Partial<Record<number, readonly string[]>> = {
@@ -109,10 +122,14 @@ export function generateFloor(depth: number, random = Math.random) {
     [...plan].forEach((kind, index) => { if (index < rest.length) cells[rest[index]] = kind; });
     cells[start] = 'S';
     cells[exit] = 'X';
+    // Mystery spaces keep their type hidden until the player enters them; some empty ones hide a card (C).
+    const mystery = rest.filter(id => 'DET'.includes(cells[id]) && random() < 0.25);
+    const finds = rest.filter(id => cells[id] === '.')
+        .slice(0, Math.round(mystery.length * MYSTERY_CARD_SHARE / (1 - MYSTERY_CARD_SHARE)) || Number(random() < MYSTERY_CARD_SHARE));
+    finds.forEach(id => { cells[id] = 'C'; });
     return {
         width, height, cells: cells.join(''), start,
-        // Mystery spaces keep their type hidden until the player enters them.
-        mystery: new Set(rest.filter(id => 'DET'.includes(cells[id]) && random() < 0.25)),
+        mystery: new Set([...mystery, ...finds]),
         spaces: cells.flatMap((kind, id) => kind === ' ' ? [] : [{ kind, id }]),
     };
 }
@@ -169,8 +186,75 @@ export function step(floor: Floor, move: Movement, next: number): Movement {
 }
 
 export const duelGlint = (score: number) => Math.floor(score * GLINT_PER_SCORE);
-/** A won duel awards one card, or occasionally a full pack. */
-export function duelReward(pack: Pack, random = Math.random) {
-    const cards = openPack(pack, random);
-    return (random() < PACK_REWARD_CHANCE ? cards : cards.slice(0, 1)).map(card => card.id);
+const rewardCards = (count: number, random = Math.random) => openPack(REWARD_POOL, random).slice(0, count).map(card => card.id);
+/** A won duel sometimes awards a card, occasionally two. */
+export const duelReward = (random = Math.random) =>
+    random() < DUEL_CARD_CHANCE ? rewardCards(random() < DOUBLE_CARD_CHANCE ? 2 : 1, random) : [];
+export const cardFind = (random = Math.random) => rewardCards(1, random);
+
+
+type FloorStats = { lp: number; cards: number; duels: number; rolls: number; glint: number };
+export const floorStart = (state: { lp: number; found: string[]; duels: number; turns: number; earned: number }): FloorStats =>
+    ({ lp: state.lp, cards: state.found.length, duels: state.duels, rolls: state.turns, glint: state.earned });
+
+export function newFloor(depth: number, random = Math.random) {
+    const floor = generateFloor(depth, random);
+    return {
+        depth, floor, move: initialMovement(floor), cleared: new Set<number>(), popup: '', extracted: false,
+        stock: rewardCards(3, random), sold: new Set<string>(),
+    };
+}
+
+/** A run may only use the deck it started with and what it finds (its Stash). */
+export function initialRun(expedition: string, deck: SavedDeck) {
+    const run = {
+        ...newFloor(1), expedition, duels: 0, startDeck: deck, deck, lp: MAX_LP, encounter: 'E', recovered: null as number | null, exfiled: false,
+        duelDeck: undefined as SavedDeck | undefined, dueling: false, floors: [] as { known: number; total: number }[],
+        eventResult: null as { choice: { label: string; outcome: string; healing: number }; restored: number } | null,
+        turns: 0, rolling: 0, faces: [] as number[], die: 'd6' as DieKind,
+        glint: 0, earned: 0, found: [] as string[], extractedCards: [] as string[],
+        items: { controlled: 0, reroll: 0, boost: 0, double: 0, micro: 0 },
+        reward: null as { glint: number; cards: string[] } | null,
+    };
+    return { ...run, floorStart: floorStart(run) };
+}
+export type Run = ReturnType<typeof initialRun>;
+
+/** The save keeps the run as it was on arrival at a space, so closing mid-encounter replays it. */
+export const isCheckpoint = (run: Run) =>
+    !run.dueling && !run.rolling && !run.move.remaining && ['', 'D', 'R', 'reward', 'event-arrival'].includes(run.popup);
+
+export const serializeRun = (run: Run): unknown =>
+    JSON.parse(JSON.stringify(run, (_, value) => value instanceof Set ? { set: [...value] } : value));
+
+function sameShape(template: unknown, value: unknown): boolean {
+    if (template === null || template === undefined) return true;
+    if (template instanceof Set) return value instanceof Set;
+    if (Array.isArray(template)) return Array.isArray(value);
+    if (typeof template !== 'object') return typeof template === typeof value;
+    return !!value && typeof value === 'object' && Object.entries(template).every(([key, inner]) =>
+        sameShape(inner, (value as Record<string, unknown>)[key]));
+}
+
+/** Returns null for a missing or damaged run save, so it never breaks the Campaign. */
+export function parseSavedRun(raw: unknown): Run | null {
+    if (!raw) return null;
+    try {
+        const run = JSON.parse(JSON.stringify(raw), (_, value) =>
+            value && typeof value === 'object' && Array.isArray(value.set) && Object.keys(value).length === 1 ? new Set(value.set) : value) as Run;
+        const startDeck = parseDeck(run.startDeck);
+        if (!sameShape(initialRun('', startDeck), run) || !EXPEDITIONS.some(entry => entry.id === run.expedition)) return null;
+        const { floor, move } = run;
+        const ids = [...run.found, ...run.extractedCards, ...run.stock, ...run.reward?.cards ?? []];
+        const cell = (id: unknown) => Number.isSafeInteger(id) && floor.cells[id as number] !== undefined && floor.cells[id as number] !== ' ';
+        const counts = [run.depth, run.lp, run.glint, run.earned, run.duels, run.turns, ...Object.values(run.items)];
+        if (floor.cells.length !== floor.width * floor.height || !cell(move.position) || !cell(floor.start) ||
+            ![floor.mystery, run.cleared, move.known, move.fog, move.visited].every(set => [...set].every(cell)) ||
+            !counts.every(value => Number.isSafeInteger(value) && value >= 0) || run.depth < 1 || run.lp > MAX_LP ||
+            !isCheckpoint(run) || ids.some(id => typeof id !== 'string' || !cardRegistry.getCard(id))) return null;
+        return {
+            ...run, startDeck, deck: parseDeck(run.deck), duelDeck: run.duelDeck && parseDeck(run.duelDeck, false),
+            floor: { ...floor, spaces: floor.cells.split('').flatMap((kind, id) => kind === ' ' ? [] : [{ kind, id }]) },
+        };
+    } catch { return null; }
 }
