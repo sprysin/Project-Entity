@@ -1,7 +1,7 @@
 import { handSummonCandidates, handSummonSource } from '../../game/summonReactions';
 import React, { useEffect, useRef, useState } from 'react';
 import type { useGameLogic } from '../../hooks/useGameLogic';
-import { GameState, Phase, Player } from '../../types';
+import { GameState, Phase, Player, Position } from '../../types';
 import { isDrawingForTurn } from '../../game/phases';
 import { CardSelectionModal, HandLimitSelectionModal, MergeMaterialSelectionModal, DeckSelectionModal, DiscardSelectionModal, HandSelectionModal, PeekSelectionModal, LevelTributeSelectionModal, ReserveSelectionModal, ShuffleSelectionModal, VoidSelectionModal } from './SelectionModals';
 import { canMergeSummon } from '../../game/engine';
@@ -94,6 +94,8 @@ export const GameOverlays: React.FC<{
     const evolutionIndex = evolution?.cards.findIndex(card => card.instanceId === evolutionSelection) ?? -1;
     const [responseSelection, setResponseSelection] = useState<{ request: GameState['response']; cardId: string } | null>(null);
     const [mergePawnIndex, setMergePawnIndex] = useState<number | null>(null);
+    const substitute = gameState.pendingDestructionSubstitute;
+    const [substituteSelection, setSubstituteSelection] = useState<{ request: typeof substitute; index: number } | null>(null);
     useEffect(() => setMergePawnIndex(null), [state.mergeSummon?.stage]);
     const selectedResponse = responseSelection?.request === gameState.response
         ? state.responseOptions.find(option => option.card.instanceId === responseSelection?.cardId)
@@ -113,6 +115,16 @@ export const GameOverlays: React.FC<{
         )}
 
         {!state.cardMovementPending && !gameState.drawnBombs?.length && <>
+        {substitute && !(state.opponentMode === 'ai' && substitute.playerIndex === 1) && (
+            <CardSelectionModal title={substitute.source.name} prompt="Select a Pawn" cards={substitute.candidates}
+                hiddenCardIds={gameState.players[substitute.playerIndex].pawnZones.flatMap(zone =>
+                    zone?.position === Position.HIDDEN ? [zone.card.instanceId] : [])}
+                selectedIndex={substituteSelection?.request === substitute ? substituteSelection.index : null}
+                onSelect={index => setSubstituteSelection(index === null ? null : { request: substitute, index })}
+                onCancel={() => actions.chooseDestructionSubstitute(null)}
+                onConfirm={index => actions.chooseDestructionSubstitute(substitute.candidates[index].instanceId)}
+                emptyLabel="No eligible Pawns" confirmLabel="Confirm selection" />
+        )}
         {gameState.attackReplay && !(state.opponentMode === 'ai' && gameState.activePlayerIndex === 1) && (
             gameState.attackReplay.choosingTarget
                 ? <div className="absolute bottom-4 left-1/2 z-50 -translate-x-1/2"><button data-sound="cancellation" className="border border-white/10 bg-slate-800 px-4 py-2 font-orbitron text-[10px] font-bold uppercase text-slate-200 hover:bg-slate-700" onClick={() => actions.chooseAttackReplay(false)}>Cancel attack</button></div>

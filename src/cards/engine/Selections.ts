@@ -3,6 +3,7 @@ import { Card, CardContext, CardFilter, GameState, PlacedCard, SelectedCard, Sel
 import { EffectStep } from './Builder';
 import { canTargetWithEffect, cardsAtLocation } from '../../game/cardHelpers';
 import { Dynamic, resolveDynamic } from './Dynamic';
+import { resolutionRandom } from '../../game/destructionChoices';
 
 /** Choose from explicit candidates without introducing effect targets. */
 export const chooseCard = (candidates: Dynamic<readonly SelectedCard[]>, chooser: Dynamic<number>, selectionIndex = 0): EffectStep => (state, context) => {
@@ -73,7 +74,7 @@ export const randomSelection = (options: {
         || new Set(pool.map(card => card!.instanceId)).size !== pool.length) return { halt: true };
     context.selections = [...(context.selections ?? [])];
     for (let index = 0; index < count; index++) {
-        const chosen = context.execution === 'resolve' ? Math.floor(Math.random() * pool.length) : 0;
+        const chosen = context.execution === 'resolve' ? Math.floor(resolutionRandom(Math.random) * pool.length) : 0;
         const card = pool.splice(chosen, 1)[0]!;
         const selectionIndex = (options.selectionIndex ?? 0) + index;
         context.selections[selectionIndex] = { playerIndex, location: options.location, card, isTarget: options.isTarget ?? false };

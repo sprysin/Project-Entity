@@ -1,4 +1,4 @@
-import { sourceZone, targetZone } from '../../game/field';
+import { fieldEntries, sourceZone, targetZone } from '../../game/field';
 import { activationCost, ConditionStep, EffectStep } from './Builder';
 import { Dynamic, resolveDynamic } from './Dynamic';
 import { Card, PlacedCard, Position, TargetSelectScope } from '../../types';
@@ -13,6 +13,15 @@ const rowMatchesFilter = (row: 'pawnZones' | 'actionZones', scope: 'active' | 'o
     });
 
 export const Require = {
+    TargetInPawnColumn: (): EffectStep => (state, context) => {
+        const field = fieldEntries(state);
+        const source = field.find(({ zone, target }) => target.type === 'pawn' && zone.card.instanceId === context.card.instanceId);
+        if (!source) return { halt: true };
+        const ids = new Set(field.filter(({ target }) => target.type !== 'land' && target.index === source.target.index)
+            .map(({ zone }) => zone.card.instanceId));
+        return Require.Target('any', 'both', 'both', 0, card => ids.has(card.instanceId))(state, context);
+    },
+
     /** Request distinct field targets through the same target selector. */
     Targets: (count: Dynamic<number>, type: 'pawn' | 'action' | 'any' = 'pawn', scope: TargetSelectScope = 'both', startIndex = 0, filter?: (card: Card) => boolean): EffectStep => (state, context) => {
         const total = resolveDynamic(count, state, context);

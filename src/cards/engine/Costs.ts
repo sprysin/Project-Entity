@@ -1,7 +1,7 @@
 import { canSetPawn, canTribute, setPawnPosition } from '../../game/cardHelpers';
 import { activationCost, EffectStep } from './Builder';
 import { Dynamic, resolveDynamic } from './Dynamic';
-import { Card, CardContext, CardFilter, Position, ShuffleLocation, TargetSelectPosition, TargetSelectScope } from '../../types';
+import { Card, CardContext, CardFilter, CardType, Position, ShuffleLocation, TargetSelectPosition, TargetSelectScope } from '../../types';
 import { cardRegistry } from '../CardRegistry';
 import { Effect } from './Effects';
 import { getEffectTarget } from './Targets';
@@ -60,7 +60,7 @@ export const Cost = {
         context.tributeCards = options.sendOnly ? [] : selected.map(entry => entry!.card);
         const player = state.players[context.playerIndex];
         for (const entry of selected) {
-            const card = { ...entry!.card, tributedByAction: !options.sendOnly && context.card.type === 'ACTION' };
+            const card = { ...entry!.card, tributedByAction: !options.sendOnly && (context.card.type === CardType.ACTION || context.card.type === CardType.CONDITION) };
             sendToOwnerPile(state, card, 'discard');
             const handler = !options.sendOnly && card.instanceId !== context.card.instanceId && context.card.type === 'PAWN' && cardRegistry.getEffect(card.id)?.onTributedByPawn;
             if (handler) handler(state, { card, playerIndex: context.playerIndex, tributingCard: context.card });
@@ -130,7 +130,7 @@ export const Cost = {
         context.tributeCards = indices.map(i => player.pawnZones[i]!.card);
         indices.forEach(i => {
             const material = player.pawnZones[i]!.card;
-            sendToOwnerPile(draftState, { ...material, tributedByAction: context.card.type === 'ACTION' }, 'discard');
+            sendToOwnerPile(draftState, { ...material, tributedByAction: (context.card.type === CardType.ACTION || context.card.type === CardType.CONDITION) }, 'discard');
             const handler = material.instanceId !== context.card.instanceId && context.card.type === 'PAWN' && cardRegistry.getEffect(material.id)?.onTributedByPawn;
             if (handler) handler(draftState, { card: material, playerIndex: context.playerIndex, tributingCard: context.card });
             player.pawnZones[i] = null;

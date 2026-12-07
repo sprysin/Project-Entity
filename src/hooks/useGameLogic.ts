@@ -354,7 +354,8 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
             }
             for (const event of result.events) {
                 animations.triggerShatter(`${event.playerIndex}-pawn-${event.index}`);
-                cardMotion.recordMovement(`${event.playerIndex}-pawn-${event.index}`, `discard-${event.playerIndex}`, 'discard', event.card);
+                const ownerIndex = result.state.players.findIndex(player => player.discard.some(card => card.instanceId === event.card.instanceId));
+                if (ownerIndex >= 0) cardMotion.recordMovement(`${event.playerIndex}-pawn-${event.index}`, `discard-${ownerIndex}`, 'discard', event.card);
             }
             setGameState(prev => prev === gameState ? result.state : prev);
         };
@@ -377,7 +378,7 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
         setGameState(previous => previous === gameState ? startPendingResponse(previous) : previous);
     }, [gameState, cardMotion.isMoving, effectDecisionPending]);
     useEffect(() => {
-        if (online || !gameState?.pendingChainTarget || pendingEffectCard || targetSelectMode) return;
+        if (online || !gameState?.pendingChainTarget || gameState.pendingDestructionSubstitute || gameState.peekEvents?.some(event => event.kind === 'deck') || pendingEffectCard || targetSelectMode) return;
         const link = gameState.chain!.at(-1)!;
         if (opponentMode === 'ai' && link.context.playerIndex === 1) {
             const action = chooseAIAction(observeGame(gameState, 1), 1);
@@ -394,7 +395,7 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
     }, [gameState, cardMotion.isMoving, effectDecisionPending, setGameState]);
     useEffect(() => {
         const pending = gameState?.pendingReactions?.[0];
-        if (online || !pending || !gameState || cardMotion.evolutions.length || isDrawingForTurn(gameState) || gameState.drawnBombs?.length || triggeredEffect || pendingEffectCard || gameState.response || gameState?.winner || gameState.pendingVoidReturns?.length || gameState.pendingVoidSelections?.length) return;
+        if (online || !pending || !gameState || gameState.pendingDestructionSubstitute || cardMotion.evolutions.length || isDrawingForTurn(gameState) || gameState.drawnBombs?.length || triggeredEffect || pendingEffectCard || gameState.response || gameState?.winner || gameState.pendingVoidReturns?.length || gameState.pendingVoidSelections?.length) return;
         const trigger = pending.trigger;
         const choices = effectChoices(gameState, pending.card, trigger, 1);
         if (!choices.length) {
@@ -454,8 +455,8 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
     // AI-only reveals are private information for the AI, so they never open a
     // face-up modal on the human player's screen.
     useEffect(() => {
-        if (opponentMode !== 'ai' || !gameState?.peekEvents?.some(event => event.viewerPlayerIndex === 1)) return;
-        setGameState(prev => prev ? { ...prev, peekEvents: (prev.peekEvents ?? []).filter(event => event.viewerPlayerIndex !== 1) } : prev);
+        if (opponentMode !== 'ai' || !gameState?.peekEvents?.some(event => event.viewerPlayerIndex === 1 && event.kind !== 'deck')) return;
+        setGameState(prev => prev ? { ...prev, peekEvents: (prev.peekEvents ?? []).filter(event => event.viewerPlayerIndex !== 1 || event.kind === 'deck') } : prev);
     }, [gameState?.peekEvents, opponentMode]);
 
     useGameAnimationEffects(gameState, setGameState, animations, stablePhaseRequest, effectDecisionPending, online);
@@ -599,6 +600,8 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
             changePosition: (index: number) => submit({ type: 'position', index }),
             declineReaction: (cardId: string) => submit({ type: 'cancelEffect', cardId },
                 prev => prev.pendingReactions?.find(entry => entry.card.instanceId === cardId)?.playerIndex ?? prev.activePlayerIndex),
+            chooseDestructionSubstitute: (cardId: string | null) => submit({ type: 'destructionSubstitute', cardId },
+                prev => prev.pendingDestructionSubstitute?.playerIndex ?? -1),
             chooseEvolution: (cardId: string | null) => {
                 if (online) return;
                 setIsPeekingField(false);

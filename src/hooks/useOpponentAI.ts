@@ -19,12 +19,23 @@ export function useOpponentAI({ gameState, setGameState, enabled, responsesOnly 
     const handlers = useRef({ nextPhase, skipToEndPhase, requestAttack, resolveEffect });
     handlers.current = { nextPhase, skipToEndPhase, requestAttack, resolveEffect };
     useEffect(() => {
+        const choice = gameState?.pendingDestructionSubstitute;
+        if (!enabled || !gameState || choice?.playerIndex !== 1) return;
+        const value = (card: Card) => Math.max(card.atk, card.def);
+        const cheapest = [...choice.candidates].sort((a, b) => value(a) - value(b))[0];
+        const cardId = choice.controllerIndex === 1 && cheapest && value(cheapest) <= value(choice.protectedCard)
+            ? cheapest.instanceId : null;
+        setGameState(previous => previous === gameState
+            ? applyCommand(previous, 1, { type: 'destructionSubstitute', cardId }).state : previous);
+    }, [enabled, gameState, setGameState]);
+    useEffect(() => {
         if (!enabled || !gameState) { knownCards.current.clear(); lastTurn.current = 0; return; }
         if (gameState.turnNumber < lastTurn.current) knownCards.current.clear();
         lastTurn.current = gameState.turnNumber;
         updateKnownCards(gameState, 1, knownCards.current);
     }, [enabled, gameState]);
     useEffect(() => {
+        if (gameState?.pendingDestructionSubstitute) return;
         if (!enabled || !gameState || gameState.drawnBombs?.length || isDrawingForTurn(gameState) || gameState.pendingResponse && !gameState.response || gameState.openingCoin || gameState.winner || busy || gameState.pendingVoidReturns?.length || gameState.pendingVoidSelections?.length || gameState.response?.ready || gameState.resolvingChain) return;
         if (gameState.response ? gameState.response.priority !== 1 : gameState.activePlayerIndex !== 1) return;
         if (!gameState.response && ![Phase.MAIN1, Phase.MAIN2, Phase.BATTLE].includes(gameState.currentPhase)) return;

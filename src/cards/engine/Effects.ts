@@ -2,7 +2,8 @@ import { fieldEntries, sourceZone, targetZone, removeFieldIdentity } from '../..
 import { activationCost, activationReservation, EffectStep, needsChoice } from './Builder';
 import { Dynamic, resolveDynamic } from './Dynamic';
 import { ActionSubtype, Attribute, Card, CardContext, CardFilter, CardType, GameState, PawnSubtype, PawnType, Phase, PlacedCard, Position, ShuffleLocation, TargetSelectScope } from '../../types';
-import { canSetPawn, cardsAtLocation, fieldStats, isContract, isReservePawn, refreshFieldTypes, setPawnPosition, shuffleDeck, spendCancelledAttack } from '../../game/cardHelpers';
+import { canSetPawn, cardsAtLocation, fieldStats, isContract, isReservePawn, refreshFieldProperties, setPawnPosition, shuffleDeck, spendCancelledAttack } from '../../game/cardHelpers';
+import { resolutionRandom } from '../../game/destructionChoices';
 import { cardRegistry } from '../CardRegistry';
 import { getEffectTarget } from './Targets';
 import { drawCards } from '../../game/draw';
@@ -28,7 +29,7 @@ export const Effect = {
             const duration = info.duration ?? 'field';
             const delay = duration === 'end_of_next_turn' ? 1 : duration === 'end_of_your_next_turn' ? state.activePlayerIndex === context.playerIndex ? 2 : 1 : 0;
             zone.pawnTypeOverride = { value: info.pawnType, ...(duration === 'field' ? {} : { dueTurn: state.turnNumber + delay }) };
-            refreshFieldTypes(state);
+            refreshFieldProperties(state);
         }
     },
     ChangeDiscardPawnTypes: (from: PawnType, to: PawnType): EffectStep => (state, context) => {
@@ -151,7 +152,7 @@ export const Effect = {
         const destination = resolveDynamic(playerIndex, state, context);
         const player = state.players[destination];
         if (!player || definition?.actionSubtype !== ActionSubtype.BOMB || !Number.isInteger(count) || count < 1) return { halt: true };
-        const cards = Array.from({ length: count }, () => ({ ...definition, instanceId: crypto.randomUUID(), ownerId: player.id }));
+        const cards = Array.from({ length: count }, () => ({ ...definition, instanceId: resolutionRandom(() => crypto.randomUUID()), ownerId: player.id }));
         player.deck.push(...cards);
         shuffleDeck(player.deck);
         state.bombInsertions = [...(state.bombInsertions ?? []), { sourceId: context.card.instanceId, playerIndex: destination, cards }];
@@ -184,10 +185,10 @@ export const Effect = {
         const due = state.turnNumber + (state.currentPhase === Phase.END ? 1 : 0);
         zone.returnToHandEndPhaseTurn = Math.min(zone.returnToHandEndPhaseTurn ?? due, due);
     },
-    SpecialSummonSelfFromHand: (): EffectStep => (state, context) => {
+    SpecialSummonSelfFromHand: (position?: Position): EffectStep => (state, context) => {
         const index = state.players[context.playerIndex].hand.findIndex(card => card.instanceId === context.card.instanceId);
         if (index < 0) return { halt: true };
-        return Effect.SpecialSummonFromHand(card => card.instanceId === context.card.instanceId)(state, { ...context, handIndex: index, handSelectionId: context.card.instanceId });
+        return Effect.SpecialSummonFromHand(card => card.instanceId === context.card.instanceId, position)(state, { ...context, handIndex: index, handSelectionId: context.card.instanceId });
     },
     /** Resolve stages in order, committing completed stages before requesting the next choice. */
     SequenceResolution: (...steps: EffectStep[]): EffectStep => {
@@ -306,8 +307,8 @@ export const Effect = {
             ...context, selections: [{ card, location: 'discard', playerIndex: context.playerIndex, isTarget: false }]
         });
     },
-    /** Move a selection to its owner's pile; deck moves shuffle by default. */
-    MoveSelectedTo: (destination: 'deck' | 'hand' | 'discard' | 'void', selectionIndex = 0, shuffle = destination === 'deck'): EffectStep => (state, context) => {
+    /** Move a selection to its owner's pile and shuffle any deck that receives it. */
+    MoveSelectedTo: (destination: 'deck' | 'hand' | 'discard' | 'void', selectionIndex = 0): EffectStep => (state, context) => {
         const selection = context.selections?.[selectionIndex];
         if (!selection) return { halt: true };
         const card = cardsAtLocation(state.players[selection.playerIndex], selection.location, state)
@@ -318,7 +319,7 @@ export const Effect = {
         takeSelectedCard(state, context, selectionIndex);
         if (selection.location === 'field') Object.assign(state, destroyOrphanedAttachments(state));
         const owner = state.players.find(player => player.id === card.ownerId);
-        if (shuffle && destination === 'deck' && owner) shuffleDeck(owner.deck);
+        if (destination === 'deck' && owner) shuffleDeck(owner.deck);
     },
     /** Select the Reserve identity before costs that depend on its properties. */
     SelectReservePawn: (subtype: PawnSubtype, filter: CardFilter, tributeOptions?: LevelTributeOptions): EffectStep => activationCost((state, context) => {
@@ -482,7 +483,7 @@ export const Effect = {
             if (!slots.includes(placement.slot) || ![Position.ATTACK, Position.DEFENSE].includes(placement.position)) return { halt: true };
         }
         for (const placement of placements.slice(0, count)) {
-            const card: Card = { ...definition, ...properties, ownerId: player.id, instanceId: crypto.randomUUID() };
+            const card: Card = { ...definition, ...properties, ownerId: player.id, instanceId: resolutionRandom(() => crypto.randomUUID()) };
             if (properties.atk !== undefined || properties.def !== undefined) card.tokenOriginalStats = { atk: card.atk, def: card.def };
             player.pawnZones[placement!.slot] = {
                 card, position: placement!.position, hasAttacked: false,
@@ -603,6 +604,9 @@ export const Effect = {
         state.fieldEffectUses = { turn: state.turnNumber, counts: { ...uses, [context.card.instanceId]: count + 1 } };
     },
 
+    /** Reserve one use per physical card, including effects activated from hand. */
+    ReserveInstanceUse: (): EffectStep => activationReservation((state, context) => Effect.UseFieldEffect(1)(state, context)),
+
     /** Modifies the targeted Pawn's stats. */
     ModifyTargetStats: (atkChange: number, defChange: number, targetIndex = 0, untilPhase?: Phase | 'end_of_next_turn' | 'end_of_turn'): EffectStep => (draftState, context) => {
         const target = getEffectTarget(context, targetIndex);
@@ -676,6 +680,11 @@ export const Effect = {
         dealEffectDamage(draftState, context, resolvedPlayerIndex, resolvedAmount);
     },
 
+    DealDamageToBoth: (amount: number): EffectStep => (state, context) => {
+        dealEffectDamage(state, context, context.playerIndex, amount);
+        dealEffectDamage(state, context, 1 - context.playerIndex, amount);
+    },
+
     SkipNextDrawPhase: (): EffectStep => (state, context) => {
         state.players[context.playerIndex].skipNextDrawPhase = true;
     },
@@ -722,6 +731,39 @@ export const Effect = {
     },
 
     /** Choose a matching card in your Discard and recover it without targeting. */
+    RecoverDiscardCards: (filter: CardFilter, count: number): EffectStep => (state, context) => {
+        const selection = Effect.SelectDiscardCards(filter, count)(state, context);
+        if (selection) return selection;
+        const player = state.players[context.playerIndex];
+        for (const id of context.discardCardIds!) {
+            const index = player.discard.findIndex(card => card.instanceId === id);
+            const [card] = player.discard.splice(index, 1);
+            sendToOwnerPile(state, card, 'hand');
+        }
+    },
+
+    PeekTopDeck: (player: Dynamic<number>): EffectStep => (state, context) => {
+        const ownerPlayerIndex = resolveDynamic(player, state, context);
+        const card = state.players[ownerPlayerIndex].deck[0];
+        if (!card) return { halt: true };
+        state.peekEvents = [...(state.peekEvents ?? []), {
+            kind: 'deck', id: resolutionRandom(() => crypto.randomUUID()),
+            card: { ...card }, ownerPlayerIndex, viewerPlayerIndex: context.playerIndex
+        }];
+    },
+
+    ChooseTopOrBottom: (player: Dynamic<number>): EffectStep => (state, context) => {
+        const playerIndex = resolveDynamic(player, state, context);
+        const deck = state.players[playerIndex].deck;
+        if (!deck.length) return { halt: true };
+        if (context.effectId === undefined) return { requireEffectChoice: [
+            { id: 'top', label: 'Place on top', disabled: false }, { id: 'bottom', label: 'Place on bottom', disabled: false }
+        ] };
+        if (context.effectId === 'bottom') deck.push(deck.shift()!);
+        else if (context.effectId !== 'top') return { halt: true };
+        state.deckShuffleAnimations = [...(state.deckShuffleAnimations ?? []), playerIndex];
+    },
+
     RecoverFromDiscardToHand: (filter: CardFilter): EffectStep => (state, context) => {
         const { playerIndex, discardIndex } = context;
         if (discardIndex === undefined) return { requireDiscardSelection: { playerIndex, filter } };

@@ -9,9 +9,11 @@ interface HealthHudProps {
     flash: LpFlash;
     position: 'active' | 'opponent';
     profileImage?: string | null;
+    /** Overrides the accessible name when the layout side doesn't match the owner. */
+    label?: string;
 }
 
-export const HealthHud: React.FC<HealthHudProps> = ({ player, flash, position, profileImage }) => {
+export const HealthHud: React.FC<HealthHudProps> = ({ player, flash, position, profileImage, label }) => {
     const [displayedLp, setDisplayedLp] = useState(player.lp);
     const displayed = useRef({ playerId: player.id, lp: player.lp });
     useEffect(() => {
@@ -39,7 +41,7 @@ export const HealthHud: React.FC<HealthHudProps> = ({ player, flash, position, p
 
     return (
         <section
-            aria-label={`${isActive ? 'Active player' : 'Opponent'} life points`}
+            aria-label={label ?? `${isActive ? 'Active player' : 'Opponent'} life points`}
             className={`health-hud health-hud--${position}`}
             data-player-id={player.id}
         >

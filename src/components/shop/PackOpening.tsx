@@ -87,8 +87,8 @@ export function PackOpening({ pack, cards, onInspect, onContinue, newBatch = fal
                 if (event.target === event.currentTarget && event.propertyName === 'transform' && shown) {
                   setSettled(previous => [...previous, index]);
                 }
-              }}><div className="pack-reveal__back"><ScaledCard className="w-full h-full" baseWidth={128}><div className="card-back w-full h-full" /></ScaledCard></div>
-                <div className="pack-reveal__face">{shown && <CardDetail card={asCard(card, index)} />}</div></div>
+              }}><div className="pack-reveal__back"><ScaledCard className="card-scale-slot--layout w-full h-full" baseWidth={128}><div className="card-back w-full h-full" /></ScaledCard></div>
+                <div className="pack-reveal__face">{shown && <CardDetail card={asCard(card, index)} className="card-scale-slot--layout w-full h-full" />}</div></div>
                 {shown && CARD_RARITY_TIERS[card.rarity] >= 3 && <span className="pack-reveal__burst" aria-hidden="true"><span /></span>}
               </div>
               <span className="pack-reveal__rarity">{shown ? card.rarity : 'CLICK TO REVEAL'}</span>

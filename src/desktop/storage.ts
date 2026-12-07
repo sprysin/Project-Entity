@@ -138,8 +138,8 @@ export const getAccount = () => structuredClone(current.account);
 export const getCampaign = () => structuredClone(current.campaign);
 
 /** The queued save deduplicates StrictMode, rerenders, and retries atomically. */
-export async function awardDuelXp(state: GameState) {
-  const report = getDuelReport(state, 0);
+export async function awardDuelXp(state: GameState, playerIndex = 0, winnerIndex?: number) {
+  const report = getDuelReport(state, playerIndex, winnerIndex);
   if (!report.completed || !state.duelId) return { beforeXp: current.account.totalXp, afterXp: current.account.totalXp, xp: 0 };
   const duelId = state.duelId;
   const xp = report.xp;
@@ -152,7 +152,7 @@ export async function awardDuelXp(state: GameState) {
     const statistics = { ...previous.account.statistics };
     statistics[state.isDraw ? 'draws' : report.won ? 'wins' : 'losses'] += 1;
     for (const key of Object.keys(emptyDuelStats()) as (keyof DuelStats)[]) {
-      statistics[key] += state.duelStats?.[0][key] ?? 0;
+      statistics[key] += state.duelStats?.[playerIndex][key] ?? 0;
     }
     const damage = report.rows.filter(row => row.id === 'battleDamage' || row.id === 'effectDamage')
       .reduce((total, row) => total + row.count, 0);

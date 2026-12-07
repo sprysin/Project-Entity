@@ -1,5 +1,5 @@
 import { canAttack, canPlayCard, type GameEvent } from '../game/engine';
-import { fieldActivations, handActivations } from '../game/chains';
+import { effectChoices, fieldActivations, handActivations } from '../game/chains';
 import { decisionPlayer } from '../game/decisions';
 import { canAttackDirectly, canTargetForAttack, displayPawnStats } from '../game/cardHelpers';
 import { battleReveal } from '../game/combat';
@@ -19,7 +19,7 @@ function cardBack(player: Player, location: string, index: number, type = CardTy
     };
 }
 
-/** Allowlist the board frame. Engine state also contains private data in its nested contexts and log. */
+/** Allowlist the board frame and share only logs generated for online play. */
 export function duelView(
     state: GameState, names: [string, string], viewer: Seat, waiting: boolean, choice?: EffectChoiceView, events: GameEvent[] = [], previous?: GameState,
     choicePlayerIndex?: number,
@@ -86,15 +86,23 @@ export function duelView(
         const visible = locations({ players, landStack: state.landStack });
         const zoneKey = (key: string) => key.split(':')[0];
         const group = (key: string) => zoneKey(key).replace(/-hand-\d+$/, '-hand');
+        const deckArrivals: [string[], string[]] = [[], []];
         for (const [destination, id] of locations(state)) {
             const source = before.get(id);
             const projectedId = visible.get(destination);
             const aliasChanged = hiddenFieldIds.has(id) !== fieldAliases.has(id);
-            if (source && projectedId && (group(source) !== group(destination) || aliasChanged)) motionSources[projectedId] = zoneKey(source);
+            if (!source || !projectedId || group(source) === group(destination) && !aliasChanged) continue;
+            if (destination.startsWith('deck-')) deckArrivals[Number(destination[5])].push(zoneKey(source));
+            else motionSources[projectedId] = zoneKey(source);
         }
+        // Cards fly to a shared pile. Its placeholders need no link to the shuffled slots.
+        deckArrivals.forEach((sources, index) => sources.sort().forEach((source, slot) => {
+            motionSources[players[index].deck[slot].instanceId] = source;
+        }));
     }
     const winner = winnerSeat(state);
     const mine = state.players[viewer];
+    const reaction = state.pendingReactions?.[0];
     const attackTargets = mine.pawnZones.map((_, index) => canAttack(state, viewer, index)
         ? state.players[1 - viewer].pawnZones.flatMap((zone, target) => zone && canTargetForAttack(state, viewer, zone) ? [target] : []) : []);
     const response = state.response ? {
@@ -102,7 +110,9 @@ export function duelView(
         battleDamage: state.response.battleDamage,
         reason: state.response.timing === 'destruction' ? 'Cards destroyed' : state.deferredAction?.kind === 'phase' ? `Leave ${state.currentPhase}` : 'Response window',
     } : undefined;
-    const peekEvents = state.peekEvents?.filter(event => event.viewerPlayerIndex === viewer).map(event => {
+    const peekEvents = state.peekEvents?.filter(event => event.kind === 'deck' || event.viewerPlayerIndex === viewer).map(event => {
+        if (event.kind === 'deck') return { ...event, card: event.viewerPlayerIndex === viewer
+            ? { ...event.card, instanceId: 'revealed-deck-card' } : cardBack(players[event.ownerPlayerIndex], 'deck-peek', 0) };
         const owner = players[event.ownerPlayerIndex];
         const originalIndex = state.players[event.ownerPlayerIndex].hand.findIndex(card => card.instanceId === event.card.instanceId);
         const instanceId = owner.hand[originalIndex]?.instanceId ?? 'revealed-card';
@@ -117,17 +127,26 @@ export function duelView(
         deferredAction: state.deferredAction?.kind === 'attack'
             ? { ...state.deferredAction, targetId: fieldAliases.get(state.deferredAction.targetId) ?? state.deferredAction.targetId } : state.deferredAction,
         attackReplay: state.activePlayerIndex === viewer ? state.attackReplay : undefined,
-        drawnBombs: state.drawnBombs, peekEvents,
+        drawnBombs: state.drawnBombs, peekEvents, deckShuffleAnimations: state.deckShuffleAnimations,
+        bombInsertions: state.bombInsertions?.map(({ sourceId, playerIndex, cards }, eventIndex) => ({
+            sourceId: exposed.has(sourceId) ? sourceId : fieldAliases.get(sourceId) ?? '', playerIndex,
+            cards: cards.map((card, cardIndex) => ({ ...card, instanceId: `bomb-insertion:${eventIndex}:${cardIndex}` })),
+        })),
+        pendingDestructionSubstitute: state.pendingDestructionSubstitute?.playerIndex === viewer ? state.pendingDestructionSubstitute : undefined,
         pendingVoidReturns: state.pendingVoidReturns?.[0]?.playerIndex === viewer ? state.pendingVoidReturns.slice(0, 1) : undefined,
         pendingHandLimit: state.activePlayerIndex === viewer && state.pendingHandLimit,
         pendingVoidSelections: state.pendingVoidSelections?.[0]?.playerIndex === viewer ? state.pendingVoidSelections.slice(0, 1) : undefined,
         pendingHandSummons: state.pendingHandSummons?.[0]?.playerIndex === viewer ? state.pendingHandSummons.slice(0, 1) : undefined,
-        pendingReactions: state.pendingReactions?.[0]?.playerIndex === viewer
-            ? state.pendingReactions.slice(0, 1).map(({ card, playerIndex, trigger }) => ({ card, playerIndex, trigger })) : undefined,
+        pendingReactions: reaction?.playerIndex === viewer && effectChoices(state, reaction.card, reaction.trigger, 1).length
+            ? [{ card: reaction.card, playerIndex: viewer, trigger: reaction.trigger }] : undefined,
         damageEvents: state.damageEvents?.map(({ card, playerIndex, amount, kind }, index) => ({
             card: exposed.has(card.instanceId) ? card : cardBack(state.players[1 - playerIndex], 'damage', index), playerIndex, amount, kind,
         })),
-        log: [`Turn ${state.turnNumber}`, state.currentPhase],
+        duelStats: state.winner ? state.duelStats : undefined,
+        lpGainEvents: state.winner ? state.lpGainEvents : undefined,
+        effectDamageTaken: state.winner ? state.effectDamageTaken : undefined,
+        log: state.online ? state.log.map(entry => entry.replace(/\bplayer([12])\b/g, (_, seat) => names[Number(seat) - 1]))
+            : [`Turn ${state.turnNumber}`, state.currentPhase],
     };
     return {
         game, winnerSeat: winner, priorityPlayerIndex: choicePlayerIndex ?? decisionPlayer(state), waiting, choice, motionSources,

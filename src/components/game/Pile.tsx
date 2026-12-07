@@ -1,5 +1,6 @@
 import React from 'react';
 import { Card } from '../../types';
+import { CardReveal } from './CardReveal';
 import { CardDetail } from '../cards/CardDetail';
 import { XrayOverlay } from './XrayOverlay';
 
@@ -14,16 +15,26 @@ export const PileCounter: React.FC<{ label: string; count: number; icon: React.R
 /**
  * DeckPile Sub-component: Visualizes the deck with a card count.
  */
-export const DeckPile: React.FC<{ count: number, label: string, backStyle?: 'dark' | 'light', domRef?: (el: HTMLElement | null) => void, xrayCard?: Card, onInspect?: () => void, onOpen?: () => void, isActivatable?: boolean }> = ({ count, label, backStyle = 'dark', domRef, xrayCard, onInspect, onOpen, isActivatable }) => (
-    <div className="flex flex-col items-center group relative">
-        <div ref={domRef} role={onOpen || xrayCard ? 'button' : undefined} tabIndex={onOpen || xrayCard ? 0 : undefined} onClick={onOpen ?? (xrayCard ? onInspect : undefined)} onKeyDown={event => { if ((onOpen || xrayCard) && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); (onOpen ?? onInspect)?.(); } }} aria-label={`${label}: ${count} cards${onOpen ? '. Open pile' : xrayCard ? '. Inspect top card' : ''}`} className={`deck-pile w-32 aspect-[2/3] flex items-center justify-center relative ${isActivatable ? 'glow-activatable' : ''} ${count > 0 ? `card-back ${backStyle === 'light' ? 'card-back--light ' : ''}transition-transform group-hover:scale-105` : 'deck-pile--empty rounded'}`}>
-            {xrayCard && <XrayOverlay card={xrayCard} />}
-            {count > 0
-                ? <span className="deck-pile__count font-black text-3xl font-orbitron z-20 pointer-events-none">{count}</span>
-                : <span className="deck-pile__empty-label">EMPTY</span>}
+export const DeckPile: React.FC<{ count: number, label: string, backStyle?: 'dark' | 'light', domRef?: (el: HTMLElement | null) => void, xrayCard?: Card, onInspect?: () => void, onOpen?: () => void, isActivatable?: boolean, peek?: { id: string; card?: Card; onComplete?: () => void } }> = ({ count, label, backStyle = 'dark', domRef, xrayCard, onInspect, onOpen, isActivatable, peek }) => {
+    // Let the observing client finish the masked flip even if the chooser has already advanced.
+    const [observedPeek, setObservedPeek] = React.useState<string>();
+    const observedId = peek?.onComplete ? undefined : peek?.id;
+    React.useEffect(() => { if (observedId) setObservedPeek(observedId); }, [observedId]);
+    const reveal: typeof peek = peek?.onComplete ? peek : observedPeek ? { id: observedPeek, onComplete: () => setObservedPeek(undefined) } : undefined;
+    return (
+        <div className="flex flex-col items-center group relative">
+            <div ref={domRef} role={onOpen || xrayCard ? 'button' : undefined} tabIndex={onOpen || xrayCard ? 0 : undefined} onClick={onOpen ?? (xrayCard ? onInspect : undefined)} onKeyDown={event => { if ((onOpen || xrayCard) && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); (onOpen ?? onInspect)?.(); } }} aria-label={`${label}: ${count} cards${onOpen ? '. Open pile' : xrayCard ? '. Inspect top card' : ''}`} className={`deck-pile w-32 aspect-[2/3] flex items-center justify-center relative ${isActivatable ? 'glow-activatable' : ''} ${count > 0 ? `card-back ${backStyle === 'light' ? 'card-back--light ' : ''}transition-transform group-hover:scale-105` : 'deck-pile--empty rounded'}`}>
+                {xrayCard && <XrayOverlay card={xrayCard} />}
+                {count > 0
+                    ? <span className="deck-pile__count font-black text-3xl font-orbitron z-20 pointer-events-none">{count}</span>
+                    : <span className="deck-pile__empty-label">EMPTY</span>}
+                {reveal && <div className="card-reveal-slot deck-pile__reveal">
+                    <CardReveal key={reveal.id} card={reveal.card} revealed onDismiss={reveal.onComplete} />
+                </div>}
+            </div>
         </div>
-    </div>
-);
+    );
+};
 
 /**
  * Pile Sub-component: Represents Discard and Void piles. Supports glow animations.

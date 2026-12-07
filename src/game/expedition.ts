@@ -1,8 +1,8 @@
-import starterDeck from '../data/starter-deck.json';
-import { MAX_COPIES, MAX_RESERVE_SIZE, parseDeck, type SavedDeck } from '../decks';
+import { npcDecks } from '../data/NPC decks';
+import type { CardDefinition } from '../cards/CardRegistry';
 import { openPack } from '../shop/PackLogic';
 import { PACKS, type Pack } from '../shop/packs';
-import { isReservePawn } from './cardHelpers';
+import { CARD_RARITY_TIERS } from '../types';
 
 // Tuning values for the open economy decisions. Adjust after playtesting.
 export const MAX_LP = 800;
@@ -12,19 +12,35 @@ const PACK_REWARD_CHANCE = 0.15;
 // Junctions per floor. Floors grow with depth up to this cap.
 const MAX_NODES = { columns: 8, rows: 6 };
 
+// Dice items use the Trader's die tones; services follow them on the shelf.
 export const TRADER_ITEMS = {
-    map: { label: 'Floor map', price: 60 },
-    reroll: { label: 'Reroll', price: 40 },
-    controlled: { label: 'Controlled roll', price: 80 },
-    extraction: { label: 'Card extraction', price: 250 },
+    controlled: { label: 'Controlled roll', price: 80, tone: 'var(--ui-gold)' },
+    reroll: { label: 'Reroll', price: 40, tone: 'var(--ui-silver)' },
+    boost: { label: 'Movement +1', price: 30, tone: 'var(--ui-text)' },
+    map: { label: 'Floor map', price: 60, tone: '' },
+    extraction: { label: 'Card extraction', price: 250, tone: '' },
 } as const;
 export type TraderItem = keyof typeof TRADER_ITEMS;
+export const DICE_ITEMS = ['controlled', 'reroll', 'boost'] as const;
+export const cardPrice = (card: CardDefinition) => 60 + 40 * CARD_RARITY_TIERS[card.rarity];
+/** Floors repeat this cadence of Exfil Zones; the final exit always completes the run. */
+export const EXFIL_EVERY = 3;
 
 /** Each themed pack is one Expedition and its reward pool. */
 export const EXPEDITIONS = PACKS.filter(pack => pack.rotationWeight > 0).map((pack, index) => ({ pack, floors: 4 + index }));
 export type Expedition = (typeof EXPEDITIONS)[number];
-/** Checkpoints are exit opportunities only. The final exit always completes the run. */
-export const isCheckpoint = (expedition: Expedition, depth: number) => depth % 3 === 0 && depth < expedition.floors;
+
+const expeditionNpcIds = ['frosted-horrors', 'ember-brigade', 'forest-hunters'];
+const floorNpcIds: Partial<Record<number, readonly string[]>> = {
+    1: ['frosted-horrors', 'forest-hunters'],
+    2: ['ember-brigade', 'forest-hunters'],
+};
+
+export function rollDuelDeck(floor: number, roll: number) {
+    const allowed = floorNpcIds[floor] ?? expeditionNpcIds;
+    const pool = expeditionNpcIds.filter(id => allowed.includes(id) && npcDecks.has(id));
+    return npcDecks.get(pool[Math.floor(roll * pool.length)]);
+}
 
 function shuffle<T>(items: T[], random: () => number) {
     for (let i = items.length - 1; i > 0; i--) {
@@ -93,12 +109,8 @@ export function generateFloor(depth: number, random = Math.random) {
     [...plan].forEach((kind, index) => { if (index < rest.length) cells[rest[index]] = kind; });
     cells[start] = 'S';
     cells[exit] = 'X';
-    const stock: Record<number, TraderItem[]> = {};
-    for (const id of rest) if (cells[id] === 'T') {
-        stock[id] = [...shuffle<TraderItem>(['map', 'reroll', 'controlled'], random).slice(0, 2), 'extraction'];
-    }
     return {
-        width, height, cells: cells.join(''), start, stock,
+        width, height, cells: cells.join(''), start,
         // Mystery spaces keep their type hidden until the player enters them.
         mystery: new Set(rest.filter(id => 'DET'.includes(cells[id]) && random() < 0.25)),
         spaces: cells.flatMap((kind, id) => kind === ' ' ? [] : [{ kind, id }]),
@@ -120,6 +132,8 @@ function discover(floor: Floor, position: number, known: ReadonlySet<number>) {
     };
 }
 
+export const connectionKey = (from: number, to: number) => `${Math.min(from, to)}:${Math.max(from, to)}`;
+
 export function initialMovement(floor: Floor) {
     return {
         position: floor.start,
@@ -128,6 +142,7 @@ export function initialMovement(floor: Floor) {
         roll: 0,
         ...discover(floor, floor.start, new Set()),
         visited: new Set([floor.start]),
+        crossed: new Set<string>(),
     };
 }
 export type Movement = ReturnType<typeof initialMovement>;
@@ -149,23 +164,8 @@ export function step(floor: Floor, move: Movement, next: number): Movement {
         remaining,
         ...discover(floor, next, move.known),
         visited: new Set(move.visited).add(next),
+        crossed: new Set(move.crossed).add(connectionKey(move.position, next)),
     };
-}
-
-/** Deeper floors swap more starter copies for the Expedition's themed cards. */
-export function opponentDeck(pack: Pack, depth: number, random = Math.random): SavedDeck {
-    const main = shuffle(parseDeck(starterDeck).cards.flatMap(entry => Array<string>(entry.quantity).fill(entry.cardId)), random);
-    const reserve: string[] = [];
-    const count = (pile: string[], id: string) => pile.filter(value => value === id).length;
-    const target = Math.min(24, depth * 4);
-    let swapped = 0;
-    for (let attempt = 0; attempt < 10 && swapped < target; attempt++) for (const card of openPack(pack, random)) {
-        if (isReservePawn(card)) {
-            if (reserve.length < MAX_RESERVE_SIZE && count(reserve, card.id) < MAX_COPIES) reserve.push(card.id);
-        } else if (swapped < target && count(main, card.id) < MAX_COPIES) main[swapped++] = card.id;
-    }
-    const entries = (ids: string[]) => [...new Set(ids)].map(cardId => ({ cardId, quantity: count(ids, cardId) }));
-    return parseDeck({ version: 1, id: `expedition-${pack.id}`, name: pack.name, cards: entries(main), reserve: entries(reserve) });
 }
 
 export const duelGlint = (score: number) => Math.floor(score * GLINT_PER_SCORE);

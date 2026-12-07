@@ -5,13 +5,14 @@ import { CardDetail } from '../cards/CardDetail';
 
 /** The shared in-place flip for card reveals, with optional destruction afterwards. */
 export const CardReveal: React.FC<{
-    card: Card;
+    card?: Card;
     revealed: boolean;
     back?: React.ReactNode;
     onDismiss?: () => void;
     onDestroy?: (source: ShatterSource) => void;
 }> = ({ card, revealed, back, onDismiss, onDestroy }) => {
     const faceRef = useRef<HTMLDivElement>(null);
+    const finishReveal = useRef<() => void>();
     const callbacks = useRef({ onDismiss, onDestroy });
     callbacks.current = { onDismiss, onDestroy };
     const [destroyed, setDestroyed] = useState(false);
@@ -23,11 +24,21 @@ export const CardReveal: React.FC<{
             if (face) callbacks.current.onDestroy?.({ rect: face.getBoundingClientRect(), cardMarkup: face.innerHTML, rotation: 0, faceDown: false });
             setDestroyed(true);
         }, 1800) : undefined;
-        const dismissTimer = setTimeout(() => callbacks.current.onDismiss?.(), 3100);
-        return () => { clearTimeout(destroyTimer); clearTimeout(dismissTimer); };
-    }, [card.instanceId, revealed, !!onDestroy]);
-    return <div className={`card-reveal ${revealed ? 'is-revealing' : ''} ${destroyed ? 'invisible' : ''}`}>
+        const dismissTimer = setTimeout(() => finishReveal.current?.(), 4200);
+        finishReveal.current = () => {
+            finishReveal.current = undefined;
+            clearTimeout(dismissTimer);
+            callbacks.current.onDismiss?.();
+        };
+        return () => { clearTimeout(destroyTimer); clearTimeout(dismissTimer); finishReveal.current = undefined; };
+    }, [card?.instanceId, revealed, !!onDestroy]);
+    return <div className={`card-reveal ${revealed ? 'is-revealing' : ''} ${destroyed ? 'invisible' : ''}`}
+        onAnimationEnd={event => {
+            if (event.target === event.currentTarget && event.animationName === 'card-reveal') finishReveal.current?.();
+        }}>
         <div className="card-reveal-face card-reveal-back card-back shadow-2xl">{back}</div>
-        <div ref={faceRef} className="card-reveal-face card-reveal-front rounded shadow-2xl"><CardDetail card={card} className="h-full w-full" /></div>
+        <div ref={faceRef} className={`card-reveal-face card-reveal-front rounded shadow-2xl${card ? '' : ' card-back'}`}>
+            {card && <CardDetail card={card} className="h-full w-full" />}
+        </div>
     </div>;
 };

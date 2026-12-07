@@ -1,6 +1,6 @@
 import { IEffect, Card, CardType, ActionSubtype, ConditionSubtype, CARD_RARITIES } from '../types';
 
-export type CardDefinition = Omit<Card, 'instanceId' | 'ownerId' | 'tributedByAction' | 'fieldAtkReduction' | 'fieldOriginalAttribute' | 'fieldOriginalPawnType'>;
+export type CardDefinition = Omit<Card, 'instanceId' | 'ownerId' | 'tributedByAction' | 'fieldAtkReduction' | 'fieldOriginalAttribute' | 'fieldOriginalPawnType' | 'fieldOriginalName'>;
 
 interface RegisteredCard {
     cardData: CardDefinition;

@@ -18,11 +18,13 @@ export interface DuelChoice {
 }
 
 const still = (state: GameState): Transition => ({ state, events: [] });
-export const createOnlineDuel = (decks: [SavedDeck, SavedDeck], coinWinner: Seat) =>
-    createGame(decks.map((deck, index) => {
+export function createOnlineDuel(decks: [SavedDeck, SavedDeck], coinWinner: Seat): GameState {
+    const game = createGame(decks.map((deck, index) => {
         const id = `player${index + 1}`;
         return { id, name: id, deck: createRuntimeDeck(deck, id), reserve: createRuntimeReserve(deck, id), deckName: deck.name };
     }) as Parameters<typeof createGame>[0], coinWinner);
+    return { ...game, online: true, log: ['Turn 1'] };
+}
 
 export const choiceSeat = (choice: DuelChoice) => choice.option.chooser ?? choice.context.playerIndex;
 
@@ -54,6 +56,7 @@ export const mandatoryReaction = (reaction: NonNullable<GameState['pendingReacti
     isMandatoryReaction(reaction.card, reaction.trigger) || reaction.trigger === 'switch' && !!reaction.card.switchMandatory;
 
 export function beginEffect(state: GameState, seat: Seat, cardId: string): EffectDecision {
+    if (state.pendingDestructionSubstitute) return { transition: still(state) };
     if (state.winner || state.openingCoin || state.resolvingChain || state.pendingChainTarget || state.pendingVoidReturns?.length
         || state.pendingVoidSelections?.length || state.drawnBombs?.length || state.peekEvents?.length || state.response?.ready) {
         return { transition: still(state) };
@@ -69,6 +72,8 @@ export function beginEffect(state: GameState, seat: Seat, cardId: string): Effec
 }
 
 export function playCommand(state: GameState, seat: Seat, command: OnlineCommand): EffectDecision {
+    if (command.type === 'destructionSubstitute') return { transition: applyCommand(state, seat, command) };
+    if (state.pendingDestructionSubstitute) return { transition: still(state) };
     if ((command.type === 'phase' || command.type === 'end') && [Phase.LAUNCH, Phase.END].includes(state.currentPhase)
         || state.peekEvents?.length || state.pendingChainTarget || state.resolvingChain || state.response?.ready
         || state.pendingResponse && !state.response && !state.pendingReactions?.length && !state.pendingHandSummons?.length
@@ -90,10 +95,12 @@ export function playCommand(state: GameState, seat: Seat, command: OnlineCommand
 export function nextDuelStep(state: GameState): { delay: number; run: () => EffectDecision } | undefined {
     const step = (delay: number, run: () => GameState) => ({ delay, run: () => ({ transition: still(run()) }) });
     if (state.winner) return;
+    if (state.pendingDestructionSubstitute) return;
     if (state.openingCoin) return state.openingCoin.stage === 'flipping'
         ? { delay: 2400, run: () => ({ transition: applySystemCommand(state, { type: 'landCoin' }) }) } : undefined;
     if (state.drawnBombs?.length) return step(3200, () => ({ ...state, drawnBombs: state.drawnBombs!.slice(1) }));
-    if (state.peekEvents?.length) return step(4200, () => ({ ...state, peekEvents: state.peekEvents!.slice(1) }));
+    if (state.peekEvents?.length) return state.peekEvents[0].kind === 'deck' ? undefined
+        : step(4200, () => ({ ...state, peekEvents: state.peekEvents!.slice(1) }));
     if (state.pendingVoidReturns?.length || state.pendingVoidSelections?.length || state.attackReplay) return;
     if (state.pendingChainTarget) {
         const link = state.chain?.at(-1);

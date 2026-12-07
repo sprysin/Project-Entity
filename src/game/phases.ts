@@ -119,8 +119,8 @@ export const advancePhaseState = (prev: GameState, destination?: Phase.END): Gam
                 if (z.card.effectText?.includes('Once per turn')) newZ.hasActivatedEffect = false;
                 const atkEffects = effectsToResolve.filter(e => e.type === 'RESET_ATK' && e.targetInstanceId === z.card.instanceId);
                 for (const atkEffect of atkEffects) newZ = { ...newZ, card: { ...newZ.card, atk: atkEffect.delta === undefined ? atkEffect.value : newZ.card.atk - atkEffect.delta } };
-                const defEffect = effectsToResolve.find(e => e.type === 'RESET_DEF' && e.targetInstanceId === z.card.instanceId);
-                if (defEffect) newZ = { ...newZ, card: { ...newZ.card, def: defEffect.value } };
+                const defEffects = effectsToResolve.filter(e => e.type === 'RESET_DEF' && e.targetInstanceId === z.card.instanceId);
+                for (const defEffect of defEffects) newZ = { ...newZ, card: { ...newZ.card, def: defEffect.delta === undefined ? defEffect.value : newZ.card.def - defEffect.delta } };
                 return newZ;
             }),
             actionZones: p.actionZones.map(z => {
@@ -225,7 +225,8 @@ export function stepDraw(state: GameState): GameState {
             next.log = [`${player.name} skips their draw.`, ...next.log].slice(0, 50);
         }
         const remaining = skipsDraw || next.turnNumber === 1 ? 0 : Math.max(1, 5 - player.hand.length) + (player.additionalDraws ?? 0);
-        next.drawProgress = { turn: next.turnNumber, remaining, launchStage: remaining ? undefined : 'complete' };
+        const hasTributeReturn = player.discard.some(card => card.tributedByAction && cardRegistry.getEffect(card.id)?.onPhaseChange);
+        next.drawProgress = { turn: next.turnNumber, remaining, launchStage: remaining || hasTributeReturn ? undefined : 'complete' };
         if (remaining) delete player.additionalDraws;
         else next.temporaryVoidReturns = next.temporaryVoidReturns?.filter(entry =>
             entry.phase !== Phase.LAUNCH || entry.dueTurn > next.turnNumber);

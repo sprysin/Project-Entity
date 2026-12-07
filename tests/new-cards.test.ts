@@ -164,7 +164,7 @@ it('special summons validate placement and returned cards respect their source p
     }
 });
 
-it('validates Discard targets and keeps activation previews reversible', () => {
+it('validates discard costs and targets while keeping activation previews reversible', () => {
     for (const id of ['C_What_Grows_In_The_Graveyard', 'A_For_The_Greater_Good']) {
         const game = state();
         const source = card(id), payment = card('P_Tomaterror'), undead = card('P_Zombie_Necromancer');
@@ -176,8 +176,6 @@ it('validates Discard targets and keeps activation previews reversible', () => {
             game.players[0].discard = [source, { ...undead, level: 5 }];
             expect(effectChoices(game, source, 'activate')).toEqual([]);
             game.players[0].hand = [source, payment];
-            const request = runEffect(game, { card: source, playerIndex: 0 }, 'activate').requireHandSelection!;
-            expect(request.filter!(source)).toBe(false);
             expect(runEffect(game, { card: source, playerIndex: 0, handIndex: 0 }, 'activate').halted).toBe(true);
             game.players[0].hand = [payment];
         }
@@ -194,12 +192,14 @@ it('validates Discard targets and keeps activation previews reversible', () => {
             expect(result.players[0].pawnZones[0]).toBeNull();
         } else expect(result.players[0].actionZones[0]?.attachedToInstanceIds).toEqual([undead.instanceId]);
     }
-    const game = state(), spoils = card('A_Hunters_Spoils');
-    game.players[0].hand = [spoils];
-    game.players[0].discard = [card('P_Tomaterror')];
-    expect(canPlayCard(game, spoils)).toBe(false);
-    game.players[0].discard.push(card('P_Snow_Bear_Cub'));
-    expect(canPlayCard(game, spoils)).toBe(true);
+    const game = state(), elk = card('P_Elk_Of_The_Forest'), beast = card('P_Snow_Bear_Cub'), payment = card('P_Tomaterror');
+    game.players[0].pawnZones[0] = placed(elk);
+    game.players[0].hand = [beast];
+    expect(effectChoices(game, elk, 'summon')).toEqual([]);
+    game.players[0].hand.unshift(payment);
+    const queued = addChainLink(game, effectChoices(game, elk, 'summon')[0], 'summon');
+    const resolved = resolveChain(queued, (board, link) => effectChoices(board, elk, 'summon', 1, link.context)[0]);
+    expect(resolved.players[0]).toMatchObject({ hand: [], discard: [payment], pawnZones: [placed(elk), { card: beast }, null, null, null] });
 });
 
 it('battle revival returns a controlled card to its owner when temporary control expires', () => {

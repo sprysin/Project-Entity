@@ -32,7 +32,12 @@ export function sendToOwnerPile(state: GameState, card: Card, pile: 'discard' | 
         const controller = state.players.findIndex(player => player.pawnZones.includes(placement));
         dealEffectDamage(state, placement.leaveDamage, controller, placement.leaveDamage.amount);
     }
-    if (owner && destination === 'hand') Object.assign(state, notifyFieldEvent(state, 'onCardSentToHand', {
-        returnedCard: cleared, receivingPlayerIndex: state.players.indexOf(owner)
-    }));
+    if (owner && destination === 'hand') {
+        const players = state.players;
+        const observed = notifyFieldEvent(state, 'onCardSentToHand', {
+            returnedCard: cleared, receivingPlayerIndex: players.indexOf(owner)
+        });
+        players.forEach((player, index) => Object.assign(player, observed.players[index]));
+        Object.assign(state, observed, { players });
+    }
 }

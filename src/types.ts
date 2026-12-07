@@ -101,6 +101,7 @@ export interface Card {
   /** Printed attribute restored when an attribute-changing Pawn leaves the field. */
   fieldOriginalAttribute?: Attribute;
   fieldOriginalPawnType?: PawnType;
+  fieldOriginalName?: string;
 }
 
 export interface PlacedCard {
@@ -110,6 +111,7 @@ export interface PlacedCard {
   attachedDueTurn?: number;
   pawnTypeOverride?: { value: PawnType; dueTurn?: number };
   destructionPreventionsUsed?: number;
+  destructionSubstituteUsedTurn?: number;
   specialSummoned?: boolean;
   /** The actual summon procedure, distinct from a generic Special Summon. */
   summonOrigin?: { type: 'vassal' } | { type: 'merge'; materialIds: string[] } | { type: 'evolution'; materialId: string };
@@ -179,13 +181,17 @@ export interface ResponseWindow {
 }
 
 export interface GameState {
+  pendingDestructionSubstitute?: import('./game/destructionChoices').DestructionChoice;
+  destructionResolution?: import('./game/destructionChoices').DestructionResolution;
   /** Stable identity and committed scoring counters for this duel. */
   duelId?: string;
   duelStats?: [import('./game/duelReport').DuelStats, import('./game/duelReport').DuelStats];
+  online?: boolean;
   /** A resolved effect rewards a specific battle victory until turn end. */
   battleRewards?: { card: Card; playerIndex: number; pawnId: string; targetId: string; turn: number }[];
   /** Committed Bomb creation, retained so presentation can animate its source and deck. */
   bombInsertions?: { sourceId: string; playerIndex: number; cards: Card[] }[];
+  deckShuffleAnimations?: number[];
   /** Ordered destruction events; sending to the Discard does not record one. */
   destroyedCardIds?: string[];
   fieldDestructionEvents?: FieldDestructionEvent[];
@@ -203,7 +209,7 @@ export interface GameState {
   pendingVoidSelections?: { source: Card; playerIndex: number; pilePlayerIndex: number }[];
   pendingHandSummons?: { sourceId: string; playerIndex: number; mandatory?: boolean }[];
   pendingEvolution?: { sourceId: string; playerIndex: number };
-  pendingReactions?: { card: Card; playerIndex: number; trigger: 'summon' | 'switch' | 'position_changed' | 'battle_destroy' | 'battle_destroyed' | 'destroyed' | 'attack_completed' | 'sent_discard' | 'hand_return'; battleAttacker?: Card; destroyedCard?: Card }[];
+  pendingReactions?: { card: Card; playerIndex: number; trigger: 'summon' | 'switch' | 'position_changed' | 'battle_destroy' | 'battle_destroyed' | 'destroyed' | 'attack_completed' | 'sent_discard' | 'hand_return' | 'effect_damage'; battleAttacker?: Card; destroyedCard?: Card }[];
   fieldEffectUses?: { turn: number; counts: Record<string, number> };
   /** Triggered effects wait until the current chain and deferred action have finished. */
   pendingTriggers?: { context: CardContext; trigger: Extract<EffectTrigger, 'summon' | 'phase' | 'discard' | 'tribute' | 'battle_destroy'> }[];
@@ -297,7 +303,7 @@ export interface PeekSelectionRequest {
 }
 
 export interface PeekEvent {
-  kind?: 'hand_activation';
+  kind?: 'hand_activation' | 'deck';
   id: string;
   card: Card;
   ownerPlayerIndex: number;
@@ -318,7 +324,7 @@ export interface LevelTributeSelectionRequest {
   filter?: CardFilter;
 }
 
-export type EffectTrigger = 'destroyed' | 'summon' | 'switch' | 'position_changed' | 'battle_destroy' | 'battle_destroyed' | 'attack_completed' | 'sent_discard' | 'hand_return' | 'hand_activate' | 'activate' | 'phase' | 'field_activate' | 'discard' | 'tribute';
+export type EffectTrigger = 'destroyed' | 'summon' | 'switch' | 'position_changed' | 'battle_destroy' | 'battle_destroyed' | 'attack_completed' | 'sent_discard' | 'hand_return' | 'hand_activate' | 'activate' | 'phase' | 'field_activate' | 'discard' | 'tribute' | 'effect_damage';
 export type TargetSelectMode = 'attack' | 'tribute' | 'effect' | 'place_pawn' | 'place_action' | null;
 export type TargetSelectType = 'pawn' | 'action' | 'any';
 export type TargetSelectPosition = 'hidden' | 'faceup' | 'both';
@@ -376,6 +382,10 @@ export interface CardContext {
 }
 
 export interface IEffect {
+  pawnNameOverride?: string;
+  destroyedPawnDestination?: 'hand';
+  /** The Attach controller may send another controlled Pawn in place of the attached Pawn. */
+  attachedDestructionSubstitute?: boolean;
   /** Continuous type changes are refreshed for rules, AI, and presentation together. */
   pawnTypeModifier?(state: GameState, context: CardContext, target: PlacedCard, controllerIndex: number): PawnType | undefined;
   /** Face-up observers of an actual field destruction, preserving cause and controller. */
@@ -417,6 +427,7 @@ export interface IEffect {
   /** Immediate, selection-free observers while this source is face-up. */
   onEffectActivated?(state: GameState, context: CardContext & { activatedCard: Card; activatingPlayerIndex: number }): EffectResult;
   onEffectDamage?(state: GameState, context: CardContext & { damageCard: Card; damageEffectId?: string; damagedPlayerIndex: number; amount: number }): EffectResult;
+  onOpponentEffectDamage?(state: GameState, context: CardContext): EffectResult;
   tributeSummonFilter?: CardFilter;
   onDestroyed?(state: GameState, context: CardContext): EffectResult;
   /** Reusable counter-gated hand summon; shared by card legality and AI planning. */

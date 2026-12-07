@@ -127,7 +127,7 @@ function publish(room: Room, events: GameEvent[] = [], previous?: GameState) {
         const waiting = !!choice || !!game && (
             game.response?.ready || game.resolvingChain || game.pendingResponse || game.pendingChainTarget || game.attackReplay
             || game.pendingHandLimit || game.pendingHandSummons?.length || game.pendingVoidReturns?.length || game.pendingVoidSelections?.length
-            || game.pendingReactions?.length || game.drawnBombs?.length || game.peekEvents?.length
+            || game.pendingDestructionSubstitute || game.pendingReactions?.length || game.drawnBombs?.length || game.peekEvents?.length
         );
         const state: RoomView = {
             revision, mode, stage, rounds, score, disconnected: disconnected(room),

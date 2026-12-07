@@ -25,7 +25,7 @@ export default [
             id: 'P_Big_Bear_Beast_King',
             name: 'Big Bear Beast King',
             type: CardType.PAWN,
-            rarity: 'Legendary',
+            rarity: 'Epic',
             level: 8,
             attribute: Attribute.EARTH,
             pawnType: PawnType.BEAST,

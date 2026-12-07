@@ -4,7 +4,27 @@ import { recordDuelAction } from './duelReport';
 import { cardRegistry } from '../cards/CardRegistry';
 import { sendToOwnerPile } from './cardOwnership';
 import { notifyFieldEvent } from './fieldEvents';
-import { refreshFieldTypes } from './cardHelpers';
+import { isGeneratedCard, refreshFieldProperties } from './cardHelpers';
+import { destructionSubstitute } from './destructionChoices';
+
+function substituteAttachedDestruction(state: GameState, card: Card, controllerIndex: number): boolean {
+    for (const { zone, target } of fieldEntries(state)) {
+        if (zone.position === Position.HIDDEN || zone.destructionSubstituteUsedTurn === state.turnNumber
+            || !zone.attachedToInstanceIds?.includes(card.instanceId)
+            || !cardRegistry.getEffect(zone.card.id)?.attachedDestructionSubstitute) continue;
+        const playerIndex = target.playerIndex;
+        const candidates = state.players[playerIndex].pawnZones.flatMap(pawn =>
+            pawn && pawn.card.instanceId !== card.instanceId && !pawn.voidOnLeave && !isGeneratedCard(pawn.card) ? [pawn.card] : []);
+        const substitute = destructionSubstitute({ source: zone.card, protectedCard: card, controllerIndex, playerIndex, candidates });
+        if (!substitute) continue;
+        zone.destructionSubstituteUsedTurn = state.turnNumber;
+        sendToOwnerPile(state, substitute, 'discard');
+        removeFieldIdentity(state, substitute.instanceId);
+        destroyOrphanedAttachments(state);
+        return true;
+    }
+    return false;
+}
 
 /** Destroy a field identity and notify its face-up attachments before orphan cleanup. */
 export function destroyFieldCard(state: GameState, instanceId: string, cause: 'battle' | 'effect' | 'cost' | 'rule' = 'effect', destroyingPlayerIndex = state.activePlayerIndex): boolean {
@@ -19,13 +39,18 @@ export function destroyFieldCard(state: GameState, instanceId: string, cause: 'b
         const card = zone.card;
         const controllerIndex = target.type === 'land'
             ? state.players.findIndex(player => player.id === card.ownerId) : target.playerIndex;
+        if (card.type === CardType.PAWN && (cause === 'battle' || cause === 'effect')
+            && substituteAttachedDestruction(state, card, controllerIndex)) return false;
         if ((cause === 'battle' || cause === 'effect') && controllerIndex >= 0 && controllerIndex !== destroyingPlayerIndex) {
             recordDuelAction(state, destroyingPlayerIndex, card.type !== CardType.PAWN
                 ? 'actionDestructions' : cause === 'battle' ? 'battleDestructions' : 'effectDestructions');
         }
         state.fieldDestructionEvents = [...(state.fieldDestructionEvents ?? []), { card: { ...card }, controllerIndex }];
         state.destroyedCardIds = [...(state.destroyedCardIds ?? []), instanceId];
-        sendToOwnerPile(state, card, 'discard');
+        const destination = card.type === CardType.PAWN && fieldEntries(state).some(({ zone: source }) =>
+            source.position !== Position.HIDDEN && cardRegistry.getEffect(source.card.id)?.destroyedPawnDestination === 'hand')
+            ? 'hand' : 'discard';
+        sendToOwnerPile(state, card, destination);
         removeFieldIdentity(state, instanceId);
         const players = state.players;
         const observed = notifyFieldEvent(state, 'onFieldCardDestroyed', {
@@ -33,9 +58,14 @@ export function destroyFieldCard(state: GameState, instanceId: string, cause: 'b
         });
         players.forEach((player, index) => Object.assign(player, observed.players[index]));
         Object.assign(state, observed, { players });
-        const owner = state.players.findIndex(candidate => candidate.discard.some(value => value.instanceId === card.instanceId));
-        if (owner >= 0 && cardRegistry.getEffect(card.id)?.onDestroyed) {
-            state.pendingReactions = [...(state.pendingReactions ?? []), { card, playerIndex: owner, trigger: 'destroyed' }];
+        if (cardRegistry.getEffect(card.id)?.onDestroyed) {
+            const playerIndex = state.players.findIndex(candidate => candidate.id === card.ownerId);
+            const owner = state.players[playerIndex];
+            const piles = destination === 'hand' && owner ? [...owner.hand, ...owner.reserve] : owner?.discard;
+            const destinationCard = piles?.find(value => value.instanceId === card.instanceId);
+            if (destinationCard) state.pendingReactions = [...(state.pendingReactions ?? []), {
+                card: destination === 'hand' ? destinationCard : card, playerIndex, trigger: 'destroyed'
+            }];
         }
         const observers = state.players.flatMap((controller, playerIndex) => controller.actionZones.flatMap(attachment =>
             attachment && attachment.position !== Position.HIDDEN && attachment.attachedToInstanceIds?.includes(instanceId)
@@ -95,6 +125,6 @@ export function destroyOrphanedAttachments(state: GameState): GameState {
         zone.attachmentStatBonuses = zone.attachmentStatBonuses.filter(b => activeAttachments.has(b.sourceInstanceId));
     }
 
-    refreshFieldTypes(state);
+    refreshFieldProperties(state);
     return state;
 }
