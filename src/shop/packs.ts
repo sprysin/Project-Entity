@@ -32,8 +32,7 @@ export const PACKS: readonly Pack[] = [
       'C_Signal_Routing', 'A_Rain_Dance', 'A_Taste_Test', 'P_Forest_Hunter', 'A_Home_Cooked_Meal', 'A_Glass_Cannon', 'A_For_The_Greater_Good',
       'A_Monstrous_Oven', 'A_Demonic_Recipe', 'P_Dragonion',
       'P_Eggolem', 'P_Tomaterror', 'P_Chickengraver', 'P_Potatormentor', 'P_Gluttonous_Amalgamation', 'C_Culinary_Curse',
-      'C_What_Grows_In_The_Graveyard',
-      'C_Cast_To_Oblivion',
+      'C_What_Grows_In_The_Graveyard', 'P_Crystalized_Snowflake', 'C_Cast_To_Oblivion', 'P_Torch_Flower',
       'C_Shared_Healing',
       'C_Free_Sample',
       'C_Explosive_Exit',
@@ -55,7 +54,7 @@ export const PACKS: readonly Pack[] = [
     id: '01', name: 'Flames of War', description: 'Burn through the opposition with an army to command.', icon: 'fa-fire', color: '#ff8652', rotationWeight: 3,
     chaseCardIds: ['P_United_Army_Of_Soldiers', 'P_Force_Fire_Sparkling_Commander', 'P_Engine_Interloper'],
     cardIds: ['P_Infantry_Soldier', 'P_Soldier_Of_The_High_Ground', 'P_Force_Fire_Sparker', 'P_Force_Fire_Sparkling_Commander',
-      'P_Blazing_Pyrotechnic', 'P_Engine_Interloper', 'P_United_Army_Of_Soldiers', 'P_Bombastic_Battle_Medic', 'P_High_King', 'P_Fledgling_Recruiter', 'C_Explosive_Exit',
+      'P_Blazing_Pyrotechnic', 'P_Engine_Interloper', 'P_United_Army_Of_Soldiers', 'P_Bombastic_Battle_Medic', 'A_Dagger_Of_The_Damned', 'P_Spark_Popper', 'P_High_King', 'P_Fledgling_Recruiter', 'C_Explosive_Exit',
       'A_Call_To_Arms', 'A_Flaming_Phenix_Rebirth', 'A_Withering_Sword', 'C_Reinforcement', 'C_Orcustrated_Frontline_Unit', 'C_Last_Resort']
   },
   {
@@ -68,7 +67,7 @@ export const PACKS: readonly Pack[] = [
   {
     id: '03', name: 'Hunting Season', description: 'Forge a path through the forest with beasts and birds of prey.', icon: 'fa-paw', color: '#f59f49c2', rotationWeight: 2,
     chaseCardIds: ['P_Big_Bear_Beast_King', 'A_Hunters_Mark', 'A_Mark_Of_The_Forest_Hunter'],
-    cardIds: ['P_Big_Bear_Beast_King', 'A_Hunters_Mark', 'A_Thick_Fat', 'A_Hunters_Spoils', 'C_Escape_Plan', 'P_Forest_Hunter', 'A_Big_Feast', 'C_Troubled_Choice',
+    cardIds: ['P_Big_Bear_Beast_King', 'P_Big_Beast_King_Rider', 'A_Hunters_Mark', 'A_Thick_Fat', 'A_Hunters_Spoils', 'C_Escape_Plan', 'P_Elk_Of_The_Forest', 'P_Force_Fire_Sparkling_Admeral', 'P_Forest_Hunter', 'A_Big_Feast', 'C_Troubled_Choice',
       'P_Quickstrike_Serpent', 'A_Mark_Of_The_Forest_Hunter', 'A_Tribute_Tribunal', 'A_For_The_Greater_Good']
   },
   {
@@ -76,7 +75,7 @@ export const PACKS: readonly Pack[] = [
     icon: 'fa-utensils', color: '#d67a44', rotationWeight: 2,
     chaseCardIds: ['A_Monstrous_Oven', 'P_Gluttonous_Amalgamation', 'P_Dragonion'],
     cardIds: [
-      'A_Taste_Test', 'A_Home_Cooked_Meal', 'A_Monstrous_Oven', 'A_Demonic_Recipe', 'P_Dragonion', 'P_Eggolem', 'P_Tomaterror', 'P_Chickengraver', 'P_Potatormentor', 'C_Grumbling_Stomping_Grounds',
+      'A_Taste_Test', 'A_Home_Cooked_Meal', 'A_Monstrous_Oven', 'A_Demonic_Recipe', 'P_Dragonion', 'A_Clown_World', 'P_Eggolem', 'P_Tomaterror', 'P_Chickengraver', 'P_Potatormentor', 'C_Grumbling_Stomping_Grounds',
       'P_Gluttonous_Amalgamation', 'C_Culinary_Curse', 'C_What_Grows_In_The_Graveyard', 'C_Shared_Healing', 'C_Free_Sample', 'P_Gluttonous_Tyrano', 'A_Thick_Fat', 'P_Gelorex_The_Stomper'
     ]
   },
@@ -84,7 +83,7 @@ export const PACKS: readonly Pack[] = [
     id: '05', name: 'Danger from Above', description: 'Strike down on the oposition with an onslught of fast flyers.', icon: 'fa-feather', color: '#5f6d40ff', rotationWeight: 1,
     chaseCardIds: ['P_Justice_Jet_Zero_Day', 'A_Windy_Peaks', 'A_Justice_Jet_Sound_Barrier'],
     cardIds: [
-      'P_Justice_Jet_Fighter', 'P_Justice_Jet_Zero_Day', 'P_Justice_Jet_Bomber', 'A_Windy_Peaks', 'A_Justice_Jet_Sound_Barrier', 'C_Explosive_Exit',
+      'P_Justice_Jet_Fighter', 'P_Floating_Mountain_In_The_Sky', 'P_Justice_Jet_Zero_Day', 'P_Justice_Jet_Bomber', 'A_Windy_Peaks', 'A_Justice_Jet_Sound_Barrier', 'C_Explosive_Exit',
       'C_Containment_Zone', 'C_Damage_Deduction', 'A_Mechanical_Maintenance', 'C_Full_House', 'C_Signal_Routing', 'P_High_Stream_Absolute_Router', 'P_Steadfast_Hummingbird'
     ]
 
@@ -94,7 +93,7 @@ export const PACKS: readonly Pack[] = [
     chaseCardIds: ['P_Melted_Heart_Prince', 'P_Temperance_Lady_Of_Ice_And_Snow', 'A_Frozen_Tundra'],
     cardIds: [
       'P_Ice_Titan', 'P_Temperance_Lady_Of_Ice_And_Snow', 'A_Frozen_Tundra', 'P_Goddess_Of_Fortune', 'P_Guppy_Guardian',
-      'P_Snow_Bear_Cub', 'P_Snow_Bear', 'P_Melted_Heart_Prince'
+      'P_Snow_Bear_Cub', 'P_Snow_Bear', 'P_Melted_Heart_Prince', 'P_Crystalized_Snowflake', 'P_Torch_Flower'
     ]
 
   },

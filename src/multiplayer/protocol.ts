@@ -4,7 +4,7 @@ import type { Activation } from '../game/chains';
 import type { DraftScore } from '../game/draftDuel';
 import type { Card, CardTarget, GameState } from '../types';
 
-export const MULTIPLAYER_VERSION = 2;
+export const MULTIPLAYER_VERSION = 3;
 export const ROOM_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const normalizeRoomCode = (code: string) => code.toUpperCase().replace(/[\s-]/g, '');
 export const validRoomCode = (code: string) => code.length === 8 && [...code].every(character => ROOM_ALPHABET.includes(character));

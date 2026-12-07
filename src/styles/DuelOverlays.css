@@ -551,11 +551,8 @@
   transition: border-color .16s, background .16s;
 }
 
-.duel-prompt--effect-choice .duel-prompt__actions button:not(:last-child) {
+.duel-prompt--effect-choice .duel-prompt__actions button {
   padding: 9px 12px;
-  font: 600 12px/1.3 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  letter-spacing: 0;
-  text-transform: none;
 }
 
 .duel-prompt__actions .duel-prompt__primary {

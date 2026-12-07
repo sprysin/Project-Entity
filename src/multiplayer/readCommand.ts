@@ -23,6 +23,7 @@ export function readCommand(value: unknown): OnlineCommand | undefined {
         case 'attack': return slot(attackerIndex) && (slot(targetIndex) || targetIndex === 'direct') ? { type, attackerIndex, targetIndex } : undefined;
         case 'position': return slot(index) ? { type, index } : undefined;
         case 'cancelEffect': return shortId(cardId) ? { type, cardId } : undefined;
+        case 'destructionSubstitute': return cardId === null ? { type, cardId: null } : shortId(cardId) ? { type, cardId } : undefined;
         case 'placeVoidReturn': return shortId(cardId) && slot(destination) ? { type, cardId, slot: destination } : undefined;
         case 'resolveHandLimit': {
             const { cardIds } = command;

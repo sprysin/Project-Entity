@@ -35,6 +35,13 @@ export function dealEffectDamage(state: GameState, context: CardContext, recipie
     state.effectDamageTaken = [...(state.effectDamageTaken ?? [])];
     state.effectDamageTaken[recipient] = (state.effectDamageTaken[recipient] ?? 0) + amount;
     state.players[recipient].lp -= amount;
+    for (const { zone, target } of fieldEntries(state)) {
+        if (target.playerIndex === recipient || zone.position === Position.HIDDEN
+            || !cardRegistry.getEffect(zone.card.id)?.onOpponentEffectDamage
+            || state.pendingReactions?.some(entry => entry.trigger === 'effect_damage' && entry.card.instanceId === zone.card.instanceId)
+            || state.chain?.some(link => link.trigger === 'effect_damage' && link.context.card.instanceId === zone.card.instanceId)) continue;
+        state.pendingReactions = [...(state.pendingReactions ?? []), { card: zone.card, playerIndex: target.playerIndex, trigger: 'effect_damage' }];
+    }
     const players = state.players;
     const observed = notifyFieldEvent(state, 'onEffectDamage', {
         damageCard: context.card, damageEffectId: context.effectId,

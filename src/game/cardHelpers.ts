@@ -1,6 +1,7 @@
 import { activeLand, fieldEntries } from './field';
 import { ActionSubtype, ConditionSubtype, EffectTrigger, GameState, Card, CardContext, CardType, PawnSubtype, PlacedCard, Player, Position, SelectionLocation } from '../types';
 import { cardRegistry } from '../cards/CardRegistry';
+import { resolutionRandom } from './destructionChoices';
 
 export const isToken = (card: Pick<Card, 'pawnSubtype'>): boolean => card.pawnSubtype === PawnSubtype.TOKEN;
 export const isBomb = (card: Pick<Card, 'actionSubtype'>): boolean => card.actionSubtype === ActionSubtype.BOMB;
@@ -99,7 +100,7 @@ export function spendCancelledAttack(zone: PlacedCard): void {
 
 export function shuffleDeck(deck: Card[]): void {
     for (let i = deck.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = Math.floor(resolutionRandom(Math.random) * (i + 1));
         [deck[i], deck[j]] = [deck[j], deck[i]];
     }
 }
@@ -116,15 +117,24 @@ export function setPawnPosition(zone: PlacedCard, position: Position): void {
 }
 
 export function clearFieldReduction(card: Card): Card {
-    const { fieldAtkReduction, fieldOriginalAttribute, fieldOriginalPawnType, tributeBlockedThisTurn, effectTargetBlockedThisTurn, ...rest } = card;
-    return { ...rest, atk: card.atk + (fieldAtkReduction ?? 0), ...(fieldOriginalAttribute === undefined ? {} : { attribute: fieldOriginalAttribute }),
+    const { fieldAtkReduction, fieldOriginalAttribute, fieldOriginalPawnType, fieldOriginalName, tributeBlockedThisTurn, effectTargetBlockedThisTurn, ...rest } = card;
+    return { ...rest, name: fieldOriginalName ?? card.name, atk: card.atk + (fieldAtkReduction ?? 0), ...(fieldOriginalAttribute === undefined ? {} : { attribute: fieldOriginalAttribute }),
         ...(fieldOriginalPawnType === undefined ? {} : { pawnType: fieldOriginalPawnType }) };
 }
 
-/** Recompute temporary and continuous types from each Pawn's field-entry type. */
-export function refreshFieldTypes(state: GameState): void {
+/** Recompute temporary and continuous Pawn properties from their field-entry values. */
+export function refreshFieldProperties(state: GameState): void {
     const pawns = state.players.flatMap((player, playerIndex) => player.pawnZones.flatMap(zone => zone ? [{ zone, playerIndex }] : []));
+    const sources = fieldEntries(state).filter(({ zone }) => zone.position !== Position.HIDDEN);
+    const name = sources.reduce<string | undefined>((override, { zone }) => cardRegistry.getEffect(zone.card.id)?.pawnNameOverride ?? override, undefined);
     for (const { zone } of pawns) {
+        if (name !== undefined && zone.position !== Position.HIDDEN) {
+            zone.card.fieldOriginalName ??= zone.card.name;
+            zone.card.name = name;
+        } else if (zone.card.fieldOriginalName !== undefined) {
+            zone.card.name = zone.card.fieldOriginalName;
+            delete zone.card.fieldOriginalName;
+        }
         if (zone.card.fieldOriginalPawnType !== undefined) zone.card.pawnType = zone.card.fieldOriginalPawnType;
         if (zone.pawnTypeOverride?.dueTurn !== undefined && zone.pawnTypeOverride.dueTurn < state.turnNumber) delete zone.pawnTypeOverride;
         if (zone.position !== Position.HIDDEN && zone.pawnTypeOverride) {
@@ -132,8 +142,8 @@ export function refreshFieldTypes(state: GameState): void {
             zone.card.pawnType = zone.pawnTypeOverride.value;
         }
     }
-    for (const { zone: source, target } of fieldEntries(state)) {
-        const modifier = source.position !== Position.HIDDEN && cardRegistry.getEffect(source.card.id)?.pawnTypeModifier;
+    for (const { zone: source, target } of sources) {
+        const modifier = cardRegistry.getEffect(source.card.id)?.pawnTypeModifier;
         if (!modifier) continue;
         for (const { zone, playerIndex } of pawns) {
             if (zone.position === Position.HIDDEN) continue;

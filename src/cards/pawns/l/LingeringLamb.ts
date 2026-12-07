@@ -1,8 +1,14 @@
-import { IEffect, CardType, Attribute, PawnType, Position } from '../../../types';
+import { IEffect, CardType, Attribute, PawnType, Phase, Position } from '../../../types';
 import { CardModule } from '../../CardRegistry';
+import { buildEffect } from '../../engine/Builder';
+import { Effect } from '../../engine/Effects';
 
 const effect: IEffect = {
+    canActivateFromHand: (state, { playerIndex }) => state.players[playerIndex].pawnZones.some(zone =>
+        zone && zone.position !== Position.HIDDEN && zone.card.pawnType === PawnType.BEAST),
+    onHandActivate: buildEffect([Effect.SpecialSummonSelfFromHand(Position.DEFENSE)]),
     onPhaseChange: (state, context) => {
+        if (state.currentPhase !== Phase.LAUNCH || state.activePlayerIndex !== context.playerIndex) return { newState: state, halted: true };
         const draftState = structuredClone(state);
         const player = draftState.players[context.playerIndex];
         const discardIndex = player.discard.findIndex(card => card.instanceId === context.card.instanceId && card.tributedByAction);
@@ -36,6 +42,6 @@ export default [
     pawnType: PawnType.BEAST,
     atk: 20,
     def: 50,
-    effectText: 'During your Launch Phase if this card was tributed by an Action effect, special summon this card from the discard pile.',
+    effectText: 'If you control a Beast Pawn, special summon this card from your hand in defence. During your Launch Phase if this card was tributed by an Action or Condition effect, special summon this card from the discard pile.',
 }, effect }
 ] satisfies CardModule;

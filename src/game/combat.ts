@@ -3,7 +3,7 @@ import { checkVictory } from './finishEffect';
 import { cardRegistry } from '../cards/CardRegistry';
 import { destroyFieldCard } from './attachments';
 import { offerDirectAttackEvolution } from './evolutionSummons';
-import { battleAttack, fieldStats, canPawnAttack, canAttackDirectly, canTargetForAttack, spendCancelledAttack } from './cardHelpers';
+import { battleAttack, fieldStats, canPawnAttack, canAttackDirectly, canTargetForAttack, refreshFieldProperties, spendCancelledAttack } from './cardHelpers';
 
 const quote = (value: string) => `"${value}"`;
 const lpLoss = (player: Player, amount: number) => `${quote(player.name)} -${amount} LP.`;
@@ -78,14 +78,15 @@ export function resolveCombat(gameState: GameState, attackerIndex: number, targe
         const defending = opponent.pawnZones[targetIndex];
         if (!defending) return gameState;
         const defendingPawn = { ...defending, position: defending.position === Position.HIDDEN ? Position.DEFENSE : defending.position };
-        const defendingStats = fieldStats(gameState, defendingPawn);
+        if (defending.position === Position.HIDDEN) {
+            opponent.pawnZones[targetIndex] = defendingPawn;
+            refreshFieldProperties(destructionState);
+            if (cardRegistry.getEffect(defendingPawn.card.id)?.onSwitch) revealedSwitch = defendingPawn.card;
+        }
+        const defendingStats = fieldStats(destructionState, defendingPawn);
         const reveal = defending.position === Position.HIDDEN
             ? `${quote(defendingPawn.card.name)} flipped face up. `
             : '';
-        if (defending.position === Position.HIDDEN) {
-            opponent.pawnZones[targetIndex] = defendingPawn;
-            if (cardRegistry.getEffect(defendingPawn.card.id)?.onSwitch) revealedSwitch = defendingPawn.card;
-        }
 
         if (defendingPawn.position === Position.ATTACK) {
             const difference = attackingAtk - defendingStats.atk;

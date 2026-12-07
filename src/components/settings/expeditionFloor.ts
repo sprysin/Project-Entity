@@ -1,3 +1,17 @@
+import { npcDecks } from '../../data/NPC decks';
+
+const expeditionNpcIds = ['frosted-horrors', 'ember-brigade', 'forest-hunters'];
+const floorNpcIds: Partial<Record<number, readonly string[]>> = {
+    1: ['frosted-horrors', 'forest-hunters'],
+    2: ['ember-brigade', 'forest-hunters'],
+};
+
+export function rollDuelDeck(floor: number, roll: number) {
+    const allowed = floorNpcIds[floor] ?? expeditionNpcIds;
+    const pool = expeditionNpcIds.filter(id => allowed.includes(id) && npcDecks.has(id));
+    return npcDecks.get(pool[Math.floor(roll * pool.length)]);
+}
+
 // Each nonblank cell is one space. Only shared edges connect spaces.
 const layout = [
     '  H   ..D..',
@@ -19,6 +33,8 @@ export const kindAt = (id: number) => cells[id];
 export const mysterySpaces = new Set([24, 27, 52, 59, 92]);
 export const start = cells.indexOf('S');
 export const spaces = Array.from(cells, (kind, id) => ({ kind, id })).filter(space => space.kind !== ' ');
+
+export const connectionKey = (from: number, to: number) => `${Math.min(from, to)}:${Math.max(from, to)}`;
 
 export function neighbors(id: number) {
     const column = id % width;
@@ -48,6 +64,7 @@ export function initialMovement() {
         roll: 0,
         ...discover(start, new Set()),
         visited: new Set([start]),
+        crossed: new Set<string>(),
     };
 }
 
@@ -67,5 +84,6 @@ export function step(move: Movement, next: number): Movement {
         remaining,
         ...discover(next, move.known),
         visited: new Set(move.visited).add(next),
+        crossed: new Set(move.crossed).add(connectionKey(move.position, next)),
     };
 }

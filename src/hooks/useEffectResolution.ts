@@ -144,10 +144,10 @@ export const useEffectResolution = (
         const contextForPeek: CardContext = { card, effectId: actualEffectId, playerIndex: activeIndex, target: actualTarget, targets: actualTargets, discardIndex: actualDiscardIndex, handIndex: actualHandIndex, deckIndex: actualDeckIndex, peekIndex: actualPeekIndex, tributeIndices: actualTributeIndices, shuffleCardIds: actualShuffleCardIds, pawnPlacement: actualPawnPlacement,
             handSelectionId: pendingContext.current.handSelectionId,
             reserveIndex: actualReserveIndex, materialIds: actualMaterialIds, pawnPlacements: actualPawnPlacements,
-            battleAttacker: gameState.pendingReactions?.find(entry => entry.card.instanceId === card.instanceId)?.battleAttacker,
+            battleAttacker: resolvingLink?.context.battleAttacker ?? gameState.pendingReactions?.find(entry => entry.card.instanceId === card.instanceId)?.battleAttacker,
             discardCardIds: actualDiscardCardIds,
             execution: resolvingLink ? 'resolve' : undefined };
-        const resolutionContext = { ...contextForPeek, sequenceStep: resolvingLink?.context.sequenceStep };
+        const resolutionContext = { ...resolvingLink?.context, ...contextForPeek };
         const peekResult = previewEffect(gameState, resolutionContext, actualTriggerType);
         setTriggeredEffect(null);
 

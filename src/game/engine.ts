@@ -1,6 +1,6 @@
 import { activeLand, fieldEntries, hasLand, isLand, sourceZone } from './field';
 import { handSummonCandidates, handSummonSource, notifyPawnSummoned } from './summonReactions';
-import { canTributeForSummon, isToken, isBomb, isReservePawn, canPawnAttack, canAttackDirectly, canTargetForAttack, spendCancelledAttack, isMandatoryReaction } from './cardHelpers';
+import { canTributeForSummon, isBomb, isReservePawn, canPawnAttack, canAttackDirectly, canTargetForAttack, spendCancelledAttack, isMandatoryReaction } from './cardHelpers';
 import { Card, CardContext, CardTarget, CardType, EffectTrigger, GameState, Phase, Player, Position } from '../types';
 import { cardRegistry } from '../cards/CardRegistry';
 import { addChainLink, autoPass, effectChoices, fieldActivations, handActivations, openResponse, passPriority, queueEventResponses, resolveChainStep, runEffect, startPendingTriggers } from './chains';
@@ -14,6 +14,7 @@ import { isAwaitingDecision } from './decisions';
 import { readyEvolution, resolveEvolution } from './evolutionSummons';
 import { mergeMaterialSets } from './mergeSummons';
 import { emptyDuelStats, recordDuelAction } from './duelReport';
+import { runWithDestructionChoices } from './destructionChoices';
 import '../cards/pawns';
 import '../cards/actions';
 import '../cards/conditions';
@@ -30,6 +31,7 @@ export type GameCommand =
     | { type: 'activate'; context: CardContext; trigger: EffectTrigger }
     | { type: 'cancelEffect'; cardId: string }
     | { type: 'chooseEvolution'; cardId: string | null }
+    | { type: 'destructionSubstitute'; cardId: string | null }
     | { type: 'chainTargets'; targets: CardTarget[]; context?: CardContext }
     | { type: 'attack'; attackerIndex: number; targetIndex: number | 'direct' }
     | { type: 'attackReplay'; retry: boolean }
@@ -290,7 +292,7 @@ function reduceCommand(state: GameState, actor: number, command: GameCommand): G
             const pendingReaction = state.pendingReactions?.find(entry => entry.card.instanceId === command.context.card.instanceId && entry.playerIndex === actor && entry.trigger === command.trigger);
             if (!source && !pendingReaction) return state;
             const context = { ...command.context, card: source?.card ?? pendingReaction!.card };
-            if (['switch', 'position_changed', 'battle_destroy', 'battle_destroyed', 'destroyed', 'attack_completed', 'sent_discard', 'hand_return'].includes(command.trigger)) {
+            if (['switch', 'position_changed', 'battle_destroy', 'battle_destroyed', 'destroyed', 'attack_completed', 'sent_discard', 'hand_return', 'effect_damage'].includes(command.trigger)) {
                 if (!pendingReaction) return state;
             } else if (command.trigger === 'summon') {
                 if (state.response || !pendingReaction && actor !== state.activePlayerIndex
@@ -346,6 +348,23 @@ function reduceCommand(state: GameState, actor: number, command: GameCommand): G
 
 /** Rules-only state transition. Rejected commands retain the original state identity. */
 export function applyCommand(state: GameState, actor: number, command: GameCommand): Transition {
+    if (command.type === 'destructionSubstitute') {
+        const choice = state.pendingDestructionSubstitute;
+        const resolution = state.destructionResolution;
+        if (!choice || !resolution || actor !== choice.playerIndex ||
+            command.cardId !== null && !choice.candidates.some(card => card.instanceId === command.cardId)) return { state, events: [] };
+        const resume = { ...state, pendingDestructionSubstitute: undefined, destructionResolution: {
+            ...resolution, choices: [...resolution.choices, command.cardId]
+        } };
+        const operation = resolution.operation;
+        if (operation.kind === 'system') return applySystemCommand(resume, operation.command);
+        if (operation.kind === 'command') return applyCommand(resume, operation.actor, operation.command);
+        return { state: resolveChainStep(resume, operation.selection), events: [] };
+    }
+    return runWithDestructionChoices(state, { kind: 'command', actor, command }, before => applyPlayerCommand(before, actor, command));
+}
+
+function applyPlayerCommand(state: GameState, actor: number, command: GameCommand): Transition {
     if (command.type === 'chooseEvolution' || readyEvolution(state)) {
         const next = command.type === 'chooseEvolution' ? resolveEvolution(state, actor, command.cardId) : state;
         return { state: next === state ? state : startPendingTriggers(queueEventResponses(state, next)), events: [] };
@@ -373,6 +392,10 @@ export function applyCommand(state: GameState, actor: number, command: GameComma
 
 /** A local adapter or server drives these steps; animation delay is entirely its choice. */
 export function applySystemCommand(state: GameState, command: SystemCommand): Transition {
+    return runWithDestructionChoices(state, { kind: 'system', command }, before => completeSystemCommand(before, command));
+}
+
+function completeSystemCommand(state: GameState, command: SystemCommand): Transition {
     if (command.type === 'landCoin') return {
         state: state.openingCoin?.stage === 'flipping'
             ? { ...state, openingCoin: { ...state.openingCoin, stage: 'choosing' } } : state, events: []
@@ -417,10 +440,10 @@ export function applySystemCommand(state: GameState, command: SystemCommand): Tr
         if (attacker >= 0 && legalTarget) next = resolveCombat(next, attacker, target);
     }
     const events: GameEvent[] = [];
+    const destroyed = new Set(next.destroyedCardIds?.slice(state.destroyedCardIds?.length ?? 0));
     if (action.kind === 'attack') state.players.forEach((p, playerIndex) => p.pawnZones.forEach((zone, index) => {
         if (zone && next.players[playerIndex].pawnZones[index]?.card.instanceId !== zone.card.instanceId
-            && (isToken(zone.card) || next.players.some(player => player.discard.some(c => c.instanceId === zone.card.instanceId))
-                || next.players.some(player => player.pawnZones.some(z => z?.card.instanceId === zone.card.instanceId)))) {
+            && destroyed.has(zone.card.instanceId)) {
             events.push({ type: 'destroyed', playerIndex, index, card: zone.card });
         }
     }));

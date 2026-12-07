@@ -239,6 +239,15 @@
   --card-reveal-offset: -65%;
 }
 
+.deck-pile__reveal {
+  --card-reveal-offset: 0%;
+  --card-reveal-duration: 1.45s;
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
 .card-reveal {
   position: relative;
   width: 100%;
@@ -248,7 +257,7 @@
 
 .card-reveal.is-revealing {
   z-index: 30;
-  animation: card-reveal 3.1s cubic-bezier(.35, .05, .25, 1) both;
+  animation: card-reveal var(--card-reveal-duration, 3.1s) cubic-bezier(.35, .05, .25, 1) both;
 }
 
 .card-reveal-face {

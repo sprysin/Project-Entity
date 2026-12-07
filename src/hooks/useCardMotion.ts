@@ -192,6 +192,22 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
             schedule(() => setContractActivations(current => current.filter(value => value !== id)), CONTRACT_ACTIVATION_MS);
         }
         if (previousGame.current && !reducedMotion) {
+            const animateDeckShuffle = (deck: HTMLElement | undefined, delay = 0) => {
+                const shuffle = deck?.animate?.([
+                    { transform: 'translateY(0)' },
+                    { transform: 'translateY(-12px)' },
+                    { transform: 'translateY(12px)' },
+                    { transform: 'translateY(-8px)' },
+                    { transform: 'translateY(8px)' },
+                    { transform: 'translateY(0)' }
+                ], { duration: 450, delay, easing: 'ease-out' });
+                if (!shuffle) return;
+                setLandings(current => [...current, shuffle]);
+                const finish = () => setLandings(current => current.filter(animation => animation !== shuffle));
+                void shuffle.finished.then(finish, finish);
+            };
+            const deckShuffles = (game.deckShuffleAnimations ?? []).slice(previousGame.current.deckShuffleAnimations?.length ?? 0);
+            for (const playerIndex of deckShuffles) animateDeckShuffle(refs.current.get(`deck-${playerIndex}`));
             const insertions = (game.bombInsertions ?? []).slice(previousGame.current.bombInsertions?.length ?? 0);
             for (const insertion of insertions) {
                 const source = previous.current.get(insertion.sourceId) ?? next.get(insertion.sourceId);
@@ -206,19 +222,7 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
                     deckFlipDelay: flipDelay
                 }));
                 // All Bombs arrive, hold, then flip together before the deck shuffles.
-                const shuffle = deck?.animate?.([
-                    { transform: 'translateY(0)' },
-                    { transform: 'translateY(-12px)' },
-                    { transform: 'translateY(12px)' },
-                    { transform: 'translateY(-8px)' },
-                    { transform: 'translateY(8px)' },
-                    { transform: 'translateY(0)' }
-                ], { duration: 450, delay: flipDelay + 600 + 150, easing: 'ease-out' });
-                if (shuffle) {
-                    setLandings(current => [...current, shuffle]);
-                    const finish = () => setLandings(current => current.filter(animation => animation !== shuffle));
-                    void shuffle.finished.then(finish, finish);
-                }
+                animateDeckShuffle(deck, flipDelay + 600 + 150);
             }
         }
         const destroyed = new Set((game.destroyedCardIds ?? []).slice(previousGame.current?.destroyedCardIds?.length ?? 0));

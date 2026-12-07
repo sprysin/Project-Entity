@@ -30,14 +30,14 @@ export function damageScore(damage: number): number {
     return damage <= 800 ? Math.max(0, damage) : 800 + 800 * Math.log(damage / 800);
 }
 
-export function getDuelReport(state: GameState, playerIndex: number) {
+export function getDuelReport(state: GameState, playerIndex: number, winnerIndex = state.players.findIndex(player => player.name === state.winner)) {
     const stats = state.duelStats?.[playerIndex] ?? emptyDuelStats();
     const damage = { battle: 0, effect: 0 };
     for (const event of state.damageEvents ?? []) {
         if (event.playerIndex === playerIndex) damage[event.kind] += event.amount;
     }
     const completed = !!state.winner && (state.resultReason === 'lp' || state.resultReason === 'empty_deck');
-    const won = completed && !state.isDraw && state.winner === state.players[playerIndex].name;
+    const won = completed && !state.isDraw && winnerIndex === playerIndex;
     const lpGained = (state.lpGainEvents ?? []).reduce((total, event) => total +
         (event.playerIndex === playerIndex && event.sourcePlayerIndex === playerIndex ? event.amount : 0), 0);
     const tookDamage = (state.effectDamageTaken?.[playerIndex] ?? 0) > 0 ||

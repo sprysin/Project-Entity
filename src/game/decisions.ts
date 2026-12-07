@@ -3,7 +3,7 @@ import { readyEvolution } from './evolutionSummons';
 
 /** Shared host rule: automatic progression waits for the current player's decision. */
 export function isAwaitingDecision(state: GameState, deferReactions = false): boolean {
-    return !!(state.drawnBombs?.length || state.pendingActivation || state.pendingHandLimit || state.pendingChainTarget || state.response && !state.response.ready && !state.resolvingChain
+    return !!(state.pendingDestructionSubstitute || state.drawnBombs?.length || state.pendingActivation || state.pendingHandLimit || state.pendingChainTarget || state.response && !state.response.ready && !state.resolvingChain
         || state.pendingVoidReturns?.length || state.pendingVoidSelections?.length
         || state.attackReplay || readyEvolution(state)
         || !state.chain?.length && !state.response && (state.pendingHandSummons?.length || !deferReactions && state.pendingReactions?.length));
@@ -12,6 +12,7 @@ export function isAwaitingDecision(state: GameState, deferReactions = false): bo
 /** Player expected to act next, or the turn player between decisions. */
 export function decisionPlayer(state: GameState): number | null {
     if (state.winner) return null;
+    if (state.pendingDestructionSubstitute) return state.pendingDestructionSubstitute.playerIndex;
     if (state.openingCoin) return state.openingCoin.stage === 'choosing' ? state.openingCoin.winnerIndex : null;
     if (state.drawnBombs?.length) return null;
     if (state.peekEvents?.length) return state.peekEvents[0].viewerPlayerIndex;

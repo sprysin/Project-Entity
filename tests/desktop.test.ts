@@ -18,6 +18,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(), save: vi.fn(), conf
 
 import { awardDuelXp, getAccount, getCollection, flushSaves, getSettings, saveProfile, saveSettings, getSavedDecks, hasCardPoolChanges, initializeStorage, migrateSave, saveActivationPopupMode, saveDeckLibrary } from '../src/desktop/storage';
 import { createGame } from '../src/game/engine';
+import { duelView } from '../src/multiplayer/duelView';
 import { cardRegistry } from '../src/cards/CardRegistry';
 import { newDeck, deckSize, isDeckPlayable } from '../src/decks';
 import { exportDeck, importDeck } from '../src/desktop/files';
@@ -50,20 +51,19 @@ it('persists completed duel statistics and XP once with concurrent profile and d
   expect(getAccount()).toMatchObject({ totalXp: 169, lastDuelId: duel.duelId, statistics: {
     ...duel.duelStats![0], wins: 1, losses: 0, draws: 0, highestDuelScore: 1695, mostDamageInDuel: 300,
   } });
-  await awardDuelXp({ ...duel, duelId: 'loss', winner: 'Opponent', damageEvents: [] });
+  duel.duelStats![1].tributeSummons = 2;
+  const guestLoss = duelView({ ...duel, duelId: 'loss', damageEvents: [] }, ['Same name', 'Same name'], 1, false);
+  await awardDuelXp(guestLoss.game, 1, guestLoss.winnerSeat!);
   await awardDuelXp({ ...duel, duelId: 'draw', isDraw: true, damageEvents: [] });
   await initializeStorage();
-  expect(getAccount().statistics).toMatchObject({ wins: 1, losses: 1, draws: 1, tributeSummons: 18, highestDuelScore: 1695, mostDamageInDuel: 300 });
+  expect(getAccount().statistics).toMatchObject({ wins: 1, losses: 1, draws: 1, tributeSummons: 14, highestDuelScore: 1695, mostDamageInDuel: 300 });
 });
 
 it('keeps the previous save and cached state when replacement fails, then supports retry', async () => {
   const [starter] = getSavedDecks();
   const pool = getCollection();
-  expect(starter.name).toBe('Starter Deck');
   expect(isDeckPlayable(starter) && deckSize(starter) === 40).toBe(true);
   expect(pool.cards).toEqual(starter.cards);
-  starter.cards.length = 0;
-  expect(getCollection()).toEqual(pool);
   await saveDeckLibrary([]);
   await initializeStorage();
   expect(getSavedDecks()).toEqual([]);

@@ -3,7 +3,8 @@ import { Card, CardContext, CardTarget, CardType, ChainLink, EffectResult, Effec
 import { cardRegistry } from '../cards/CardRegistry';
 import { finishEffect, checkVictory } from './finishEffect';
 import { formatEffectLog } from './effectLog';
-import { canTargetWithEffect, refreshFieldTypes } from './cardHelpers';
+import { canTargetWithEffect, refreshFieldProperties } from './cardHelpers';
+import { runWithDestructionChoices, withoutDestructionChoices } from './destructionChoices';
 import { notifyAttachedActivation } from './attachments';
 import { isDrawingForTurn } from './phases';
 import { notifyFieldEvent } from './fieldEvents';
@@ -14,6 +15,14 @@ import { notifyPawnSummoned } from './summonReactions';
 import { queuePositionReactions } from './switches';
 
 export function runEffect(state: GameState, context: CardContext, trigger: EffectTrigger): EffectResult {
+    const result = withoutDestructionChoices(() => executeEffect(state, context, trigger));
+    // Commit the current choice before prompting from the next sequence stage.
+    if (state.pendingChainTarget && context.sequenceStep !== undefined
+        && (result.sequenceContext?.sequenceStep ?? 0) > context.sequenceStep) return { newState: result.newState };
+    return result;
+}
+
+function executeEffect(state: GameState, context: CardContext, trigger: EffectTrigger): EffectResult {
     context = { ...context, battleDamage: context.battleDamage ?? state.response?.battleDamage, lpGain: context.lpGain ?? state.response?.lpGain, fieldDestructions: context.fieldDestructions ?? state.response?.fieldDestructions };
     if (isLand(context.card) && ['activate', 'field_activate', 'phase'].includes(trigger)
         && activeLand(state)?.card.instanceId !== context.card.instanceId) return { newState: state, halted: true };
@@ -44,6 +53,7 @@ export function runEffect(state: GameState, context: CardContext, trigger: Effec
         : trigger === 'battle_destroyed' ? effect?.onBattleDestroyed
         : trigger === 'attack_completed' ? effect?.onAttackCompleted
         : trigger === 'sent_discard' ? effect?.onSentToDiscard
+        : trigger === 'effect_damage' ? effect?.onOpponentEffectDamage
         : trigger === 'phase' ? effect?.onPhaseChange
         : trigger === 'discard' ? effect?.onDiscard
         : trigger === 'tribute' ? effect?.onTribute
@@ -260,7 +270,7 @@ export function effectChoices(state: GameState, card: Card, trigger: EffectTrigg
 export interface Activation { card: Card; trigger: EffectTrigger; slot: CardTarget }
 
 export function handActivations(state: GameState, playerIndex: number): { card: Card; trigger: 'hand_activate' }[] {
-    if (state.winner || state.openingCoin || state.pendingActivation || state.response || state.chain?.length
+    if (state.winner || state.openingCoin || state.pendingActivation || state.pendingDestructionSubstitute || state.response || state.chain?.length
         || state.resolvingChain || state.pendingReactions?.length || state.pendingTriggers?.length
         || state.pendingHandSummons?.length || state.pendingVoidReturns?.length || state.pendingVoidSelections?.length
         || state.attackReplay || state.activePlayerIndex !== playerIndex
@@ -272,7 +282,7 @@ export function handActivations(state: GameState, playerIndex: number): { card: 
 
 export function fieldActivations(state: GameState, playerIndex: number, responding = false): Activation[] {
     if (isDrawingForTurn(state)) return [];
-    if (state.pendingActivation) return [];
+    if (state.pendingActivation || state.pendingDestructionSubstitute) return [];
     if (state.winner || state.pendingHandLimit || state.attackReplay || state.resolvingChain || state.pendingVoidReturns?.length || state.pendingVoidSelections?.length) return [];
     const main = state.activePlayerIndex === playerIndex && [Phase.MAIN1, Phase.MAIN2].includes(state.currentPhase);
     const pending = new Set(state.chain?.map(link => link.context.card.instanceId));
@@ -309,13 +319,13 @@ function appendChainLink(state: GameState, context: CardContext, trigger: Effect
     if (isDrawingForTurn(state)) return state;
     if (isLand(context.card) && trigger === 'field_activate'
         && (context.playerIndex !== state.activePlayerIndex || ![Phase.MAIN1, Phase.MAIN2].includes(state.currentPhase))) return state;
-    if (state.pendingActivation) return state;
+    if (state.pendingActivation || state.pendingDestructionSubstitute) return state;
     if (state.winner || state.resolvingChain || state.pendingVoidReturns?.length || state.pendingVoidSelections?.length || state.chain?.some(link => link.context.card.instanceId === context.card.instanceId)) return state;
     if (trigger === 'summon' && !cardRegistry.getEffect(context.card.id)?.onSummon) return state;
     if (trigger === 'hand_activate' && !handActivations(state, context.playerIndex).some(entry => entry.card.instanceId === context.card.instanceId)) return state;
     const reaction = state.pendingReactions?.find(entry => entry.card.instanceId === context.card.instanceId
         && entry.playerIndex === context.playerIndex && entry.trigger === trigger);
-    if (!reaction && (['switch', 'position_changed', 'battle_destroyed', 'destroyed', 'attack_completed', 'sent_discard', 'hand_return'].includes(trigger)
+    if (!reaction && (['switch', 'position_changed', 'battle_destroyed', 'destroyed', 'attack_completed', 'sent_discard', 'hand_return', 'effect_damage'].includes(trigger)
         || trigger === 'battle_destroy' && !buildingTriggers)) return state;
     if (trigger === 'battle_destroy' && reaction) context = { ...context, destroyedCard: reaction.destroyedCard };
     if (!buildingTriggers && state.response && state.response.priority !== context.playerIndex) return state;
@@ -417,7 +427,7 @@ export function resolveChain(state: GameState, chooseTargets?: (state: GameState
 /** Automatic triggers form a new chain; they never interrupt cost payment or combat. */
 export function startPendingTriggers(state: GameState): GameState {
     if (isDrawingForTurn(state) || state.drawnBombs?.length) return state;
-    if (state.pendingActivation) return state;
+    if (state.pendingActivation || state.pendingDestructionSubstitute) return state;
     if (!state.pendingTriggers?.length || state.pendingReactions?.length || state.chain?.length || state.response || state.deferredAction
         || state.winner || state.pendingVoidReturns?.length || state.pendingVoidSelections?.length) return state;
     return addSimultaneousTriggers({ ...state, pendingTriggers: [] },
@@ -426,6 +436,12 @@ export function startPendingTriggers(state: GameState): GameState {
 
 /** Resolve one link so the host can display each resulting board state. */
 export function resolveChainStep(state: GameState, selection?: CardTarget[] | CardContext): GameState {
+    return runWithDestructionChoices(state, { kind: 'chain', selection }, before => ({
+        state: completeChainStep(before, selection), events: []
+    })).state;
+}
+
+function completeChainStep(state: GameState, selection?: CardTarget[] | CardContext): GameState {
     const selectedTargets = Array.isArray(selection) ? selection : selection?.targets;
     if (state.pendingActivation || state.pendingVoidReturns?.length || state.pendingVoidSelections?.length) return state;
     if (state.pendingChainTarget && !selection) return state;
@@ -476,10 +492,10 @@ export function resolveChainStep(state: GameState, selection?: CardTarget[] | Ca
             invalid ||= context.peekIndex < 0;
         }
         const before = next;
-        const paid = resuming ? { newState: next } : runEffect(next, { ...context, execution: 'costs' }, link.trigger);
+        const paid = resuming ? { newState: next } : executeEffect(next, { ...context, execution: 'costs' }, link.trigger);
         const costFailed = paid.halted || needsChoice(paid);
         if (!costFailed) next = paid.newState;
-        const result = costFailed || invalid && !effect?.allowMissingTargets ? undefined : runEffect(next, context, link.trigger);
+        const result = costFailed || invalid && !effect?.allowMissingTargets ? undefined : executeEffect(next, context, link.trigger);
         if (result?.sequenceContext) return {
             ...queueEventResponses(state, result.newState), pendingChainTarget: true,
             chain: [...next.chain!.slice(0, -1), { context: result.sequenceContext, trigger: link.trigger }]
@@ -545,7 +561,7 @@ export function openResponse(state: GameState, action: NonNullable<GameState['de
 export function queueEventResponses(before: GameState, after: GameState): GameState {
     if (before === after || after.winner || after.pendingHandLimit) return after;
     if (after.players.some(player => player.lp <= 0)) return checkVictory(after);
-    refreshFieldTypes(after);
+    refreshFieldProperties(after);
     const destructions = after.fieldDestructionEvents?.slice(before.fieldDestructionEvents?.length ?? 0);
     if (destructions?.length) after = { ...after, pendingResponse: {
         ...after.pendingResponse, timing: 'destruction',
@@ -563,7 +579,7 @@ export function queueEventResponses(before: GameState, after: GameState): GameSt
                 || after.chain?.some(entry => entry.trigger === 'phase' && entry.context.card.instanceId === zone.card.instanceId)) continue;
             const handler = cardRegistry.getEffect(zone.card.id)?.onPhaseChange;
             const context = { card: zone.card, playerIndex };
-            if (handler && !handler(after, context).halted) pending.push({ context, trigger: 'phase' });
+            if (handler && !runEffect(after, context, 'phase').halted) pending.push({ context, trigger: 'phase' });
         }
         if (pending.length) after = { ...after, pendingTriggers: pending };
     }
@@ -593,7 +609,7 @@ export function queueEventResponses(before: GameState, after: GameState): GameSt
 /** Trigger decisions and full chain resolution always precede optional quick effects. */
 export function startPendingResponse(state: GameState): GameState {
     if (isDrawingForTurn(state) || state.drawnBombs?.length) return state;
-    if (!state.pendingResponse || state.response || state.chain?.length || state.deferredAction || state.pendingActivation
+    if (!state.pendingResponse || state.response || state.chain?.length || state.deferredAction || state.pendingActivation || state.pendingDestructionSubstitute
         || state.resolvingChain || state.pendingReactions?.length || state.pendingTriggers?.length || state.pendingHandSummons?.length
         || state.pendingVoidReturns?.length || state.pendingVoidSelections?.length || state.attackReplay || state.openingCoin || state.winner) return state;
     return autoPass({ ...state, pendingResponse: undefined, chain: [], response: {

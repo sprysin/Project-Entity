@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "frosted-horrors",
+  "name": "Frosted Horrors",
+  "cards": [
+    { "cardId": "P_Ice_Titan", "quantity": 3 },
+    { "cardId": "P_Melted_Heart_Prince", "quantity": 3 },
+    { "cardId": "P_Quickstrike_Serpent", "quantity": 3 },
+    { "cardId": "P_Snow_Bear", "quantity": 1 },
+    { "cardId": "P_Snow_Bear_Cub", "quantity": 3 },
+    { "cardId": "P_Split_Golem", "quantity": 2 },
+    { "cardId": "P_Temperance_Lady_Of_Ice_And_Snow", "quantity": 2 },
+    { "cardId": "P_Treacherous_Ivy", "quantity": 3 },
+    { "cardId": "A_Frozen_Tundra", "quantity": 3 },
+    { "cardId": "A_Quick_Recovery", "quantity": 2 },
+    { "cardId": "A_Rain_Dance", "quantity": 3 },
+    { "cardId": "C_Call_From_The_Depths", "quantity": 3 },
+    { "cardId": "C_Damage_Deduction", "quantity": 3 },
+    { "cardId": "C_Explosive_Exit", "quantity": 2 },
+    { "cardId": "C_Last_Resort", "quantity": 3 },
+    { "cardId": "C_Troubled_Choice", "quantity": 1 }
+  ],
+  "reserve": [
+    { "cardId": "P_Thunder_Cracken", "quantity": 3 }
+  ]
+}

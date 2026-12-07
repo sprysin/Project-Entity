@@ -7,8 +7,6 @@ type LocatedCard = { playerIndex: number; zone: 'pawn' | 'action' | 'land'; plac
 
 const quote = (value: string) => `"${value}"`;
 
-const joinNames = (cards: Card[]) => cards.map(card => quote(card.name)).join(', ');
-
 function fieldCards(state: GameState): Map<string, LocatedCard> {
     const cards = new Map<string, LocatedCard>();
     fieldEntries(state).forEach(({ zone, target }) => cards.set(zone.card.instanceId, { playerIndex: target.playerIndex, zone: target.type, placed: zone }));
@@ -35,6 +33,18 @@ export function formatEffectLog(
     const details: string[] = [];
     const beforeField = fieldCards(before);
     const afterField = fieldCards(after);
+    const publicIds = new Set<string>();
+    if (before.online) {
+        for (const field of [beforeField, afterField]) for (const { placed } of field.values()) {
+            if (placed.position !== Position.HIDDEN) publicIds.add(placed.card.instanceId);
+        }
+        for (const player of [...before.players, ...after.players]) {
+            for (const card of [...player.discard, ...player.void]) publicIds.add(card.instanceId);
+        }
+    }
+    const visible = (card: Card) => !before.online || publicIds.has(card.instanceId);
+    const name = (card: Card) => visible(card) ? quote(card.name) : 'a face-down card';
+    const names = (cards: Card[]) => cards.map(name).join(', ');
     const destroyed = new Set((after.destroyedCardIds ?? []).slice(before.destroyedCardIds?.length ?? 0));
     const selectedTargets = context.targets ?? (context.target ? [context.target] : []);
     const targets = selectedTargets.flatMap(target => {
@@ -42,8 +52,8 @@ export function formatEffectLog(
         return zone ? [zone.card] : [];
     });
 
-    if (targets.length) details.push(`targets ${joinNames(targets)}`);
-    if (tributes.length) details.push(`tributes ${joinNames(tributes)}`);
+    if (targets.length) details.push(`targets ${names(targets)}`);
+    if (tributes.length) details.push(`tributes ${names(tributes)}`);
 
     for (const insertion of (after.bombInsertions ?? []).slice(before.bombInsertions?.length ?? 0)) {
         const names = new Map<string, number>();
@@ -54,11 +64,11 @@ export function formatEffectLog(
     }
 
     const selected = selectedCard(before, context);
-    if (selected && context.handIndex !== undefined && !after.players[context.playerIndex].hand.some(c => c.instanceId === selected.instanceId)) {
-        details.push(`discards ${quote(selected.name)}`);
+    if (selected && context.handIndex !== undefined && after.players.some(player => player.discard.some(card => card.instanceId === selected.instanceId))) {
+        details.push(`discards ${name(selected)}`);
     }
     if (selected && context.deckIndex !== undefined && after.players[context.playerIndex].hand.some(c => c.instanceId === selected.instanceId)) {
-        details.push(`adds ${quote(selected.name)} to hand`);
+        details.push(`adds ${visible(selected) ? name(selected) : 'a card'} to hand`);
     }
 
     before.players.forEach((player, playerIndex) => {
@@ -69,7 +79,7 @@ export function formatEffectLog(
     });
 
     const previousPeeks = new Set((before.peekEvents ?? []).map(event => event.id));
-    (after.peekEvents ?? []).filter(event => !previousPeeks.has(event.id)).forEach(event => {
+    (after.peekEvents ?? []).filter(event => !before.online && !previousPeeks.has(event.id)).forEach(event => {
         details.push(`reveals ${quote(event.card.name)} from ${quote(before.players[event.ownerPlayerIndex].name)}'s hand`);
     });
 
@@ -82,12 +92,13 @@ export function formatEffectLog(
         const changed = afterField.get(instanceId);
         if (!changed) {
             const wasBanished = after.players.some(player => player.void.some(c => c.instanceId === instanceId));
-            if (destroyed.has(instanceId)) details.push(`destroys ${quote(located.placed.card.name)}`);
-            else if (isToken(located.placed.card)) details.push(`removes ${quote(located.placed.card.name)} from the game`);
-            else if (wasBanished) details.push(`sends ${quote(located.placed.card.name)} to the Void`);
-            else if (!tributes.some(tribute => tribute.instanceId === instanceId) && after.players.some(player => player.discard.some(c => c.instanceId === instanceId))) details.push(`sends ${quote(located.placed.card.name)} to the Discard`);
+            if (destroyed.has(instanceId)) details.push(`destroys ${name(located.placed.card)}`);
+            else if (isToken(located.placed.card)) details.push(`removes ${name(located.placed.card)} from the game`);
+            else if (wasBanished) details.push(`sends ${name(located.placed.card)} to the Void`);
+            else if (!tributes.some(tribute => tribute.instanceId === instanceId) && after.players.some(player => player.discard.some(c => c.instanceId === instanceId))) details.push(`sends ${name(located.placed.card)} to the Discard`);
             continue;
         }
+        if (!visible(changed.placed.card)) continue;
         const atkDelta = fieldStats(after, changed.placed).atk - fieldStats(before, located.placed).atk;
         for (const name of new Set([...Object.keys(located.placed.counters ?? {}), ...Object.keys(changed.placed.counters ?? {})])) {
             const delta = (changed.placed.counters?.[name] ?? 0) - (located.placed.counters?.[name] ?? 0);
@@ -109,15 +120,15 @@ export function formatEffectLog(
     for (const [instanceId, located] of afterField) {
         if (beforeField.has(instanceId) || instanceId === card.instanceId) continue;
         if (located.zone === 'land') { details.push(`${quote(located.placed.card.name)} becomes the active Land`); continue; }
-        details.push(`${before.players[located.playerIndex].reserve.some(value => value.instanceId === instanceId) ? `${located.placed.card.pawnSubtype} summons` : 'special summons'} ${quote(located.placed.card.name)}`);
+        details.push(`${before.players[located.playerIndex].reserve.some(value => value.instanceId === instanceId) && visible(located.placed.card) ? `${located.placed.card.pawnSubtype} summons` : 'special summons'} ${name(located.placed.card)}`);
     }
 
     if (selected && context.discardIndex !== undefined && after.players[context.playerIndex].hand.some(c => c.instanceId === selected.instanceId)) {
-        details.push(`returns ${quote(selected.name)} to hand`);
+        details.push(`returns ${name(selected)} to hand`);
     }
 
     const verb = card.type === 'PAWN' || trigger === 'summon' || trigger === 'phase' ? 'effect activated' : 'activated';
-    return `${quote(card.name)} ${verb}${details.length ? `, ${details.join('; ')}` : ''}.`;
+    return `${name(card)} ${verb}${details.length ? `, ${details.join('; ')}` : ''}.`;
 }
 
 /** Builds the field-entry log independently from any on-summon effect. */
