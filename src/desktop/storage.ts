@@ -106,6 +106,8 @@ export function migrateSave(raw: unknown, onCardPoolChange?: () => void): SaveDa
   return { version: 1, decks, collection, account: { ...account, statistics: parseStatistics(account.statistics) }, campaign, settings: { activationPopupMode, username: username.trim(), profileImage, volume, fannedOutPiles, artGlow } };
 }
 
+// Hot-swapping this module would reset the loaded save to an empty, unloaded one; reload the app instead.
+import.meta.hot?.accept(() => location.reload());
 let current = empty();
 let ready = false;
 let browserPreview = false;

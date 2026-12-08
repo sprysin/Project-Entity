@@ -60,19 +60,16 @@ export function CompletedDuel({ gameState, isDefeat, onQuit, playerIndex = 0, wi
   const [finished] = useState(gameState);
   const [receipt, setReceipt] = useState({ beforeXp: getAccount().totalXp, afterXp: getAccount().totalXp, xp: 0 });
   const [saving, setSaving] = useState(true);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     setSaving(true);
-    setError('');
     void awardDuelXp(finished, playerIndex, winnerIndex ?? undefined).then(result => { if (active) setReceipt(result); })
-      .catch(() => { if (active) setError('Duel progress could not be saved. Retry to keep your XP and statistics.'); })
+      .catch(error => console.error('Duel progress could not be saved.', error))
       .finally(() => { if (active) setSaving(false); });
     return () => { active = false; };
-  }, [finished, attempt, playerIndex, winnerIndex]);
+  }, [finished, playerIndex, winnerIndex]);
   return <WinnerModal gameState={finished} isDefeat={isDefeat} onQuit={onQuit} getRewards={getRewards}
-    saving={saving} error={error} onRetry={() => setAttempt(value => value + 1)} winnerIndex={winnerIndex} continueDisabled={continueDisabled}>
+    saving={saving} winnerIndex={winnerIndex} continueDisabled={continueDisabled}>
     <DuelReport report={getDuelReport(finished, playerIndex, winnerIndex ?? undefined)} beforeXp={receipt.beforeXp} />
   </WinnerModal>;
 }

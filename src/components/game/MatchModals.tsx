@@ -68,9 +68,9 @@ function DuelResultCard({ card, revealed }: { card?: Card; revealed: boolean }) 
 export const WinnerModal: React.FC<{
     gameState: GameState; isDefeat?: boolean; onQuit: (rewards?: DuelRewards) => void; children?: React.ReactNode;
     getRewards?: (gameState: GameState) => DuelRewards | null;
-    saving?: boolean; error?: string; onRetry?: () => void;
+    saving?: boolean;
     winnerIndex?: number | null; continueDisabled?: boolean;
-}> = ({ gameState, isDefeat, onQuit, children, getRewards, saving = false, error = '', onRetry, winnerIndex, continueDisabled }) => {
+}> = ({ gameState, isDefeat, onQuit, children, getRewards, saving = false, winnerIndex, continueDisabled }) => {
     const mvp = gameState.isDraw ? null : getDuelMvp(gameState, winnerIndex ?? undefined);
     isDefeat = !gameState.isDraw && isDefeat;
     const dialog = React.useRef<HTMLDivElement>(null);
@@ -98,8 +98,8 @@ export const WinnerModal: React.FC<{
     React.useEffect(() => {
         if (rewardsPending) dialog.current?.querySelector<HTMLButtonElement>('[data-hidden-reward]')?.focus({ preventScroll: true });
         else if (rewards && !rewards.cards.length) rewardTitle.current?.focus({ preventScroll: true });
-        else if ((!children || reportVisible) && !saving && !error) continueButton.current?.focus({ preventScroll: true });
-    }, [reportVisible, saving, error, !!children, rewards, rewardsPending, revealedRewards.length]);
+        else if ((!children || reportVisible) && !saving) continueButton.current?.focus({ preventScroll: true });
+    }, [reportVisible, saving, !!children, rewards, rewardsPending, revealedRewards.length]);
 
     function continueResult() {
         if (rewards) { onQuit(rewards); return; }
@@ -160,9 +160,8 @@ export const WinnerModal: React.FC<{
                 </div>
                 </>}
                 <footer className={`duel-result-footer ${!children || reportVisible ? 'is-visible' : ''}`}>
-                    <p role="status">{error || (saving ? 'Saving account XP…' : '')}</p>
-                    <div>{error && onRetry && <button className="deck-secondary" data-sound="select-small" onClick={onRetry}>Retry save</button>}
-                        <button ref={continueButton} data-sound="select" disabled={saving || !!error || continueDisabled || rewardsPending} onClick={continueResult} className="duel-result-button">Continue <i className="fa-solid fa-arrow-right" aria-hidden="true" /></button>
+                    <p role="status">{saving ? 'Saving account XP…' : ''}</p>
+                    <div><button ref={continueButton} data-sound="select" disabled={saving || continueDisabled || rewardsPending} onClick={continueResult} className="duel-result-button">Continue <i className="fa-solid fa-arrow-right" aria-hidden="true" /></button>
                     </div>
                 </footer>
             </div>
