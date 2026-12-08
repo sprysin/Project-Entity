@@ -7,10 +7,11 @@ import './DuelIntro.css';
 const INTRO_DURATION = 4200;
 const STATIC_DURATION = 1600;
 
-export default function DuelIntro({ title, opponent, onComplete }: {
+export default function DuelIntro({ title, opponent, onComplete, overlay = false }: {
   title: string;
   opponent: { name: string; level?: number; image?: string | null; ai?: boolean };
   onComplete: () => void;
+  overlay?: boolean;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const { username, profileImage } = getSettings();
@@ -23,7 +24,9 @@ export default function DuelIntro({ title, opponent, onComplete }: {
     return () => window.clearTimeout(timer);
   }, [onComplete]);
 
-  return <main className="duel-intro" aria-labelledby="duel-intro-title">
+  const Surface = overlay ? 'section' : 'main';
+  return <Surface className={`duel-intro${overlay ? ' duel-intro--overlay' : ''}`} aria-labelledby="duel-intro-title"
+    role={overlay ? 'dialog' : undefined} aria-modal={overlay || undefined}>
     <div className="duel-intro__stage">
       <h1 id="duel-intro-title" className="duel-intro__title" ref={heading} tabIndex={-1}>{title}</h1>
       <div className="duel-intro__matchup">
@@ -48,5 +51,5 @@ export default function DuelIntro({ title, opponent, onComplete }: {
         </section>
       </div>
     </div>
-  </main>;
+  </Surface>;
 }

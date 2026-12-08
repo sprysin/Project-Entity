@@ -3,7 +3,7 @@ import type { GameState } from '../../types';
 import { accountProgress, getDuelReport } from '../../game/duelReport';
 import { awardDuelXp, getAccount } from '../../desktop/storage';
 import AccountProgress from '../account/AccountProgress';
-import { WinnerModal } from './MatchModals';
+import { WinnerModal, type DuelRewards } from './MatchModals';
 import './DuelReport.css';
 
 type Report = ReturnType<typeof getDuelReport>;
@@ -52,8 +52,9 @@ export function DuelReport({ report, beforeXp }: {
 }
 
 /** Award once when the duel ends, independently of the result presentation. */
-export function CompletedDuel({ gameState, isDefeat, onQuit, playerIndex = 0, winnerIndex, continueDisabled }: {
-  gameState: GameState; isDefeat: boolean; onQuit: () => void;
+export function CompletedDuel({ gameState, isDefeat, onQuit, playerIndex = 0, winnerIndex, continueDisabled, getRewards }: {
+  gameState: GameState; isDefeat: boolean; onQuit: (rewards?: DuelRewards) => void;
+  getRewards?: (gameState: GameState) => DuelRewards | null;
   playerIndex?: number; winnerIndex?: number | null; continueDisabled?: boolean;
 }) {
   const [finished] = useState(gameState);
@@ -70,7 +71,7 @@ export function CompletedDuel({ gameState, isDefeat, onQuit, playerIndex = 0, wi
       .finally(() => { if (active) setSaving(false); });
     return () => { active = false; };
   }, [finished, attempt, playerIndex, winnerIndex]);
-  return <WinnerModal gameState={finished} isDefeat={isDefeat} onQuit={onQuit}
+  return <WinnerModal gameState={finished} isDefeat={isDefeat} onQuit={onQuit} getRewards={getRewards}
     saving={saving} error={error} onRetry={() => setAttempt(value => value + 1)} winnerIndex={winnerIndex} continueDisabled={continueDisabled}>
     <DuelReport report={getDuelReport(finished, playerIndex, winnerIndex ?? undefined)} beforeXp={receipt.beforeXp} />
   </WinnerModal>;

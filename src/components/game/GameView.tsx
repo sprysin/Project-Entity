@@ -26,7 +26,7 @@ import { canAttackDirectly, canTargetForAttack } from '../../game/cardHelpers';
 import { canAttack, canChangePosition as canChangePawnPosition, canMergeSummon } from '../../game/engine';
 import { decisionPlayer } from '../../game/decisions';
 import { readyEvolution } from '../../game/evolutionSummons';
-import { QuitDuelDialog, WinnerModal } from './MatchModals';
+import { QuitDuelDialog, WinnerModal, type DuelRewards } from './MatchModals';
 import { CompletedDuel } from './DuelReport';
 import { getSettings } from '../../desktop/storage';
 import Settings from '../settings/Settings';
@@ -43,7 +43,8 @@ import './GameView.css';
 
 interface GameViewProps {
   onQuit: () => void;
-  onComplete?: (gameState: GameState) => void;
+  onComplete?: (gameState: GameState, rewards?: DuelRewards) => void;
+  getRewards?: (gameState: GameState) => DuelRewards | null;
   quitMessage?: string;
   opponentMode?: OpponentMode;
   initialDecks?: [SavedDeck | null, SavedDeck | null];
@@ -52,8 +53,9 @@ interface GameViewProps {
   createInitialState?: () => GameState;
   /** Player one's LP when it carries over from an earlier duel. */
   startingLp?: number;
-  /** Dev builds only: pressing X wins the duel through `onComplete`. */
-  devInstantWin?: boolean;
+  opponentName?: string;
+  /** Dev builds only: pressing X deducts 800 LP from the AI opponent. */
+  devOpponentDamage?: boolean;
 }
 
 type DuelEntryProps = GameViewProps & {
@@ -86,19 +88,20 @@ const GameView: React.FC<DuelEntryProps> = ({ introTitle, onlineIntro, ...props 
  * GameView Component
  * The core battle interface. Manages game state, turn logic, animations, and user interactions.
  */
-const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, quitMessage, initialDecks, opponentMode = 'self' as OpponentMode, debugSettings = {} as PlaytestDebugSettings, remote: incomingRemote, createInitialState, startingLp, devInstantWin }) => {
-  const { gameState, state, actions, remote } = useGameLogic(initialDecks, opponentMode, debugSettings, incomingRemote, createInitialState, startingLp);
-  React.useEffect(() => {
-    if (!import.meta.env.DEV || !devInstantWin || !gameState || !onComplete) return;
-    const win = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== 'x' || event.repeat || (event.target as Element).closest?.('input, textarea')) return;
-      onComplete({ ...gameState, winner: gameState.players[0].name, isDraw: false });
-    };
-    window.addEventListener('keydown', win);
-    return () => window.removeEventListener('keydown', win);
-  }, [devInstantWin, gameState, onComplete]);
+const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, getRewards, quitMessage, initialDecks, opponentMode = 'self' as OpponentMode, debugSettings = {}, remote: incomingRemote, createInitialState, startingLp, opponentName, devOpponentDamage }) => {
+  const { gameState, state, actions, remote } = useGameLogic(initialDecks, opponentMode, debugSettings, incomingRemote, createInitialState, startingLp, opponentName);
   const [startingHandIndices, setStartingHandIndices] = React.useState<number[]>([]);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
+  React.useEffect(() => {
+    if (!import.meta.env.DEV || !devOpponentDamage || settingsOpen || !gameState || gameState.winner) return;
+    const damage = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || event.key.toLowerCase() !== 'x' || event.ctrlKey || event.metaKey || event.altKey ||
+        (event.target instanceof Element && event.target.closest('input, textarea, [contenteditable]'))) return;
+      actions.damageDebugOpponent();
+    };
+    window.addEventListener('keydown', damage);
+    return () => window.removeEventListener('keydown', damage);
+  }, [devOpponentDamage, settingsOpen, gameState, actions.damageDebugOpponent]);
   const entry = React.useRef<HTMLDivElement>(null);
   const choosingHand = !!state.startingHandCards;
   const ready = !!gameState;
@@ -119,7 +122,7 @@ const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, quitMessage
 
   return <>
     <div ref={entry} tabIndex={-1} aria-label="Duel board" className={settingsOpen ? 'hidden' : 'flex flex-1 min-h-0 outline-none'}>
-      <DuelBoard gameState={gameState} state={state} actions={actions} onQuit={onQuit} onComplete={onComplete} quitMessage={quitMessage}
+      <DuelBoard gameState={gameState} state={state} actions={actions} onQuit={onQuit} onComplete={onComplete} getRewards={getRewards} quitMessage={quitMessage}
         onSettings={createInitialState ? undefined : () => setSettingsOpen(true)} initialDecks={initialDecks}
         opponentMode={opponentMode} debugSettings={debugSettings} remote={remote} createInitialState={createInitialState} />
     </div>
@@ -132,13 +135,21 @@ const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, quitMessage
 
 type DuelBoardProps = GameViewProps & Pick<ReturnType<typeof useGameLogic>, 'state' | 'actions'> & { gameState: GameState; onSettings?: () => void };
 
-const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit, onComplete, quitMessage, onSettings, initialDecks, opponentMode, debugSettings, remote, createInitialState }) => {
+const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit, onComplete, getRewards, quitMessage, onSettings, initialDecks, opponentMode, debugSettings, remote, createInitialState }) => {
   const summonEffects = state.summonEffects;
   const ritualFor = (instanceId?: string) => summonEffects.find(event => event.kind === 'vassal' && event.card.instanceId === instanceId);
   const evolutionFor = (instanceId?: string) => state.evolutions.find(event => event.cardId === instanceId);
   const [isQuitConfirmationOpen, setIsQuitConfirmationOpen] = React.useState(false);
   const [viewingLand, setViewingLand] = React.useState(false);
   const [reserveMenuOpen, setReserveMenuOpen] = React.useState(false);
+  const [resultReady, setResultReady] = React.useState(false);
+  const hasRewardStage = !!getRewards;
+  React.useEffect(() => {
+    if (!hasRewardStage || !gameState.winner) return;
+    // Let the last LP change play on the board before bringing in the result.
+    const timer = window.setTimeout(() => setResultReady(true), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700);
+    return () => window.clearTimeout(timer);
+  }, [hasRewardStage, gameState.winner]);
   const arenaRef = React.useRef<HTMLDivElement>(null);
   const arenaBounds = arenaRef.current?.getBoundingClientRect();
   const arenaScale = arenaBounds && arenaRef.current?.offsetWidth
@@ -695,11 +706,12 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
       />
       </div>
       {!gameState.winner && <SummonReveal events={summonEffects} />}
-      {gameState.winner && (remote
+      {gameState.winner && (!hasRewardStage || resultReady) && (remote
         ? <CompletedDuel gameState={gameState} playerIndex={remote.seat} winnerIndex={remote.view.winnerSeat} isDefeat={remote.view.winnerSeat !== remote.seat} continueDisabled={remote.blocked}
             onQuit={() => onComplete?.(gameState)} />
         : createInitialState ? <WinnerModal gameState={gameState} isDefeat={!gameState.isDraw && gameState.winner !== gameState.players[0].name} onQuit={onQuit} />
-          : <CompletedDuel gameState={gameState} isDefeat={!gameState.isDraw && gameState.winner !== gameState.players[0].name} onQuit={() => onComplete ? onComplete(gameState) : onQuit()} />)}
+          : <CompletedDuel gameState={gameState} isDefeat={!gameState.isDraw && gameState.winner !== gameState.players[0].name}
+              getRewards={getRewards} onQuit={rewards => onComplete ? onComplete(gameState, rewards) : onQuit()} />)}
     </div>
   );
 };

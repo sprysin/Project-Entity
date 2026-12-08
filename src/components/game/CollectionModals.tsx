@@ -59,13 +59,14 @@ const typeOrder: Record<CardType, number> = { [CardType.PAWN]: 1, [CardType.ACTI
 
 export const DeckViewModal: React.FC<{
     isOpen: boolean;
+    focusCloseOnOpen?: boolean;
     onClose: () => void;
     deck: Card[];
     playerName: string;
     deckName?: string;
     /** Cards held beside the deck (an Expedition's Stash), shown as a second section in a larger panel. */
     stash?: Card[];
-}> = ({ isOpen, onClose, deck, playerName, deckName, stash }) => {
+}> = ({ isOpen, focusCloseOnOpen, onClose, deck, playerName, deckName, stash }) => {
     const sortedDeck = React.useMemo(() => {
         return [...deck].sort((a, b) => typeOrder[a.type] - typeOrder[b.type] || a.name.localeCompare(b.name));
     }, [deck]);
@@ -124,7 +125,8 @@ export const DeckViewModal: React.FC<{
                         <p>{playerName} <b aria-hidden="true"></b> </p>
                     </div>
                     <div className="deck-view-count" aria-label={`${deck.length} cards`}><strong>{String(deck.length).padStart(2, '0')}</strong><span>Cards</span></div>
-                    <button data-sound="cancellation" aria-label="Close deck" onClick={onClose} className="deck-view-close">
+                    <button data-sound="cancellation" aria-label="Close deck" autoFocus={focusCloseOnOpen}
+                        onClick={onClose} className="deck-view-close">
                         <i className="fa-solid fa-xmark" aria-hidden="true" />
                     </button>
                 </header>

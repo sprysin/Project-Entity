@@ -1,4 +1,5 @@
 import { isLand } from '../game/field';
+import { checkVictory } from '../game/finishEffect';
 import { handSummonCandidates } from '../game/summonReactions';
 import { chooseAIAction, chooseAIHandSummon, observeGame } from '../game/opponentAI';
 import { canTribute, isContract, isMandatoryReaction } from '../game/cardHelpers';
@@ -31,7 +32,7 @@ import { getActivationPopupMode, getSettings, saveActivationPopupMode } from '..
 import { showMessage } from '../desktop/files';
 import type { OnlineCommand, RemoteDuel } from '../multiplayer/protocol';
 
-export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] = [null, null], opponentMode: OpponentMode = 'self', debugSettings: PlaytestDebugSettings = {}, incomingRemote?: RemoteDuel, createInitialState?: () => GameState, startingLp = 800) => {
+export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] = [null, null], opponentMode: OpponentMode = 'self', debugSettings: PlaytestDebugSettings = {}, incomingRemote?: RemoteDuel, createInitialState?: () => GameState, startingLp = 800, opponentName?: string) => {
     // Core Game State
     const [localGame, setGameState] = useState<GameState | null>(null);
     const incomingView = incomingRemote?.view;
@@ -289,10 +290,12 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
         }
         const p1Deck = initialDecks[0] ? createRuntimeDeck(initialDecks[0], 'player1') : createDeck('player1');
         const p2Deck = initialDecks[1] ? createRuntimeDeck(initialDecks[1], 'player2') : createDeck('player2');
+        const username = getSettings().username;
+        const npcName = opponentName === username ? `${opponentName} (${initialDecks[1]?.name ?? 'AI'})` : opponentName;
         animations.lastLp.current = [startingLp, 800];
         const initialGame = createGame([
-            { id: 'player1', name: getSettings().username, deck: p1Deck, reserve: initialDecks[0] ? createRuntimeReserve(initialDecks[0], 'player1') : createReserve('player1'), deckName: initialDecks[0]?.name ?? 'Random test deck', lp: startingLp },
-            { id: 'player2', name: opponentMode === 'ai' ? 'AI' : 'Player 2', deck: p2Deck, reserve: initialDecks[1] ? createRuntimeReserve(initialDecks[1], 'player2') : createReserve('player2'), deckName: initialDecks[1]?.name ?? 'Random test deck' }
+            { id: 'player1', name: username, deck: p1Deck, reserve: initialDecks[0] ? createRuntimeReserve(initialDecks[0], 'player1') : createReserve('player1'), deckName: initialDecks[0]?.name ?? 'Random test deck', lp: startingLp },
+            { id: 'player2', name: npcName ?? (opponentMode === 'ai' ? 'AI' : 'Player 2'), deck: p2Deck, reserve: initialDecks[1] ? createRuntimeReserve(initialDecks[1], 'player2') : createReserve('player2'), deckName: initialDecks[1]?.name ?? 'Random test deck' }
         ], opponentMode === 'ai' && debugSettings.alwaysGoFirst ? undefined : Math.random() < 0.5 ? 0 : 1);
         if (opponentMode === 'ai' && debugSettings.chooseStartingHand) setStartingHandGame(initialGame);
         else setGameState(initialGame);
@@ -536,6 +539,17 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
                     startingHandGame.players[1],
                 ] });
                 setStartingHandGame(null);
+            },
+            damageDebugOpponent: () => {
+                if (!import.meta.env.DEV || online || opponentMode !== 'ai') return;
+                setGameState(previous => {
+                    if (!previous || previous.winner) return previous;
+                    const next = structuredClone(previous);
+                    next.players[1].lp -= 800;
+                    next.log = ['Your opponent takes -800 LP', ...next.log].slice(0, 50);
+                    const result = checkVictory(next);
+                    return result.winner ? { ...result, openingCoin: undefined } : result;
+                });
             },
             chooseTurnOrder: (order: 'first' | 'second') => {
                 if (gameState?.openingCoin && !(opponentMode === 'ai' && gameState.openingCoin.winnerIndex === 1)) {

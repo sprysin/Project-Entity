@@ -461,18 +461,6 @@
   font-size: 9px;
 }
 
-.card-fitted-label {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
-  overflow: hidden;
-}
-
-.card-fitted-label > span {
-  width: max-content;
-  white-space: nowrap;
-}
-
 .card-fitted-title {
   justify-items: start;
 }

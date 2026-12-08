@@ -42,4 +42,3 @@
 .draft-standby-scoreboard__divider { color: #8a929e; font-size: 40px; margin-top: 60px; }
 .draft-game { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .singleplayer > .draft-reveal-exit + .shop-body { padding-top: 96px; }
-.draft-copy-count { display: block; text-align: center; padding: 6px; font-size: 13px; color: var(--page-gold); }

@@ -899,6 +899,14 @@
   padding: 0 8px 15px;
 }
 
+.health-hud__identity, .health-hud__rule {
+  margin-right: var(--health-hud-cut);
+}
+
+.health-hud--opponent :is(.health-hud__identity, .health-hud__rule) {
+  margin: 0 0 0 var(--health-hud-cut);
+}
+
 .health-hud--opponent .health-hud__identity {
   order: 3;
   justify-content: flex-end;
@@ -910,15 +918,15 @@
 }
 
 .health-hud__name {
-  overflow: hidden;
   font-size: 26px;
-  line-height: 1;
+  line-height: 1.3;
   font-weight: 700;
   letter-spacing: .02em;
-  text-transform: uppercase;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   text-shadow: 0 2px 7px #000;
+}
+
+.health-hud__name > span {
+  transform-origin: left center;
 }
 
 .health-hud__emblem {
@@ -956,14 +964,12 @@
 
 .health-hud__rule {
   height: 4px;
-  margin-right: var(--health-hud-cut);
   background: linear-gradient(90deg, #8a5d00, #f2bd16 45%, #8a5d00);
   box-shadow: 0 0 6px #eab30880;
 }
 
 .health-hud--opponent .health-hud__rule {
   order: 2;
-  margin: 0 0 0 var(--health-hud-cut);
 }
 
 .health-hud__frame {

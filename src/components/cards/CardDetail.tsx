@@ -1,5 +1,6 @@
 import { isGeneratedCard, isReservePawn } from '../../game/cardHelpers';
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import FittedLabel from '../common/FittedLabel';
 import { AttributeIcon } from '../icons/AttributeIcon';
 import { ActionCardIcon } from '../icons/ActionCardIcon';
 import { Card, CardType, Attribute, PawnSubtype } from '../../types';
@@ -87,27 +88,6 @@ const FittedEffect = ({ text }: { text: string }) => {
             </>}
         </div></div>
     </div>;
-};
-
-const FittedCardLabel = ({ name, className }: { name: string; className: string }) => {
-    const plate = useRef<HTMLSpanElement>(null);
-    const label = useRef<HTMLSpanElement>(null);
-    useLayoutEffect(() => {
-        const container = plate.current;
-        const text = label.current;
-        if (!container || !text) return;
-        const fit = () => {
-            const scale = Math.min(1, container.clientWidth / Math.max(1, text.offsetWidth));
-            text.style.transform = `scaleX(${scale})`;
-        };
-        fit();
-        const observer = new ResizeObserver(fit);
-        observer.observe(container);
-        observer.observe(text);
-        return () => observer.disconnect();
-    }, [name]);
-
-    return <span className={`card-fitted-label ${className}`} ref={plate}><span ref={label}>{name}</span></span>;
 };
 
 interface CardDetailProps {
@@ -199,7 +179,7 @@ export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, c
             <div className={`relative card-face-header z-10 flex shrink-0 h-8 gap-[1px]`}>
                 <div className="card-title-box flex-grow p-1 flex items-center">
                     <h3 className={`text-[10px] font-orbitron font-bold leading-tight tracking-tight text-ui-text ${currentLayout ? 'w-full' : 'line-clamp-2'}`}>
-                        {currentLayout ? <FittedCardLabel className="card-fitted-title" name={card.name} /> : card.name}
+                        {currentLayout ? <FittedLabel className="card-fitted-title" text={card.name} /> : card.name}
                     </h3>
                 </div>
                 {card.type === CardType.PAWN && (
@@ -245,7 +225,7 @@ export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, c
                 {currentLayout
                     ? materials.map((name, index) => <React.Fragment key={index}>
                         {index > 0 && <span className="card-material-join">+</span>}
-                        <FittedCardLabel className="card-material-name" name={name} />
+                        <FittedLabel className="card-material-name" text={name} />
                     </React.Fragment>)
                     : materials.map(name => `"${name}"`).join(' + ')}
             </div> : null}

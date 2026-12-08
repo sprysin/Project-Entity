@@ -16,6 +16,18 @@ body {
   font-family: Orbitron, sans-serif;
 }
 
+.fitted-label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.fitted-label > span {
+  width: max-content;
+  white-space: nowrap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

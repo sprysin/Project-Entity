@@ -36,7 +36,7 @@ export function OnlineDraft({ room, draft, seat, blocked, send, onLeave, opponen
     const batch = batches[index];
 
     if (stage === 'edit') return <DeckCreator onBack={() => setStage('standby')}
-        draft={{ deck, pool: draft.pool, onDone: next => { setDeck(next); setStage('standby'); } }} />;
+        draft={{ deck, pool: draft.pool, starterDeck: starter, onDone: next => { setDeck(next); setStage('standby'); } }} />;
 
     return <main className="entity-page shop singleplayer">
         {stage === 'standby' ? <header className="entity-topbar"><PageBrand section="MULTIPLAYER / DRAFT MODE" /><BackToHubButton onClick={onLeave} /></header>

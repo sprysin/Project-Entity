@@ -119,8 +119,9 @@ export default function Campaign({ onBack, onHome }: { onBack: () => void; onHom
   }
   const results = result ? result.cards.map((id, index) => ({ card: cardRegistry.getCard(id)!, index }))
     .sort((a, b) => CARD_RARITY_TIERS[b.card.rarity] - CARD_RARITY_TIERS[a.card.rarity] || a.card.name.localeCompare(b.card.name)) : [];
+  const choosingExpedition = !result && view === 'expeditions';
 
-  return <main className="entity-page shop campaign">
+  return <main className={`entity-page shop campaign${choosingExpedition ? ' campaign--expeditions' : ''}`}>
     <header className="entity-topbar"><PageBrand section="SINGLEPLAYER / CAMPAIGN" />
       <BackToHubButton onClick={view === 'hub' && !result ? onBack : () => { setView('hub'); setResult(null); }}
         disabled={!!result && !result.saved} label={view === 'hub' && !result ? undefined : 'Back to campaign'} />
@@ -156,21 +157,28 @@ export default function Campaign({ onBack, onHome }: { onBack: () => void; onHom
         <span className="expedition__marker campaign-town__player" aria-hidden="true" style={{ left: `${player.x}%` }}>
           <span className="expedition__pin-hover"><img className="expedition__pin-frames" src={pinFrames} alt="" draggable={false} /></span>
         </span>
-      </section> : <>
+      </section> : <section className="campaign-expeditions" aria-labelledby="campaign-expeditions-title">
         <div className="shop-heading entity-section-heading">
-          <h1 className="entity-title" ref={heading} tabIndex={-1}>EXPEDITIONS</h1>
+          <h1 id="campaign-expeditions-title" className="entity-title" ref={heading} tabIndex={-1}>EXPEDITIONS</h1>
           <div className="shop-clock"><small>GLINT</small><strong> {campaign.glint.toLocaleString()}</strong></div>
         </div>
         {error && <p className="settings-error" role="alert">{error}</p>}
-        <>
-          {!playable && <p className="shop-notice" role="status">Your campaign deck needs 40–60 cards.</p>}
-          <div className="shop-pack-grid campaign-expeditions">{EXPEDITIONS.map(entry => <button key={entry.id} type="button"
-            className="shop-pack entity-panel" data-sound="select" disabled={!playable} onClick={() => { setExpedition(entry); setTravelling(true); }}>
-            <span className="shop-pack__top">{String(entry.floors).padStart(2, '0')} FLOORS</span>
-            <div className="shop-pack__copy"><h2>{entry.name}</h2></div>
-          </button>)}</div>
-        </>
-      </>}
+        {!playable && <p className="shop-notice" role="status">Your campaign deck needs 40–60 cards.</p>}
+        <div className="campaign-expeditions__destinations">
+          {EXPEDITIONS.map(entry => <button key={entry.id} type="button" className="entity-panel campaign-destination"
+            data-sound="select" disabled={!playable} onClick={() => { setExpedition(entry); setTravelling(true); }}>
+            <span className="campaign-destination__copy">
+              <span className="campaign-destination__name">{entry.name}</span>
+              <span className="campaign-destination__count">{String(entry.floors).padStart(2, '0')} FLOORS</span>
+            </span>
+            <span className="campaign-destination__diagram" aria-hidden="true">
+              <span className="campaign-destination__shaft">
+                {Array.from({ length: entry.floors }, (_, level) => <span key={level} className="campaign-destination__floor" />)}
+              </span>
+            </span>
+          </button>)}
+        </div>
+      </section>}
     </div>
     {inspected && <CardPreview card={inspected} packColor={rarityColor(inspected.rarity)} onClose={() => setInspected(null)} />}
   </main>;

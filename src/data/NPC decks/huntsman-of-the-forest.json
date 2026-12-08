@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "id": "huntsman-of-the-forest",
+  "name": "Huntsman of the Forest",
+  "cards": [
+    {
+      "cardId": "P_Forest_Hunter",
+      "quantity": 3
+    },
+    {
+      "cardId": "P_Big_Bear_Beast_King",
+      "quantity": 3
+    },
+    {
+      "cardId": "P_Elk_Of_The_Forest",
+      "quantity": 3
+    },
+    {
+      "cardId": "P_Cockroach_Knight",
+      "quantity": 3
+    },
+    {
+      "cardId": "P_Covert_Cricket",
+      "quantity": 3
+    },
+    {
+      "cardId": "P_Dual_Mode_Beast",
+      "quantity": 1
+    },
+    {
+      "cardId": "P_Lingering_Lamb",
+      "quantity": 3
+    },
+    {
+      "cardId": "A_Mark_Of_The_Forest_Hunter",
+      "quantity": 3
+    },
+    {
+      "cardId": "A_Quick_Recovery",
+      "quantity": 2
+    },
+    {
+      "cardId": "A_Sacrificial_Lamb",
+      "quantity": 2
+    },
+    {
+      "cardId": "C_Damage_Deduction",
+      "quantity": 3
+    },
+    {
+      "cardId": "C_Last_Resort",
+      "quantity": 3
+    },
+    {
+      "cardId": "A_Big_Feast",
+      "quantity": 2
+    },
+    {
+      "cardId": "P_Split_Golem",
+      "quantity": 1
+    },
+    {
+      "cardId": "A_Hunters_Mark",
+      "quantity": 3
+    },
+    {
+      "cardId": "A_Hunters_Spoils",
+      "quantity": 1
+    },
+    {
+      "cardId": "A_Thick_Fat",
+      "quantity": 1
+    }
+  ],
+  "reserve": [
+    {
+      "cardId": "P_Big_Beast_King_Rider",
+      "quantity": 3
+    }
+  ]
+}

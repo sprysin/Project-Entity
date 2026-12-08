@@ -1004,6 +1004,40 @@
   width: 256px;
 }
 
+.duel-rewards {
+  display: grid;
+  justify-items: center;
+  gap: 44px;
+  animation: result-arrive .4s ease-out both;
+}
+
+.duel-rewards__cards {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 256px);
+  justify-content: center;
+  gap: clamp(20px, 4vw, 48px);
+  width: 100%;
+}
+
+.duel-result-layout .duel-rewards__card {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.duel-rewards__card[aria-disabled="true"] { cursor: default; }
+.duel-rewards__card[data-hidden-reward]:is(:hover, :focus-visible) .duel-mvp-back {
+  outline: 2px solid var(--ui-gold-highlight);
+  outline-offset: 5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .duel-rewards { animation: none; }
+}
+
 .duel-result-report {
   min-width: 0;
 }

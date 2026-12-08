@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Player } from '../../types';
+import FittedLabel from '../common/FittedLabel';
 import ProfileAvatar from '../common/ProfileAvatar';
 
 type LpFlash = 'damage' | 'heal' | null;
@@ -49,7 +50,7 @@ export const HealthHud: React.FC<HealthHudProps> = ({ player, flash, position, p
                 <span className={`health-hud__emblem${profileImage ? ' health-hud__emblem--profile' : ''}`} aria-hidden="true">
                     {profileImage ? <ProfileAvatar image={profileImage} /> : <span />}
                 </span>
-                <span className="health-hud__name">{player.name}</span>
+                <FittedLabel className="health-hud__name" text={player.name} />
             </div>}
             <div className="health-hud__rule" />
             <div className="health-hud__frame">

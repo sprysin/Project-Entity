@@ -44,6 +44,9 @@ export default function DeckCreator({ onBack, draft }: {
         deck: SavedDeck; pool: CardPool; onDone: (deck: SavedDeck) => void;
         /** Campaign decks draw from the owned collection instead of a draft pool. */
         campaign?: boolean;
+        starterDeck?: Pick<SavedDeck, 'cards' | 'reserve'>;
+        /** Expedition acquisitions, oldest first, with one entry per copy. */
+        acquiredCardIds?: readonly string[];
     }
 }) {
     const cards = sortedCards().filter(card => !draft || (draft.pool[card.id] ?? 0) > 0);
@@ -52,6 +55,7 @@ export default function DeckCreator({ onBack, draft }: {
     const [selected, setSelected] = useState<CardDefinition | null>(cards[0] ?? null);
     const [inspected, setInspected] = useState<CardDefinition | null>(null);
     const [search, setSearch] = useState('');
+    const [newestFirst, setNewestFirst] = useState(false);
     const [relatedTo, setRelatedTo] = useState<CardDefinition | null>(null);
     const [dirty, setDirty] = useState(false);
     const [notice, setNotice] = useState('');
@@ -149,8 +153,21 @@ export default function DeckCreator({ onBack, draft }: {
     const filtered = relatedTo
         ? cards.filter(card => card.id !== relatedTo.id && (referencesCard(card, relatedTo) || referencesCard(relatedTo, card)))
         : cards.filter(card => matchesCardCatalog(card, search) && filters.matches(card));
-    const pagination = useCatalogPage(filtered, JSON.stringify([search, filters.key, relatedTo?.id]));
+    const acquired = draft?.acquiredCardIds;
+    if (acquired) {
+        const latest = newestFirst ? new Map(acquired.map((id, index) => [id, index])) : undefined;
+        filtered.sort((a, b) => (latest?.get(b.id) ?? -1) - (latest?.get(a.id) ?? -1) || a.name.localeCompare(b.name));
+    }
+    const pagination = useCatalogPage(filtered, JSON.stringify([search, filters.key, relatedTo?.id, newestFirst]));
     const quantity = (card: CardDefinition) => deck?.[isReservePawn(card) ? 'reserve' : 'cards']?.find(e => e.cardId === card.id)?.quantity ?? 0;
+    const starter = new Set([...draft?.starterDeck?.cards ?? [], ...draft?.starterDeck?.reserve ?? []].map(entry => entry.cardId));
+    const catalogGrid = (entries: readonly CardDefinition[]) => <div className="deck-catalog-grid">{entries.map(card => <div className="deck-catalog-card" key={card.id}>
+        <button data-sound="select-small" className={`deck-card-select ${selected?.id === card.id ? 'is-selected' : ''}`} aria-label={`View ${card.name}; right click to add to deck`} title="Right click to add to deck" onClick={() => setSelected(card)} onContextMenu={event => { event.preventDefault(); changeQuantity(card, 1); }}>{face(card)}</button>
+        {draft && <div className="draft-card-badge">
+            {starter.has(card.id) && <span className="draft-starter-tag">Starter</span>}
+            <span aria-label={`${quantity(card)} in deck, ${draft.pool[card.id]} available`}>({quantity(card)}/{draft.pool[card.id]})</span>
+        </div>}
+    </div>)}</div>;
 
     return <div className="deck-workspace entity-page" inert={busy}>
         {busy && <div role="status" style={{ position: 'fixed', inset: 0, zIndex: 10000, display: 'grid', placeItems: 'center', background: '#020617aa' }}>Saving deck…</div>}
@@ -220,18 +237,19 @@ export default function DeckCreator({ onBack, draft }: {
                 <label className="deck-search"><i className="fa-solid fa-search" aria-hidden="true" /><input aria-label="Search cards" placeholder="Search" value={relatedTo ? '' : search} onChange={e => { setSearch(e.target.value); setRelatedTo(null); }} /></label>
                 <div className="catalog-toolbar">
                     {!relatedTo && <CatalogFilters {...filters} />}
+                    {acquired && <div className="catalog-filters"><button type="button" data-sound="toggle" onClick={() => {
+                        pagination.onPage(0);
+                        setNewestFirst(current => !current);
+                    }}>Sort by: {newestFirst ? 'Newest' : 'Alphabetical'}</button></div>}
                     <CatalogPagination {...pagination} showTotal={false} />
                 </div>
-                <div className="deck-catalog-scroll" key={relatedTo?.id}>
+                <div className="deck-catalog-scroll" key={`${relatedTo?.id ?? ''}:${newestFirst}`}>
                     {!filtered.length && <p className="deck-no-results">No cards found</p>}
-                    {types.map((type, i) => {
+                    {acquired ? catalogGrid(pagination.entries) : types.map((type, i) => {
                         const entries = pagination.entries.filter(c => c.type === type);
                         return entries.length > 0 && <section key={type} aria-label={type} className={`deck-card-section deck-type-${type}`}>
                             <div className="deck-section-rule"><TypeIcon type={type} icon={icons[i]} /><span /></div>
-                            <div className="deck-catalog-grid">{entries.map(card => <div className="deck-catalog-card" key={card.id}>
-                                <button data-sound="select-small" className={`deck-card-select ${selected?.id === card.id ? 'is-selected' : ''}`} aria-label={`View ${card.name}; right click to add to deck`} title="Right click to add to deck" onClick={() => setSelected(card)} onContextMenu={event => { event.preventDefault(); changeQuantity(card, 1); }}>{face(card)}</button>
-                                {draft && <span className="draft-copy-count" aria-label={`${quantity(card)} in deck, ${draft.pool[card.id]} available`}>({quantity(card)}/{draft.pool[card.id]})</span>}
-                            </div>)}</div>
+                            {catalogGrid(entries)}
                         </section>;
                     })}
                 </div>

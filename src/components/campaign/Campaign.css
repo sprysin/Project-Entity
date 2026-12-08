@@ -1,4 +1,130 @@
-.campaign-expeditions .shop-pack:disabled { cursor: default; opacity: .5; }
+.campaign--expeditions > .shop-body {
+  padding: clamp(20px, 4vmin, 56px) clamp(16px, 5vw, 96px) 36px;
+}
+.campaign-expeditions {
+  max-width: 1560px;
+  margin-inline: auto;
+}
+.campaign-expeditions .entity-title { font-size: clamp(22px, 4.4vw, 56px); }
+.campaign-expeditions__destinations {
+  display: grid;
+  gap: 24px;
+  margin-top: clamp(20px, 3.4vw, 42px);
+}
+
+.campaign-destination {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: stretch;
+  min-height: clamp(390px, 53vh, 620px);
+  padding: 0;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--ui-gold) 9%, var(--ui-panel)), var(--ui-background) 55%);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .22s;
+}
+.campaign-destination__copy {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: clamp(20px, 3vw, 42px);
+  padding: clamp(28px, 4.6vw, 72px);
+}
+.campaign-destination__name {
+  max-width: 14ch;
+  color: var(--ui-text);
+  font: 700 clamp(28px, 4.05vw, 68px)/1.12 Orbitron, sans-serif;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.campaign-destination__count {
+  width: min(100%, 13rem);
+  padding-top: 16px;
+  border-top: 1px solid var(--ui-gold-border);
+  color: var(--ui-gold-highlight);
+  font: 700 13px/1.4 Orbitron, sans-serif;
+  letter-spacing: .16em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A cutaway of the shaft, with one platform for each playable floor. */
+.campaign-destination__diagram {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-inline-start: 1px solid var(--page-rule);
+  background:
+    radial-gradient(ellipse at 54% 80%, color-mix(in srgb, var(--ui-gold) 18%, transparent), transparent 67%),
+    linear-gradient(var(--page-rule) 1px, transparent 1px) center / 32px 32px,
+    linear-gradient(90deg, var(--page-rule) 1px, transparent 1px) center / 32px 32px,
+    var(--ui-background);
+}
+.campaign-destination__shaft {
+  position: absolute;
+  inset: 14% 0;
+  display: grid;
+  gap: 5px;
+  width: 77%;
+  margin-inline: auto;
+  transform: skewY(-8deg);
+}
+.campaign-destination__shaft::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: -6% 43% -6% 39%;
+  border-inline: 2px solid var(--ui-gold-border);
+  background: linear-gradient(180deg, var(--ui-gold-fill), transparent 22% 72%, var(--ui-gold-fill));
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--ui-background) 65%, transparent);
+}
+.campaign-destination__floor {
+  position: relative;
+  border-top: 1px solid var(--ui-gold-border);
+  clip-path: polygon(0 0, 100% 0, 100% 60%, 95% 100%, 5% 100%, 0 60%);
+  background:
+    linear-gradient(180deg, transparent 60%, var(--ui-background) 60%),
+    linear-gradient(90deg, transparent 38%, var(--ui-background) 38% 62%, transparent 62%),
+    repeating-linear-gradient(90deg, transparent 0 18px, var(--ui-gold-fill) 18px 20px, transparent 20px 31px),
+    linear-gradient(180deg, var(--ui-panel), var(--ui-gold-fill));
+}
+.campaign-destination__floor::after {
+  content: '';
+  position: absolute;
+  inset: 60% 0 0;
+  border-top: 1px solid var(--ui-gold);
+  background: linear-gradient(90deg, var(--ui-panel), var(--ui-gold-fill) 38%, var(--ui-background) 38% 62%, var(--ui-gold-fill) 62%, var(--ui-panel));
+}
+.campaign-destination__diagram::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(ellipse at 54% 82%, color-mix(in srgb, var(--ui-gold) 32%, transparent), transparent 62%);
+  opacity: 0;
+  transition: opacity .3s;
+}
+.campaign-destination:is(:hover, :focus-visible):enabled { border-color: var(--ui-gold); }
+.campaign-destination:is(:hover, :focus-visible):enabled .campaign-destination__diagram::after { opacity: 1; }
+.campaign-destination:disabled { cursor: default; }
+.campaign-destination:disabled .campaign-destination__shaft { opacity: .5; }
+
+@media (max-width: 800px) {
+  .campaign-destination { grid-template-columns: minmax(0, 1fr); min-height: auto; }
+  .campaign-destination__name { max-width: 20ch; }
+  .campaign-destination__diagram {
+    min-height: clamp(200px, 48vw, 330px);
+    border-inline-start: 0;
+    border-top: 1px solid var(--page-rule);
+  }
+  .campaign-destination__shaft { width: min(77%, 420px); }
+}
+@media (max-width: 480px) {
+  .campaign--expeditions > .entity-topbar { flex-wrap: wrap; gap: 14px 20px; }
+  .campaign-expeditions .entity-section-heading { gap: 12px; }
+  .campaign-expeditions .shop-clock { padding: 8px 12px; }
+  .campaign-expeditions .shop-clock strong { font-size: 20px; }
+}
 
 /* Hub street scene. Each building borrows the tone of its matching Expedition space. */
 .campaign-body { display: flex; flex-direction: column; padding: 28px 48px; overflow: hidden; }

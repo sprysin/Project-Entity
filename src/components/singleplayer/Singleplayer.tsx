@@ -73,7 +73,7 @@ export default function Singleplayer({ onBack }: { onBack: () => void }) {
   if (campaign) return <Campaign onBack={() => setCampaign(false)} onHome={onBack} />;
   if (run?.stage === 'intro') return <DuelIntro title="Draft Duel" opponent={{ name: 'AI', ai: true }} onComplete={finishIntro} />;
   if (run?.stage === 'editing') return <DeckCreator onBack={() => setRun({ ...run, stage: 'standby' })}
-    draft={{ deck: run.deck, pool: run.pool, onDone: useDeck }} />;
+    draft={{ deck: run.deck, pool: run.pool, starterDeck: run.opponentDeck, onDone: useDeck }} />;
   if (run?.stage === 'game') return <div className="draft-game">
     <GameView key={run.games} opponentMode="ai" initialDecks={[run.deck, run.opponentDeck]} onQuit={abandon} onComplete={finishGame}
       quitMessage="Quitting ends this Draft Duel run. Its cards and deck will be lost. This game will award no XP; rewards from completed games are kept." />

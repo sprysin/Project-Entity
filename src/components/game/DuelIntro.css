@@ -204,6 +204,22 @@
   pointer-events: none;
 }
 
+.duel-intro--overlay {
+  position: absolute;
+  z-index: 9;
+  inset: 0;
+  background: radial-gradient(ellipse at center, #080a0e88, #080a0eb8);
+}
+.duel-intro--overlay::before,
+.duel-intro--overlay .duel-intro__stage::before { content: none; }
+.duel-intro--overlay .duel-intro__stage { gap: 44px; padding: 0; }
+.duel-intro--overlay .duel-intro__title { font-size: 52px; }
+.duel-intro--overlay .duel-intro__matchup { grid-template-columns: 360px 204px 360px; }
+.duel-intro--overlay .duel-intro__fighter { grid-template-rows: 272px 96px; }
+.duel-intro--overlay .duel-intro__art > i { font-size: 146px; }
+.duel-intro--overlay .duel-intro__identity h2 { font-size: 34px; }
+.duel-intro--overlay .duel-intro__identity p { font-size: 14px; }
+
 .duel-intro__versus::before {
   border: 2px solid var(--intro-gold);
   background: linear-gradient(120deg, #242425, #0d0e10 68%);

@@ -118,7 +118,8 @@
 .deck-editor--draft > .deck-preview { padding-top: 90px; }
 .deck-editor--draft .deck-center-header .deck-primary { min-height: 52px; padding: 14px 28px; gap: 18px; font-size: 16px; }
 .deck-editor--draft .deck-catalog-card { position: relative; }
-.deck-editor--draft .draft-copy-count { position: absolute; right: 4px; bottom: 9%; z-index: 2; padding: 3px 7px 3px 10px; background: #0004; color: #fff; font: 500 12px/1.2 ui-monospace, monospace; clip-path: polygon(5px 0, 100% 0, 100% 100%, 0 100%); pointer-events: none; }
+.draft-card-badge { position: absolute; right: 4px; bottom: 9%; z-index: 2; display: flex; gap: 6px; padding: 3px 7px 3px 10px; background: var(--ui-panel); color: var(--ui-gold-highlight); font: 500 12px/1.2 ui-monospace, monospace; clip-path: polygon(5px 0, 100% 0, 100% 100%, 0 100%); pointer-events: none; }
+.draft-starter-tag { color: var(--ui-text); }
 .deck-preview, .deck-center, .deck-catalog { grid-row: 2; min-height: 0; }
 .deck-preview { border-right-color: color-mix(in srgb, var(--ui-gold-border) 41.96%, transparent); background: linear-gradient(180deg, #201d14ed, #080b11f5 70%); }
 .deck-preview-nav { margin-bottom: 24px; color: #c5a66b; font: 700 10px Orbitron, sans-serif; letter-spacing: .21em; }

@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "id": "sparks-of-mischief",
+  "name": "Sparks of Mischief",
+  "cards": [
+    {
+      "cardId": "P_Force_Fire_Sparker",
+      "quantity": 3
+    },
+    {
+      "cardId": "P_Force_Fire_Sparkling_Commander",
+      "quantity": 3
+    },
+    {
+      "cardId": "P_Blazing_Pyrotechnic",
+      "quantity": 3
+    },
+    {
+      "cardId": "P_Torch_Flower",
+      "quantity": 3
+    },
+    {
+      "cardId": "P_Spark_Popper",
+      "quantity": 3
+    },
+    {
+      "cardId": "P_Engine_Interloper",
+      "quantity": 3
+    },
+    {
+      "cardId": "P_Glitter_Grub",
+      "quantity": 3
+    },
+    {
+      "cardId": "A_Void_Blast",
+      "quantity": 3
+    },
+    {
+      "cardId": "A_Quick_Recovery",
+      "quantity": 3
+    },
+    {
+      "cardId": "C_Explosive_Exit",
+      "quantity": 3
+    },
+    {
+      "cardId": "C_Damage_Deduction",
+      "quantity": 3
+    },
+    {
+      "cardId": "C_Last_Resort",
+      "quantity": 3
+    },
+    {
+      "cardId": "C_Reinforcement",
+      "quantity": 3
+    },
+    {
+      "cardId": "C_Containment_Zone",
+      "quantity": 1
+    }
+  ],
+  "reserve": [
+    {
+      "cardId": "P_Force_Fire_Sparkling_Admeral",
+      "quantity": 3
+    }
+  ]
+}

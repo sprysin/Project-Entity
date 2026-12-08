@@ -43,7 +43,13 @@ export const EXPEDITIONS: readonly Expedition[] = [
     { id: 'black-market', name: 'The Untamed Underground Black-market', floors: 6 },
 ];
 
-const expeditionNpcIds = ['frosted-horrors', 'ember-brigade', 'forest-hunters'];
+const expeditionNpcs = new Map([
+    ['frosted-horrors', 'Computer Lackey'],
+    ['ember-brigade', 'Scrambling Grunt'],
+    ['forest-hunters', 'Augmented Marksman'],
+]);
+export const expeditionOpponentName = (deck: SavedDeck) => expeditionNpcs.get(deck.id) ?? deck.name;
+const expeditionNpcIds = [...expeditionNpcs.keys()];
 const floorNpcIds: Partial<Record<number, readonly string[]>> = {
     1: ['frosted-horrors', 'forest-hunters'],
     2: ['ember-brigade', 'forest-hunters'],
@@ -208,7 +214,7 @@ export function newFloor(depth: number, random = Math.random) {
 /** A run may only use the deck it started with and what it finds (its Stash). */
 export function initialRun(expedition: string, deck: SavedDeck) {
     const run = {
-        ...newFloor(1), expedition, duels: 0, startDeck: deck, deck, lp: MAX_LP, encounter: 'E', recovered: null as number | null, exfiled: false,
+        ...newFloor(1), expedition, duels: 0, startDeck: deck, deck, lp: MAX_LP, encounter: 'E', recovered: null as number | null,
         duelDeck: undefined as SavedDeck | undefined, dueling: false, floors: [] as { known: number; total: number }[],
         eventResult: null as { choice: { label: string; outcome: string; healing: number }; restored: number } | null,
         turns: 0, rolling: 0, faces: [] as number[], die: 'd6' as DieKind,
@@ -222,7 +228,7 @@ export type Run = ReturnType<typeof initialRun>;
 
 /** The save keeps the run as it was on arrival at a space, so closing mid-encounter replays it. */
 export const isCheckpoint = (run: Run) =>
-    !run.dueling && !run.rolling && !run.move.remaining && ['', 'D', 'R', 'reward', 'event-arrival'].includes(run.popup);
+    !run.dueling && !run.rolling && !run.move.remaining && ['', 'D', 'R', 'Z', 'reward', 'event-arrival'].includes(run.popup);
 
 export const serializeRun = (run: Run): unknown =>
     JSON.parse(JSON.stringify(run, (_, value) => value instanceof Set ? { set: [...value] } : value));

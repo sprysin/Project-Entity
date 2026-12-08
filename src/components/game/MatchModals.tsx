@@ -52,18 +52,36 @@ export const QuitDuelDialog: React.FC<{ onCancel: () => void; onConfirm: () => v
     );
 };
 
+export type DuelRewards = { glint: number; cards: Card[] };
+
+function DuelResultCard({ card, revealed }: { card?: Card; revealed: boolean }) {
+    return <div className={`duel-mvp-card ${revealed ? 'is-revealed' : ''}`}>
+        <div className="duel-mvp-face duel-mvp-back" aria-hidden="true">
+            <ScaledCard className="w-full h-full" baseWidth={128}><div className="card-back w-full h-full" /></ScaledCard>
+        </div>
+        <div className="duel-mvp-face duel-mvp-front" aria-hidden={!revealed}>
+            {card && <CardDetail card={card} className="w-full h-full" />}
+        </div>
+    </div>;
+}
+
 export const WinnerModal: React.FC<{
-    gameState: GameState; isDefeat?: boolean; onQuit: () => void; children?: React.ReactNode;
+    gameState: GameState; isDefeat?: boolean; onQuit: (rewards?: DuelRewards) => void; children?: React.ReactNode;
+    getRewards?: (gameState: GameState) => DuelRewards | null;
     saving?: boolean; error?: string; onRetry?: () => void;
     winnerIndex?: number | null; continueDisabled?: boolean;
-}> = ({ gameState, isDefeat, onQuit, children, saving = false, error = '', onRetry, winnerIndex, continueDisabled }) => {
+}> = ({ gameState, isDefeat, onQuit, children, getRewards, saving = false, error = '', onRetry, winnerIndex, continueDisabled }) => {
     const mvp = gameState.isDraw ? null : getDuelMvp(gameState, winnerIndex ?? undefined);
     isDefeat = !gameState.isDraw && isDefeat;
     const dialog = React.useRef<HTMLDivElement>(null);
     const continueButton = React.useRef<HTMLButtonElement>(null);
+    const rewardTitle = React.useRef<HTMLHeadingElement>(null);
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const [revealed, setRevealed] = React.useState(reducedMotion);
     const [reportVisible, setReportVisible] = React.useState(reducedMotion);
+    const [rewards, setRewards] = React.useState<DuelRewards | null>(null);
+    const [revealedRewards, setRevealedRewards] = React.useState<number[]>([]);
+    const rewardsPending = !!rewards && revealedRewards.length < rewards.cards.length;
     const resultSoundPlayed = React.useRef(false);
     React.useEffect(() => {
         if (!gameState.isDraw && !resultSoundPlayed.current) {
@@ -78,15 +96,25 @@ export const WinnerModal: React.FC<{
         return () => { clearTimeout(timer); clearTimeout(reportTimer); previous?.focus(); };
     }, [isDefeat, gameState.isDraw, reducedMotion, !!mvp]);
     React.useEffect(() => {
-        if ((!children || reportVisible) && !saving && !error) continueButton.current?.focus({ preventScroll: true });
-    }, [reportVisible, saving, error, !!children]);
+        if (rewardsPending) dialog.current?.querySelector<HTMLButtonElement>('[data-hidden-reward]')?.focus({ preventScroll: true });
+        else if (rewards && !rewards.cards.length) rewardTitle.current?.focus({ preventScroll: true });
+        else if ((!children || reportVisible) && !saving && !error) continueButton.current?.focus({ preventScroll: true });
+    }, [reportVisible, saving, error, !!children, rewards, rewardsPending, revealedRewards.length]);
+
+    function continueResult() {
+        if (rewards) { onQuit(rewards); return; }
+        const next = getRewards?.(gameState);
+        if (next) setRewards(next);
+        else onQuit();
+    }
     return (
         <div ref={dialog} tabIndex={-1} className={`duel-result ${isDefeat ? 'duel-result--defeat' : ''} ${gameState.isDraw ? 'duel-result--draw' : ''}`} role="dialog" aria-modal="true" aria-labelledby="duel-result-title" onKeyDown={event => {
             if (event.key !== 'Tab') return;
-            const buttons = [...(event.currentTarget as HTMLDivElement).querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+            const buttons = [...(event.currentTarget as HTMLDivElement).querySelectorAll<HTMLButtonElement>('button:not(:disabled):not([aria-disabled="true"])')];
             const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
             event.preventDefault();
             if (!buttons.length) dialog.current?.focus();
+            else if (index < 0) buttons[event.shiftKey ? buttons.length - 1 : 0]?.focus();
             else buttons[(index + (event.shiftKey ? buttons.length - 1 : 1)) % buttons.length]?.focus();
         }}>
             <div className="duel-result-vfx" aria-hidden="true">
@@ -94,6 +122,23 @@ export const WinnerModal: React.FC<{
                 {Array.from({ length: 18 }, (_, i) => <i key={i} style={{ '--i': i } as React.CSSProperties} />)}
             </div>
             <div className="duel-result-layout">
+                {rewards ? <section className="duel-rewards">
+                    <header className="duel-result-heading">
+                        <h2 id="duel-result-title" ref={rewardTitle} tabIndex={-1}>+{rewards.glint.toLocaleString()} Glint</h2>
+                    </header>
+                    {rewards.cards.length > 0 && <div className="duel-rewards__cards">
+                        {rewards.cards.map((card, index) => {
+                            const faceUp = revealedRewards.includes(index);
+                            return <button key={card.instanceId} type="button" className="duel-mvp-stage duel-rewards__card"
+                                aria-label={faceUp ? card.name : `Reveal card ${index + 1}`} aria-disabled={faceUp || undefined}
+                                data-hidden-reward={!faceUp || undefined} data-sound={faceUp ? undefined : 'select'}
+                                onClick={() => setRevealedRewards(current => current.includes(index) ? current : [...current, index])}>
+                                <DuelResultCard card={faceUp ? card : undefined} revealed={faceUp} />
+                            </button>;
+                        })}
+                    </div>}
+                    <span className="sr-only" role="status">{revealedRewards.map(index => rewards.cards[index].name).join(', ')}</span>
+                </section> : <>
                 <header className="duel-result-heading">
                     <p className="duel-result-eyebrow">Duel complete · Turn {gameState.turnNumber}</p>
                     <h2 id="duel-result-title">{gameState.isDraw ? 'Draw' : isDefeat ? 'Defeat' : 'Victory'}</h2>
@@ -105,14 +150,7 @@ export const WinnerModal: React.FC<{
                     {mvp && <section className="duel-result-content" aria-label={isDefeat ? 'Opponent’s MVP' : 'Duel MVP'}>
                         <p className="duel-result-label">{isDefeat ? 'Opponent’s MVP' : 'MVP'}</p>
                         <div className="duel-mvp-stage">
-                            <div className={`duel-mvp-card ${revealed ? 'is-revealed' : ''}`}>
-                                <div className="duel-mvp-face duel-mvp-back" aria-hidden="true">
-                                    <ScaledCard className="w-full h-full" baseWidth={128}>
-                                        <div className="card-back w-full h-full" />
-                                    </ScaledCard>
-                                </div>
-                                <div className="duel-mvp-face duel-mvp-front" aria-hidden={!revealed}><CardDetail card={mvp.card} className="w-full h-full" /></div>
-                            </div>
+                            <DuelResultCard card={mvp.card} revealed={revealed} />
                         </div>
                         <div className={`duel-mvp-stats ${revealed ? 'is-revealed' : ''}`} aria-live="polite">
                             {revealed && <><h3>{mvp.card.name}</h3><p><strong>{mvp.total.toLocaleString()}</strong> damage dealt</p></>}
@@ -120,10 +158,11 @@ export const WinnerModal: React.FC<{
                     </section>}
                     {children && <div className="duel-result-report">{reportVisible && children}</div>}
                 </div>
+                </>}
                 <footer className={`duel-result-footer ${!children || reportVisible ? 'is-visible' : ''}`}>
                     <p role="status">{error || (saving ? 'Saving account XP…' : '')}</p>
                     <div>{error && onRetry && <button className="deck-secondary" data-sound="select-small" onClick={onRetry}>Retry save</button>}
-                        <button ref={continueButton} data-sound="select" disabled={saving || !!error || continueDisabled} onClick={onQuit} className="duel-result-button">Continue <i className="fa-solid fa-arrow-right" aria-hidden="true" /></button>
+                        <button ref={continueButton} data-sound="select" disabled={saving || !!error || continueDisabled || rewardsPending} onClick={continueResult} className="duel-result-button">Continue <i className="fa-solid fa-arrow-right" aria-hidden="true" /></button>
                     </div>
                 </footer>
             </div>
