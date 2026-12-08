@@ -28,7 +28,8 @@ import { decisionPlayer } from '../../game/decisions';
 import { readyEvolution } from '../../game/evolutionSummons';
 import { QuitDuelDialog, WinnerModal, type DuelRewards } from './MatchModals';
 import { CompletedDuel } from './DuelReport';
-import { getSettings } from '../../desktop/storage';
+import { getAccount, getSettings } from '../../desktop/storage';
+import { accountProgress } from '../../game/duelReport';
 import Settings from '../settings/Settings';
 import { OpeningCoin } from './OpeningCoin';
 import { CardSelectionModal } from './SelectionModals';
@@ -52,7 +53,7 @@ interface GameViewProps {
   remote?: RemoteDuel;
   createInitialState?: () => GameState;
   /** Player one's LP when it carries over from an earlier duel. */
-  startingLp?: number;
+  startingLp?: [number, number];
   opponentName?: string;
   /** Dev builds only: pressing X deducts 800 LP from the AI opponent. */
   devOpponentDamage?: boolean;
@@ -60,7 +61,7 @@ interface GameViewProps {
 
 type DuelEntryProps = GameViewProps & {
   introTitle?: string;
-  onlineIntro?: { opponentLevel?: number; play: boolean; onStart: () => void };
+  onlineIntro?: { play: boolean; onStart: () => void };
 };
 
 const GameView: React.FC<DuelEntryProps> = ({ introTitle, onlineIntro, ...props }) => {
@@ -73,11 +74,11 @@ const GameView: React.FC<DuelEntryProps> = ({ introTitle, onlineIntro, ...props 
   }, [introOpen, onIntroStart]);
 
   if (introOpen && introTitle) {
-    const { remote, opponentMode } = props;
+    const { remote, opponentMode, opponentName } = props;
     const ai = opponentMode === 'ai';
     const opponent = remote
-      ? { name: remote.view.game.players[1 - remote.seat].name, image: remote.opponentImage, level: onlineIntro?.opponentLevel }
-      : { name: ai ? 'AI' : 'Player 2', ai };
+      ? { name: remote.view.game.players[1 - remote.seat].name, image: remote.opponentImage, level: remote.opponentLevel }
+      : { name: opponentName ?? (ai ? 'AI' : 'Player 2'), ai };
     return <DuelIntro title={introTitle} opponent={opponent} onComplete={finishIntro} />;
   }
 
@@ -205,6 +206,12 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
   }, [hidePriority, litPriority, priority]);
   const prioritySide = hidePriority ? undefined : litPriority === viewIndex ? 'bottom' : litPriority === oppIdx ? 'top' : undefined;
   const { fannedOutPiles, profileImage } = getSettings();
+  const isLocalSeat = (index: number) => remote ? index === remote.seat : gameState.players[index].id === 'player1';
+  const profileImageForSeat = (index: number) => isLocalSeat(index) ? profileImage : remote?.opponentImage ?? null;
+  const coinProfileForSeat = (index: number) => ({
+    image: profileImageForSeat(index),
+    level: isLocalSeat(index) ? accountProgress(getAccount().totalXp).level : remote?.opponentLevel,
+  });
   const reveal = gameState.peekEvents?.find(event => event.viewerPlayerIndex === viewIndex);
   const drawnBomb = gameState.drawnBombs?.[0];
   const pendingDeckPeek = gameState.peekEvents?.find(event => event.kind === 'deck');
@@ -324,7 +331,8 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
     <div className="duel-screen flex-1 flex flex-col relative overflow-hidden font-mono select-none transition-colors duration-1000">
       <div className="contents" inert={!!gameState.winner}>
       {/* HUD: Exit Control */}
-      <OpeningCoin gameState={gameState} opponentMode={opponentMode} remoteSeat={remote?.seat} blocked={remote?.blocked} onChoose={actions.chooseTurnOrder} />
+      {gameState.openingCoin && <OpeningCoin gameState={gameState} opponentMode={opponentMode} remoteSeat={remote?.seat} blocked={remote?.blocked}
+        profiles={[coinProfileForSeat(0), coinProfileForSeat(1)]} onChoose={actions.chooseTurnOrder} />}
       <AttachmentOverlay />
       <AttackOverlay
         arenaRef={arenaRef}
@@ -374,14 +382,14 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
           <HealthHud
             key={opponent.id}
             player={opponent}
-            profileImage={remote ? remote.opponentImage : opponent.id === 'player1' ? profileImage : null}
+            profileImage={profileImageForSeat(oppIdx)}
             flash={state.lpFlash[oppIdx]}
             position="opponent"
           />
           <HealthHud
             key={activePlayer.id}
             player={activePlayer}
-            profileImage={remote || activePlayer.id === 'player1' ? profileImage : null}
+            profileImage={profileImageForSeat(viewIndex)}
             flash={state.lpFlash[viewIndex]}
             position="active"
           />
@@ -389,7 +397,7 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
           {/* Opponent Hand (Semi-Visible) */}
           <div data-player-hand-target={opponent.id} className="duel-opponent-hand absolute top-0 w-full flex justify-center space-x-[-10px] z-20 pointer-events-none">
             {opponent.hand.map((card, i) => (
-              <div ref={actions.setRef(`${oppIdx}-hand-${i}`)} data-opposing-side="true" key={card.instanceId} role={xray ? 'button' : undefined} tabIndex={xray ? 0 : undefined} aria-label={xray ? `Inspect AI hand card ${i + 1}` : undefined} onClick={() => { if (xray) actions.inspectPileCard(card); }} onKeyDown={event => { if (xray && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); actions.inspectPileCard(card); } }} className="opponent-hand-slot w-28 aspect-[2/3] transform -translate-y-[60%] hover:translate-y-[-10%] transition-transform duration-300 cursor-pointer pointer-events-auto">
+              <div ref={actions.setRef(`${oppIdx}-hand-${i}`)} data-opposing-side="true" key={card.instanceId} role={xray ? 'button' : undefined} tabIndex={xray ? 0 : undefined} aria-label={xray ? `Inspect ${opponent.name}'s hand card ${i + 1}` : undefined} onClick={() => { if (xray) actions.inspectPileCard(card); }} onKeyDown={event => { if (xray && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); actions.inspectPileCard(card); } }} className="opponent-hand-slot w-28 aspect-[2/3] transform -translate-y-[60%] hover:translate-y-[-10%] transition-transform duration-300 cursor-pointer pointer-events-auto">
                 <CardReveal card={card} revealed={!drawnBomb && reveal?.card.instanceId === card.instanceId} back={xray && <XrayOverlay card={card} />} onDismiss={() => { if (reveal) actions.dismissPeek(reveal.id); }} />
               </div>
             ))}
@@ -419,7 +427,7 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
                     }} />))}
                   </div>
                   <div className={`game-field-side ${fannedOutPiles ? '' : 'game-field-side--compact-deck'}`}>
-                  <DeckPile count={opponent.deck.length} label={remote ? 'Opponent deck' : 'AI deck'} domRef={actions.setRef(`deck-${oppIdx}`)} xrayCard={xray ? opponent.deck[0] : undefined} onInspect={remote ? undefined : () => actions.inspectPileCard(opponent.deck[0])} peek={deckPeek(oppIdx)} />
+                  <DeckPile count={opponent.deck.length} label={remote ? 'Opponent deck' : `${opponent.name}'s deck`} domRef={actions.setRef(`deck-${oppIdx}`)} xrayCard={xray ? opponent.deck[0] : undefined} onInspect={remote ? undefined : () => actions.inspectPileCard(opponent.deck[0])} peek={deckPeek(oppIdx)} />
                   </div>
                 </div>
                 <div className="game-field-row game-field-row--pawns">

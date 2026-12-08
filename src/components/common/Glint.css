@@ -1,0 +1,13 @@
+.glint { display: inline-flex; align-items: center; gap: .16em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.glint-mark { position: relative; display: inline-block; font-size: .86em; line-height: 1; }
+.glint-mark::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -.18em;
+  bottom: -.18em;
+  width: max(1px, .1em);
+  translate: -50% 0;
+  background: currentColor;
+  box-shadow: 0 0 0 max(1px, .04em) #111;
+}

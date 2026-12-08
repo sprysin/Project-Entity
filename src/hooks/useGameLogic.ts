@@ -32,7 +32,7 @@ import { getActivationPopupMode, getSettings, saveActivationPopupMode } from '..
 import { showMessage } from '../desktop/files';
 import type { OnlineCommand, RemoteDuel } from '../multiplayer/protocol';
 
-export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] = [null, null], opponentMode: OpponentMode = 'self', debugSettings: PlaytestDebugSettings = {}, incomingRemote?: RemoteDuel, createInitialState?: () => GameState, startingLp = 800, opponentName?: string) => {
+export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] = [null, null], opponentMode: OpponentMode = 'self', debugSettings: PlaytestDebugSettings = {}, incomingRemote?: RemoteDuel, createInitialState?: () => GameState, startingLp: [number, number] = [800, 800], opponentName?: string) => {
     // Core Game State
     const [localGame, setGameState] = useState<GameState | null>(null);
     const incomingView = incomingRemote?.view;
@@ -292,10 +292,10 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
         const p2Deck = initialDecks[1] ? createRuntimeDeck(initialDecks[1], 'player2') : createDeck('player2');
         const username = getSettings().username;
         const npcName = opponentName === username ? `${opponentName} (${initialDecks[1]?.name ?? 'AI'})` : opponentName;
-        animations.lastLp.current = [startingLp, 800];
+        animations.lastLp.current = startingLp;
         const initialGame = createGame([
-            { id: 'player1', name: username, deck: p1Deck, reserve: initialDecks[0] ? createRuntimeReserve(initialDecks[0], 'player1') : createReserve('player1'), deckName: initialDecks[0]?.name ?? 'Random test deck', lp: startingLp },
-            { id: 'player2', name: npcName ?? (opponentMode === 'ai' ? 'AI' : 'Player 2'), deck: p2Deck, reserve: initialDecks[1] ? createRuntimeReserve(initialDecks[1], 'player2') : createReserve('player2'), deckName: initialDecks[1]?.name ?? 'Random test deck' }
+            { id: 'player1', name: username, deck: p1Deck, reserve: initialDecks[0] ? createRuntimeReserve(initialDecks[0], 'player1') : createReserve('player1'), deckName: initialDecks[0]?.name ?? 'Random test deck', lp: startingLp[0] },
+            { id: 'player2', name: npcName ?? (opponentMode === 'ai' ? 'AI' : 'Player 2'), deck: p2Deck, reserve: initialDecks[1] ? createRuntimeReserve(initialDecks[1], 'player2') : createReserve('player2'), deckName: initialDecks[1]?.name ?? 'Random test deck', lp: startingLp[1] }
         ], opponentMode === 'ai' && debugSettings.alwaysGoFirst ? undefined : Math.random() < 0.5 ? 0 : 1);
         if (opponentMode === 'ai' && debugSettings.chooseStartingHand) setStartingHandGame(initialGame);
         else setGameState(initialGame);

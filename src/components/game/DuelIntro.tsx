@@ -46,7 +46,7 @@ export default function DuelIntro({ title, opponent, onComplete, overlay = false
           </div>
           <div className="duel-intro__identity">
             <h2>{opponent.name}</h2>
-            {opponent.level !== undefined && <p>Level {opponent.level.toLocaleString()}</p>}
+            <p>Level {(opponent.level ?? 0).toLocaleString()}</p>
           </div>
         </section>
       </div>

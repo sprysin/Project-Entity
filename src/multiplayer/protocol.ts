@@ -100,6 +100,7 @@ export interface RoomView {
 export interface RemoteDuel {
     seat: Seat;
     opponentImage?: string | null;
+    opponentLevel?: number;
     view: DuelView;
     blocked: boolean;
     send: (action: RoomAction) => boolean;

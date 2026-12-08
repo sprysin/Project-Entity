@@ -6,7 +6,7 @@ import GameView from './components/game/GameView';
 import CardDatabase from './components/catalog/CardDatabase';
 import RulesView from './components/rules/RulesView';
 import DeckCreator from './components/decks/DeckCreator';
-import PlaytestSetup from './components/decks/PlaytestSetup';
+import PlaytestSetup, { TRAINING_OPPONENT_NAME } from './components/decks/PlaytestSetup';
 import Settings from './components/settings/Settings';
 import Account from './components/account/Account';
 import Shop from './components/shop/Shop';
@@ -70,7 +70,7 @@ const App: React.FC = () => {
       )}
 
       {currentView === 'GAME' && (
-        <GameView introTitle="Training Duel" onQuit={() => setCurrentView('HOME')} initialDecks={playtestDecks} opponentMode={opponentMode} debugSettings={playtestDebug} />
+        <GameView introTitle="Training Duel" opponentName={TRAINING_OPPONENT_NAME} onQuit={() => setCurrentView('HOME')} initialDecks={playtestDecks} opponentMode={opponentMode} debugSettings={playtestDebug} />
       )}
 
       {currentView === 'CARDS' && (

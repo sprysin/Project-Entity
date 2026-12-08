@@ -1,0 +1,543 @@
+/* The coin chamber shares the duel prompt's frame, focus, and action behavior. */
+.duel-prompt.opening-coin {
+  --duel-frame: var(--ui-gold-border);
+  --coin-button-surface: color-mix(in srgb, var(--duel-profile-surface) 93%, var(--ui-text));
+  --coin-button-muted: #17181a;
+  align-items: center;
+  padding: 16px;
+  background: #080b10eb;
+}
+
+.opening-coin .duel-prompt__shell {
+  --side-overlap: 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(56%, 560px) minmax(0, 1fr);
+  grid-template-areas: "white coin black";
+  width: min(1000px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  filter: drop-shadow(0 20px 36px #000b);
+}
+
+.opening-coin .duel-prompt__peek-tab {
+  display: none;
+}
+
+.opening-coin .duel-prompt__panel:not(.opening-coin__side) {
+  --prompt-inset: clamp(20px, 3vw, 32px);
+  z-index: 1;
+  display: grid;
+  grid-area: coin;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "stage" "title" "controls";
+  grid-template-rows: auto minmax(92px, auto) minmax(82px, auto);
+  padding: 0;
+  animation: none;
+  background: var(--duel-profile-surface);
+}
+
+.opening-coin .duel-prompt__header {
+  grid-area: title;
+  display: grid;
+  align-items: center;
+  margin: 0;
+  padding: 16px var(--prompt-inset) 0;
+  border: 0;
+  background: none;
+  text-align: center;
+}
+
+.opening-coin .duel-prompt__title {
+  color: var(--ui-gold-highlight);
+  font-size: clamp(1.375rem, 3.4vw, 2.25rem);
+  line-height: 1.1;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.opening-coin__verdict {
+  display: block;
+  margin-top: 8px;
+  color: var(--ui-text);
+  font-size: .75rem;
+  letter-spacing: .16em;
+  line-height: 1.4;
+}
+
+.opening-coin .duel-prompt__content {
+  display: contents;
+}
+
+.opening-coin__stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-area: stage;
+  place-items: center;
+  min-height: 312px;
+  perspective: 850px;
+  border-bottom: 1px solid var(--duel-frame);
+  background:
+    radial-gradient(ellipse at 50% 56%, color-mix(in srgb, var(--ui-gold) 27%, transparent), transparent 64%),
+    var(--duel-profile-surface);
+}
+
+.opening-coin__stage::before,
+.opening-coin__stage::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+
+.opening-coin__stage::before {
+  inset: 34% 0 0;
+  z-index: -1;
+  background: url('../../assets/y2k-perspective-grid.png') center bottom / cover no-repeat;
+  filter: invert(1) sepia(1) saturate(3) hue-rotate(351deg);
+  mask-image: linear-gradient(transparent, #000 65%, transparent);
+  opacity: .28;
+}
+
+.opening-coin__stage::after {
+  inset: 20px;
+  z-index: -1;
+  border-block: 1px solid var(--duel-frame);
+  background:
+    linear-gradient(var(--ui-gold-highlight), var(--ui-gold)) top left / 24% 3px no-repeat,
+    linear-gradient(var(--ui-gold-highlight), var(--ui-gold)) top right / 24% 3px no-repeat;
+}
+
+.opening-coin .opening-coin__side {
+  --duel-frame: var(--ui-text);
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  align-self: stretch;
+  width: auto;
+  margin-block: 24px;
+  gap: 18px;
+  padding: 20px 16px;
+  animation: none;
+  background: var(--duel-profile-surface);
+  text-align: center;
+}
+
+.opening-coin .opening-coin__side--white {
+  --portrait-accent: #c8ccd3;
+  grid-area: white;
+  margin-inline-end: calc(-1 * var(--side-overlap));
+  padding-inline-end: calc(16px + var(--side-overlap));
+}
+
+.opening-coin .opening-coin__side--black {
+  --portrait-accent: #8794a6;
+  grid-area: black;
+  margin-inline-start: calc(-1 * var(--side-overlap));
+  padding-inline-start: calc(16px + var(--side-overlap));
+  clip-path: polygon(20px 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%, 0 20px);
+}
+
+.opening-coin__side--black::before {
+  transform: scaleX(-1);
+}
+
+.opening-coin__portrait-bay {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 14px 8px;
+  border-block: 1px solid var(--ui-gold-border);
+  background: var(--ui-panel);
+}
+
+.opening-coin__portrait-bay::before {
+  content: '';
+  position: absolute;
+  inset: -1px auto auto 0;
+  width: 26%;
+  height: 3px;
+  background: var(--ui-gold-border);
+}
+
+.opening-coin__side--black .opening-coin__portrait-bay::before {
+  inset-inline: auto 0;
+}
+
+.opening-coin__portrait {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(168px, 100%);
+  aspect-ratio: 1;
+  border: 2px solid var(--portrait-accent);
+  background: var(--ui-panel);
+}
+
+.opening-coin__portrait > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.opening-coin__portrait > i {
+  color: var(--portrait-accent);
+  font-size: clamp(2rem, 7vw, 4.5rem);
+}
+
+.opening-coin__identity {
+  display: grid;
+  grid-template-rows: minmax(2.5em, auto) 1.4em;
+  align-items: end;
+  gap: 6px;
+  padding-bottom: 6px;
+  font: 700 clamp(.875rem, 1.8vw, 1.25rem)/1.25 Orbitron, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.opening-coin__name {
+  justify-items: center;
+}
+
+.opening-coin__level {
+  color: var(--ui-silver);
+  font: 700 .75rem/1.4 Orbitron, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.opening-coin__side.is-loser::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: rgb(0 0 0 / 42%);
+  pointer-events: none;
+}
+
+.opening-coin__side.is-loser .opening-coin__identity {
+  z-index: 4;
+}
+
+.opening-coin__side.is-winner .opening-coin__portrait {
+  border-color: var(--ui-gold);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--ui-gold) 56%, transparent),
+    0 0 30px color-mix(in srgb, var(--ui-gold) 27%, transparent);
+}
+
+.opening-coin__side.is-winner .opening-coin__portrait::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  padding: 3px;
+  background: var(--ui-gold) var(--rarity-shimmer-image) 100% 100% / 300% 300%;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: rarity-shimmer 4s ease-in-out infinite;
+}
+
+.opening-coin .duel-prompt__actions,
+.opening-coin .opening-coin__waiting {
+  grid-area: controls;
+  min-height: 82px;
+  margin: 0;
+  border: 0;
+  padding: 12px var(--prompt-inset) 20px;
+  background: none;
+}
+
+.opening-coin .duel-prompt__actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.opening-coin:has(.opening-coin__waiting) .duel-prompt__actions {
+  display: none;
+}
+
+.opening-coin .opening-coin__waiting {
+  align-content: center;
+  color: var(--ui-text);
+  font: 400 .875rem/1.5 var(--font-card-text);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.opening-coin .duel-prompt__actions button {
+  border-color: var(--ui-gold-border) !important;
+  padding: 6px 10px;
+  color: var(--ui-gold-highlight);
+  background: var(--coin-button-surface);
+  box-shadow: inset 0 -3px var(--ui-gold-border);
+}
+
+.opening-coin .duel-prompt__actions button:is(:hover, :focus-visible):not(:disabled) {
+  border-color: var(--ui-gold-highlight) !important;
+  background: color-mix(in srgb, var(--coin-button-surface) 90%, var(--ui-text));
+  outline-color: var(--ui-gold-highlight);
+}
+
+.opening-coin--white-won .duel-prompt__actions button:not(:disabled) {
+  color: #f1f5f9;
+}
+
+.opening-coin .duel-prompt__actions button:disabled {
+  border-color: #ffffff2e !important;
+  color: #b6ad96;
+  background: var(--coin-button-muted);
+  box-shadow: none;
+}
+
+:is(.opening-coin--ai-first, .opening-coin--ai-second) .duel-prompt__actions button:disabled {
+  --choice-rest: var(--coin-button-muted);
+  --choice-away: var(--ui-gold);
+  --choice-text: var(--ui-text);
+  --choice-away-text: var(--ui-background);
+  color: var(--choice-text);
+  background: var(--choice-rest);
+  animation: opening-ai-choice 2.8s ease-in-out both;
+}
+
+.opening-coin--ai-first .duel-prompt__actions .duel-prompt__primary:disabled,
+.opening-coin--ai-second .duel-prompt__actions .duel-prompt__secondary:disabled {
+  --choice-rest: var(--ui-gold);
+  --choice-away: var(--coin-button-muted);
+  --choice-text: var(--ui-background);
+  --choice-away-text: var(--ui-text);
+}
+
+@keyframes opening-ai-choice {
+  0%, 18%, 47%, 100% {
+    background-color: var(--choice-rest);
+    color: var(--choice-text);
+  }
+
+  8%, 30%, 70% {
+    background-color: var(--choice-away);
+    color: var(--choice-away-text);
+  }
+}
+
+@media (max-width: 740px) {
+  .opening-coin .duel-prompt__shell {
+    --side-overlap: 0px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "coin coin" "white black";
+    align-items: stretch;
+    gap: 8px;
+    width: min(560px, 100%);
+  }
+
+  .opening-coin .opening-coin__side {
+    margin-block: 0;
+    gap: 8px;
+    padding-block: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opening-coin__side.is-winner .opening-coin__portrait::after {
+    animation: none;
+  }
+
+  :is(.opening-coin--ai-first, .opening-coin--ai-second) .duel-prompt__actions button:disabled {
+    animation: none;
+  }
+}
+
+/* Coin artwork, toss, and landing. */
+.opening-coin__lift {
+  position: relative;
+  z-index: 1;
+  transform-style: preserve-3d;
+}
+
+.opening-coin__token {
+  position: relative;
+  width: 164px;
+  height: 164px;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--coin-landing));
+}
+
+.opening-coin__edge {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #cba356;
+  backface-visibility: visible;
+}
+
+.opening-coin__face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 4px solid #cba356;
+  border-radius: 50%;
+  backface-visibility: hidden;
+  box-shadow: inset 0 0 0 2px #ffe7aa80, inset 0 0 0 7px #0002, 0 4px 18px #0005;
+  transform: translateZ(7px);
+}
+
+.opening-coin__face::after {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border: 1px dashed currentColor;
+  border-radius: 50%;
+  opacity: .35;
+}
+
+.opening-coin__material--black {
+  --pawn-fill: #3a3e46;
+  --pawn-shadow: #080a0f;
+  --pawn-highlight: #85888a80;
+  color: #f1f5f9;
+  background: radial-gradient(circle at 30% 20%, #414753, #080a0f 70%);
+}
+
+.opening-coin__material--white {
+  --pawn-fill: #b4b5af;
+  --pawn-shadow: #85888a;
+  --pawn-highlight: #fffdf6;
+  color: #171b24;
+  background: radial-gradient(circle at 30% 20%, #fffdf6, #c9c7bc 75%);
+}
+
+.opening-coin__face.opening-coin__material--white {
+  transform: rotateX(180deg) translateZ(7px);
+}
+
+.opening-coin__face i {
+  color: var(--pawn-fill);
+  font-size: 72px;
+  text-shadow: 0 -1px 1px var(--pawn-shadow), 0 1px 1px var(--pawn-highlight);
+}
+
+.opening-coin__shadow {
+  position: absolute;
+  top: calc(50% + 85px);
+  width: 145px;
+  height: 18px;
+  border-radius: 50%;
+  background: #000b;
+  filter: blur(8px);
+}
+
+.opening-coin__token.is-flipping {
+  animation: opening-coin-spin 2.4s cubic-bezier(.12, .4, .25, 1) both;
+}
+
+.opening-coin__lift.is-flipping {
+  animation: opening-coin-toss 2.4s ease-in-out both;
+}
+
+.opening-coin__shadow.is-flipping {
+  animation: opening-coin-shadow 2.4s ease-in-out both;
+}
+
+@keyframes opening-coin-spin {
+  from {
+    transform: rotateX(0deg) rotateZ(-12deg);
+  }
+
+  to {
+    transform: rotateX(var(--coin-landing)) rotateZ(0deg);
+  }
+}
+
+.opening-coin__landing-fx {
+  position: absolute;
+  width: 176px;
+  height: 176px;
+  pointer-events: none;
+}
+
+.opening-coin__landing-fx::before,
+.opening-coin__landing-fx::after {
+  --impact-reach: 1.68;
+  --impact-opacity: .9;
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--ui-gold-highlight);
+  border-radius: 50%;
+  opacity: 0;
+  animation: opening-coin-impact .58s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+.opening-coin__landing-fx::before {
+  border-width: 2px;
+  box-shadow:
+    inset 0 0 16px color-mix(in srgb, var(--ui-gold) 22%, transparent),
+    0 0 16px color-mix(in srgb, var(--ui-gold) 35%, transparent);
+}
+
+.opening-coin__landing-fx::after {
+  --impact-reach: 1.44;
+  --impact-opacity: .55;
+  animation-duration: .62s;
+  animation-delay: 65ms;
+}
+
+@keyframes opening-coin-impact {
+  from {
+    opacity: var(--impact-opacity);
+    transform: scale(.94);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(var(--impact-reach));
+  }
+}
+
+@keyframes opening-coin-toss {
+
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+
+  40% {
+    transform: translateY(-48px) scale(1.16);
+  }
+
+  85% {
+    transform: translateY(8px) scale(.98);
+  }
+}
+
+@keyframes opening-coin-shadow {
+
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: .8;
+  }
+
+  40% {
+    transform: scale(.55);
+    opacity: .25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .opening-coin__landing-fx::before,
+  .opening-coin__landing-fx::after {
+    animation: none;
+  }
+
+  .opening-coin__token.is-flipping,
+  .opening-coin__lift.is-flipping,
+  .opening-coin__shadow.is-flipping {
+    animation: none;
+  }
+}

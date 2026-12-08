@@ -4,6 +4,7 @@ import { getDuelMvp } from '../../game/mvp';
 import { CardDetail, ScaledCard } from '../cards/CardDetail';
 import { DuelPrompt } from './DuelPrompt';
 import { playSound } from '../../audio';
+import Glint from '../common/Glint';
 
 export const QuitDuelDialog: React.FC<{ onCancel: () => void; onConfirm: () => void; title?: string; message?: string; cancelLabel?: string; confirmLabel?: string }> = ({ onCancel, onConfirm, title = 'Quit this duel?', message = 'Your current duel progress will be lost. Neither player will earn XP.', cancelLabel = 'Keep Playing', confirmLabel = 'Quit Duel' }) => {
     const cancelButton = React.useRef<HTMLButtonElement>(null);
@@ -124,7 +125,7 @@ export const WinnerModal: React.FC<{
             <div className="duel-result-layout">
                 {rewards ? <section className="duel-rewards">
                     <header className="duel-result-heading">
-                        <h2 id="duel-result-title" ref={rewardTitle} tabIndex={-1}>+{rewards.glint.toLocaleString()} Glint</h2>
+                        <h2 id="duel-result-title" ref={rewardTitle} tabIndex={-1}>+<Glint amount={rewards.glint} /></h2>
                     </header>
                     {rewards.cards.length > 0 && <div className="duel-rewards__cards">
                         {rewards.cards.map((card, index) => {

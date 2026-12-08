@@ -15,6 +15,7 @@ interface PlaytestSetupProps {
 
 const RANDOM_DECK = '';
 const BUILT_IN_STARTER = Symbol();
+export const TRAINING_OPPONENT_NAME = 'Training Opponent';
 type DeckSelection = string | typeof BUILT_IN_STARTER;
 const debugOptions = [
   ['alwaysGoFirst', 'Always go first'],
@@ -22,17 +23,6 @@ const debugOptions = [
   ['xray', 'Xray'],
   ['aiResponsesOnly', 'Disable AI plays'],
 ] as const;
-
-// CC0 icon: https://www.svgrepo.com/svg/324471/robot-artificial-intelligence-android
-function TrainingRobotIcon() {
-  return <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M9 15a1 1 0 0 1-1-1v-2a1 1 0 0 1 2 0v2a1 1 0 0 1-1 1Z" />
-    <path d="M15 15a1 1 0 0 1-1-1v-2a1 1 0 0 1 2 0v2a1 1 0 0 1-1 1Z" />
-    <path d="M6 8a1 1 0 0 1-.71-.29l-3-3a1 1 0 0 1 1.42-1.42l3 3A1 1 0 0 1 6 8Z" />
-    <path d="M18 8a1 1 0 0 1-.71-.29 1 1 0 0 1 0-1.42l3-3a1 1 0 1 1 1.42 1.42l-3 3A1 1 0 0 1 18 8Z" />
-    <path d="M21 20H3a1 1 0 0 1-1-1v-4.5a10 10 0 0 1 20 0V19a1 1 0 0 1-1 1ZM4 18h16v-3.5a8 8 0 0 0-16 0Z" />
-  </svg>;
-}
 
 export default function PlaytestSetup({ onBack, onStart }: PlaytestSetupProps) {
   const [library, setLibrary] = useState<SavedDeck[]>([]);
@@ -62,10 +52,10 @@ export default function PlaytestSetup({ onBack, onStart }: PlaytestSetupProps) {
     alert={loadError ? "Your saved deck library could not be read. Random test decks and the built-in starter deck are still available." : undefined}
     panels={<>
 
-        {[0, 1].map(playerIndex => <React.Fragment key={playerIndex}><DuelSetupPanel player={playerIndex === 0}
-          icon={playerIndex === 0 ? <ProfileAvatar image={profileImage} /> : <TrainingRobotIcon />}
-          label={playerIndex === 1 ? 'Training opponent' : undefined} level={playerIndex === 0 ? level : undefined}
-          title={playerIndex === 0 ? username : 'AI'}>
+        {[0, 1].map(playerIndex => <React.Fragment key={playerIndex}><DuelSetupPanel framedIcon
+          icon={playerIndex === 0 ? <ProfileAvatar image={profileImage} /> : <i className="fa-solid fa-chess-knight" aria-hidden="true" />}
+          level={playerIndex === 0 ? level : 0}
+          title={playerIndex === 0 ? username : TRAINING_OPPONENT_NAME}>
           <DuelDeckChoice name="RANDOM TEST DECK" detail="A shuffled 40-card deck from the card pool" icon="fa-shuffle"
             selected={selectedIds[playerIndex] === RANDOM_DECK} onClick={() => choose(playerIndex, RANDOM_DECK)} />
           {library.map(deck => {

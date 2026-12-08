@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import BackToHubButton from '../common/BackToHubButton';
 import PageBrand from '../common/PageBrand';
+import Glint from '../common/Glint';
 import { CardDetail } from '../cards/CardDetail';
 import { CardDescription, CardPreview } from '../cards/CardPreview';
 import { CardDefinition } from '../../cards/CardRegistry';
@@ -132,7 +133,7 @@ export default function Shop({ onBack, merchant }: { onBack: () => void; merchan
     <div className={`shop-body${opening ? ' shop-body--opening' : selected ? ' shop-body--detail' : ''}`}>
       {!selected && !summary && <div className="shop-heading entity-section-heading"><div>{browsing && <span className="shop-eyebrow">VENDOR: CARD DEALER</span>}
         <h1 className="entity-title" ref={heading} tabIndex={-1}>{opening ? opening.pack.name : summary ? 'SESSION PULLS' : selected ? selected.pack.name : <>PACK <em>SELECTION</em></>}</h1></div>
-        {browsing && merchant && <div className="shop-clock"><small>GLINT</small><strong> {merchant.glint.toLocaleString()}</strong></div>}
+        {browsing && merchant && <div className="shop-clock"><strong><Glint amount={merchant.glint} /></strong></div>}
         {browsing && <div className="shop-clock"><small>NEXT ROTATION</small><strong> {timer}</strong></div>}
       </div>}
       {opening && session && session.batches.length > 1 && <span className="shop-session-progress">PACK {session.index + 1} / {session.batches.length}</span>}
@@ -154,12 +155,12 @@ export default function Shop({ onBack, merchant }: { onBack: () => void; merchan
             <div><dt>CARDS IN POOL</dt><dd>{selected.pack.cardIds.length}</dd></div>
             <div><dt>CARDS PER PACK</dt><dd>{PACK_SIZE}</dd></div>
             <div><dt>PACK COST</dt><dd>{cost}</dd></div>
-            {merchant && <div><dt>GLINT</dt><dd>{merchant.glint.toLocaleString()}</dd></div>}
+            {merchant && <div><dt>GLINT</dt><dd><Glint amount={merchant.glint} /></dd></div>}
           </dl>
           <div className="shop-pack-detail__purchase">
             <div className="shop-pack-detail__actions">
-              <button className="entity-primary shop-pack-option" aria-label="OPEN 1 PACK" disabled={buying || (merchant && merchant.glint < price(1))} onClick={() => startOpening(selected.pack, selected.slot, 1)}><strong>OPEN 1 PACK</strong><small>{PACK_SIZE} cards{merchant && ` · ${price(1)} Glint`}</small></button>
-              <button className="entity-primary shop-pack-option shop-pack-option--batch" aria-label="OPEN 5 PACKS" disabled={buying || (merchant && merchant.glint < price(5))} onClick={() => startOpening(selected.pack, selected.slot, 5)}><strong>OPEN 5 PACKS</strong><small>{PACK_SIZE * 5} cards{merchant && ` · ${price(5)} Glint`}</small></button>
+              <button className="entity-primary shop-pack-option" aria-label="OPEN 1 PACK" disabled={buying || (merchant && merchant.glint < price(1))} onClick={() => startOpening(selected.pack, selected.slot, 1)}><strong>OPEN 1 PACK</strong><small>{PACK_SIZE} cards{merchant && <> · <Glint amount={price(1)} /></>}</small></button>
+              <button className="entity-primary shop-pack-option shop-pack-option--batch" aria-label="OPEN 5 PACKS" disabled={buying || (merchant && merchant.glint < price(5))} onClick={() => startOpening(selected.pack, selected.slot, 5)}><strong>OPEN 5 PACKS</strong><small>{PACK_SIZE * 5} cards{merchant && <> · <Glint amount={price(5)} /></>}</small></button>
             </div>
           </div>
         </div>

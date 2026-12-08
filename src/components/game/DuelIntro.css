@@ -118,7 +118,7 @@
 .duel-intro__fighter::after {
   --cut: 28px;
   inset: 2px;
-  background: linear-gradient(145deg, #242425, #0d0e10 65%);
+  background: linear-gradient(145deg, #242425, var(--duel-profile-surface) 65%);
 }
 
 .duel-intro__art {
@@ -129,7 +129,7 @@
   background:
     radial-gradient(ellipse at center, #ffffff09, #0009),
     repeating-conic-gradient(#ffffff0c 0% 25%, transparent 0% 50%) center / 88px 88px,
-    #111111;
+    var(--ui-panel);
 }
 
 .duel-intro__fighter::before,
@@ -139,7 +139,7 @@
 }
 
 .duel-intro__art:has(> img) {
-  background: #111111;
+  background: var(--ui-panel);
 }
 
 .duel-intro__art > img {
@@ -170,7 +170,7 @@
   margin: 0;
   overflow-wrap: anywhere;
   text-wrap: balance;
-  font: 500 44px/1.05 var(--intro-font);
+  font: 700 44px/1.05 Orbitron, sans-serif;
 }
 
 .duel-intro__identity p {

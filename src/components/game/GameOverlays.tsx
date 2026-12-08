@@ -182,7 +182,7 @@ export const GameOverlays: React.FC<{
         {state.opponentMode === 'ai' && !isDrawingForTurn(gameState) && !gameState.pendingResponse && !gameState.response?.ready
             && !gameState.resolvingChain && (gameState.response || [Phase.MAIN1, Phase.MAIN2, Phase.BATTLE].includes(gameState.currentPhase))
             && (gameState.activePlayerIndex === 1 || gameState.response?.priority === 1) && !gameState.winner
-            && <div role="status" className="pointer-events-none absolute left-1/2 top-4 z-50 -translate-x-1/2 border border-ui-gold bg-slate-950 px-4 py-2 text-sm text-ui-gold">{gameState.response?.priority === 0 ? 'Your response' : 'AI is thinking…'}</div>}
+            && <div role="status" className="pointer-events-none absolute left-1/2 top-4 z-50 -translate-x-1/2 border border-ui-gold bg-slate-950 px-4 py-2 text-sm text-ui-gold">{gameState.response?.priority === 0 ? 'Your response' : `${gameState.players[1].name} is thinking…`}</div>}
         {!state.cardMovementPending && <>
         {!gameState.winner && gameState.pendingHandLimit && viewerIndex === gameState.activePlayerIndex
             && <HandLimitSelectionModal cards={gameState.players[viewerIndex].hand}

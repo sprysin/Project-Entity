@@ -40,19 +40,19 @@ export const EXFIL_EVERY = 3;
 const REWARD_POOL = PACKS.find(pack => pack.id === 'master')!;
 export type Expedition = { id: string; name: string; floors: number };
 export const EXPEDITIONS: readonly Expedition[] = [
-    { id: 'black-market', name: 'The Untamed Underground Black-market', floors: 6 },
+    { id: 'black-market', name: 'Underground Black-Market', floors: 6 },
 ];
 
 const expeditionNpcs = new Map([
     ['frosted-horrors', 'Computer Lackey'],
-    ['ember-brigade', 'Scrambling Grunt'],
-    ['forest-hunters', 'Augmented Marksman'],
+    ['sparks-of-mischief', 'Scrambling Grunt'],
+    ['huntsman-of-the-forest', 'Augmented Marksman'],
 ]);
 export const expeditionOpponentName = (deck: SavedDeck) => expeditionNpcs.get(deck.id) ?? deck.name;
 const expeditionNpcIds = [...expeditionNpcs.keys()];
 const floorNpcIds: Partial<Record<number, readonly string[]>> = {
-    1: ['frosted-horrors', 'forest-hunters'],
-    2: ['ember-brigade', 'forest-hunters'],
+    1: ['frosted-horrors', 'huntsman-of-the-forest'],
+    2: ['sparks-of-mischief', 'huntsman-of-the-forest'],
 };
 
 export function rollDuelDeck(floor: number, roll: number) {

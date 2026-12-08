@@ -1,9 +1,11 @@
 import React from 'react';
+import type { SoundName } from '../../audio';
 
 export interface DuelPromptAction {
     label: string;
     onClick: () => void;
     variant?: 'primary' | 'secondary';
+    sound?: SoundName;
     disabled?: boolean;
 }
 
@@ -12,6 +14,7 @@ interface DuelPromptProps {
     ariaLabel: string;
     title: React.ReactNode;
     abovePanel?: React.ReactNode;
+    besidePanel?: React.ReactNode;
     children?: React.ReactNode;
     actions: DuelPromptAction[];
     peeking: boolean;
@@ -24,6 +27,7 @@ export const DuelPrompt: React.FC<DuelPromptProps> = ({
     ariaLabel,
     title,
     abovePanel,
+    besidePanel,
     children,
     actions,
     peeking,
@@ -69,7 +73,7 @@ export const DuelPrompt: React.FC<DuelPromptProps> = ({
                 <div className="duel-prompt__actions">
                     {actions.map(action => (
                         <button
-                            data-sound={action.variant === 'primary' ? 'select' : 'cancellation'}
+                            data-sound={action.sound ?? (action.variant === 'primary' ? 'select' : 'cancellation')}
                             key={action.label}
                             type="button"
                             disabled={action.disabled}
@@ -81,6 +85,7 @@ export const DuelPrompt: React.FC<DuelPromptProps> = ({
                     ))}
                 </div>
             </section>
+            {besidePanel}
         </div>
     </div>
 );

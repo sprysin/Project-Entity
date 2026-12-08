@@ -1,0 +1,428 @@
+/* Campaign hub: an isometric plaza floating over a night city.
+   Light comes from the left, so west faces are lit and south faces sit in shadow. */
+.town-world {
+  --tile: min(100cqi / 15, 100cqb / 13.9);
+  --steel-hi: color-mix(in srgb, var(--ui-text) 70%, var(--ui-silver));
+  --wall-lit: color-mix(in srgb, var(--ui-silver) 20%, var(--ui-panel));
+  --wall-shade: color-mix(in srgb, var(--ui-silver) 8%, var(--ui-panel));
+  --roof: color-mix(in srgb, var(--ui-silver) 30%, var(--ui-panel));
+  --lit: color-mix(in srgb, var(--ui-gold) 60%, #fff);
+  --dim: color-mix(in srgb, var(--ui-gold) 26%, #000);
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 68.5%;
+  width: calc(10 * var(--tile));
+  height: calc(10 * var(--tile));
+  margin: calc(-5 * var(--tile)) 0 0 calc(-5 * var(--tile));
+  transform: rotateX(60deg) rotateZ(-45deg);
+  transform-style: preserve-3d;
+}
+
+/* ---- Boxes ---- */
+.town-box {
+  position: absolute;
+  left: calc(var(--x) * var(--tile));
+  top: calc(var(--y) * var(--tile));
+  width: calc(var(--w) * var(--tile));
+  height: calc(var(--d) * var(--tile));
+  transform: translateZ(calc(var(--z) * var(--tile)));
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.town-box > span { position: absolute; overflow: hidden; }
+.town-box__top {
+  inset: 0;
+  transform: translateZ(calc(var(--h) * var(--tile)));
+  background: var(--roof);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--steel-hi) 45%, transparent);
+}
+.town-box__south {
+  --wall: var(--wall-shade);
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: calc(var(--h) * var(--tile));
+  transform-origin: bottom;
+  transform: rotateX(-90deg);
+}
+.town-box__west {
+  --wall: var(--wall-lit);
+  left: 0;
+  top: calc(var(--h) * var(--tile) * -1);
+  width: calc(var(--d) * var(--tile));
+  height: calc(var(--h) * var(--tile));
+  transform-origin: 0 100%;
+  transform: rotateZ(90deg) rotateX(-90deg);
+}
+/* Walls: flat material, steel corner trim, warm bounce light from the plaza. */
+:is(.town-box__south, .town-box__west) {
+  background: linear-gradient(transparent 72%, color-mix(in srgb, var(--ui-gold) 10%, transparent)), var(--wall);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--steel-hi) 55%, transparent), inset 1px 0 0 color-mix(in srgb, var(--steel-hi) 22%, transparent);
+}
+
+/* The plaza: a chessboard slab with a steel kerb. */
+.town-box--plaza { --kerb: calc(var(--tile) * .25); }
+.town-box--plaza .town-box__top {
+  background:
+    radial-gradient(circle at 82% 18%, color-mix(in srgb, var(--ui-gold) 16%, transparent), transparent 34%),
+    linear-gradient(90deg, #ffffff0c 1px, transparent 1px) var(--kerb) var(--kerb) / var(--tile) var(--tile),
+    linear-gradient(#ffffff0c 1px, transparent 1px) var(--kerb) var(--kerb) / var(--tile) var(--tile),
+    repeating-conic-gradient(color-mix(in srgb, var(--ui-silver) 11%, var(--ui-panel)) 0 25%, color-mix(in srgb, #000 40%, var(--ui-panel)) 0 50%) var(--kerb) var(--kerb) / calc(var(--tile) * 2) calc(var(--tile) * 2);
+  /* A quarter-tile steel kerb surrounds the 10 x 10 board, so no tile is cut. */
+  box-shadow: inset 0 0 0 var(--kerb) color-mix(in srgb, var(--ui-silver) 16%, var(--ui-panel)), inset 0 0 0 calc(var(--kerb) + 1px) var(--ui-gold-border);
+}
+.town-box--plaza :is(.town-box__south, .town-box__west) {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(var(--tile) - 2px), #000 0 var(--tile)) var(--kerb) 0 / calc(100% - var(--kerb) * 2) 100% no-repeat,
+    linear-gradient(var(--steel-hi) 0 2px, var(--wall) 2px, #000);
+}
+
+.town-box--plant .town-box__top { background: color-mix(in srgb, var(--ui-silver) 22%, var(--ui-panel)); }
+.town-box--mast > span { background: linear-gradient(90deg, var(--steel-hi), var(--ui-silver)); box-shadow: none; }
+.town-box--parapet .town-box__top { background: color-mix(in srgb, var(--ui-silver) 14%, var(--ui-panel)); }
+.town-box--crown .town-box__top { background: color-mix(in srgb, var(--ui-silver) 36%, var(--ui-panel)); box-shadow: inset 0 0 0 1px var(--ui-gold-border); }
+/* Expeditions skyscraper: glass tiers with gold neon on the front corner and roof edges. */
+.town-box--neon .town-box__south { box-shadow: inset 3px 0 0 var(--ui-gold), inset 0 2px 0 var(--ui-gold-border), inset -1px 0 0 color-mix(in srgb, var(--steel-hi) 30%, transparent); }
+.town-box--neon .town-box__west { box-shadow: inset -3px 0 0 var(--ui-gold), inset 0 2px 0 var(--ui-gold-border), inset 1px 0 0 color-mix(in srgb, var(--steel-hi) 30%, transparent); }
+:is(.town-box--neon, .town-box--podium) .town-box__top { box-shadow: inset 0 0 0 2px var(--ui-gold-border); }
+.town-box--crown :is(.town-box__south, .town-box__west) {
+  background: linear-gradient(var(--ui-gold) 0 2px, var(--wall) 2px calc(100% - 2px), var(--ui-gold-border) 0);
+}
+
+/* ---- Windows: glass floors with steel sills and spandrels. Every layer starts at the ground,
+   so floors line up across faces and tiers. Lit offices are runs of bays on one floor. ---- */
+.town-windows {
+  --floor: calc(var(--tile) * .42);
+  --bay: calc(var(--tile) * .28);
+  --glass-h: 64%;
+  --spandrel: color-mix(in srgb, var(--ui-silver) 14%, var(--ui-panel));
+  --glass: color-mix(in srgb, var(--ui-silver) 18%, #07090c);
+  --warm: color-mix(in srgb, var(--ui-gold) 55%, var(--ui-text));
+  position: absolute;
+  inset: calc(var(--wt) * 100%) 7% calc(var(--wb) * 100%);
+  background:
+    linear-gradient(var(--glass) 0, transparent 1px calc(var(--glass-h) - 1px), var(--steel-hi) var(--glass-h), var(--spandrel) calc(var(--glass-h) + 2px)) 0 100% / 100% var(--floor),
+    linear-gradient(90deg, #0a0c0f 0 2px, transparent 2px) 0 0 / var(--bay) 100%,
+    linear-gradient(115deg, transparent 30%, #ffffff14 38%, transparent 48%),
+    var(--lit-layers, linear-gradient(transparent, transparent)),
+    linear-gradient(color-mix(in srgb, var(--ui-silver) 30%, #0b0e12), var(--glass) 55%, color-mix(in srgb, var(--ui-gold) 10%, var(--glass))) 0 100% / 100% var(--floor);
+}
+.town-windows--a {
+  --lit-layers:
+    conic-gradient(at calc(var(--bay) * 2) var(--floor), transparent 75%, color-mix(in srgb, var(--warm) 80%, transparent) 0) calc(var(--bay) * 2) 100% / calc(var(--bay) * 5) calc(var(--floor) * 3),
+    conic-gradient(at calc(var(--bay) * 3) var(--floor), transparent 75%, color-mix(in srgb, var(--ui-gold) 30%, transparent) 0) 0 calc(100% - var(--floor)) / calc(var(--bay) * 7) calc(var(--floor) * 2);
+}
+.town-windows--b {
+  --lit-layers:
+    conic-gradient(at calc(var(--bay) * 3) var(--floor), transparent 75%, color-mix(in srgb, var(--ui-gold) 30%, transparent) 0) var(--bay) 100% / calc(var(--bay) * 6) calc(var(--floor) * 2),
+    conic-gradient(at calc(var(--bay) * 2) var(--floor), transparent 75%, color-mix(in srgb, var(--warm) 80%, transparent) 0) calc(var(--bay) * 4) calc(100% - var(--floor) * 2) / calc(var(--bay) * 7) calc(var(--floor) * 3);
+}
+/* Curtain glass: taller panes, narrower bays. */
+.town-windows--curtain { --glass-h: 82%; --bay: calc(var(--tile) * .2); }
+
+/* ---- Doors ---- */
+.town-door { position: absolute; left: 50%; bottom: 0; translate: -50% 0; }
+.town-door--shopfront {
+  width: 70%;
+  height: 40%;
+  border: 2px solid var(--ui-silver);
+  border-bottom: 0;
+  background:
+    linear-gradient(transparent 68%, var(--ui-silver) 68% calc(68% + 1px), transparent 0),
+    linear-gradient(90deg, transparent calc(25% - 1px), var(--ui-silver) 0 25%, transparent 0 calc(50% - 1px), var(--ui-silver) 0 50%, transparent 0 calc(75% - 1px), var(--ui-silver) 0 75%, transparent 0),
+    linear-gradient(color-mix(in srgb, var(--ui-gold) 42%, #000), #000);
+}
+.town-canopy {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 44%;
+  height: 7%;
+  background: linear-gradient(var(--steel-hi), var(--ui-silver) 50%, #2a2c2e);
+  box-shadow: 0 2px 0 var(--ui-gold-border);
+}
+.town-door--double {
+  width: 32%;
+  height: 34%;
+  border: 2px solid var(--ui-silver);
+  border-bottom: 0;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 1px), var(--ui-silver) 0 calc(50% + 1px), transparent 0),
+    linear-gradient(var(--ui-silver) 0 0) 0 24% / 100% 1px no-repeat,
+    linear-gradient(color-mix(in srgb, var(--ui-gold) 30%, #000) 0 24%, #0a0b0d 24%);
+}
+/* Collection: an archive entrance. Steel lintel, a warm transom, and two steel leaves meeting at a gold seam. */
+.town-door--vault {
+  width: 42%;
+  height: 46%;
+  border: 2px solid var(--ui-silver);
+  border-bottom: 0;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 1px), var(--ui-gold-border) 0 calc(50% + 1px), transparent 0),
+    linear-gradient(transparent 18%, var(--ui-silver) 18% calc(18% + 2px), transparent 0 58%, #0008 58% calc(58% + 1px), transparent 0),
+    linear-gradient(color-mix(in srgb, var(--ui-gold) 50%, #000), color-mix(in srgb, var(--ui-gold) 22%, #000)) 0 0 / 100% 18% no-repeat,
+    linear-gradient(90deg, #232527, #45484b 25%, #1d1e20 50%, #45484b 75%, #232527);
+}
+.town-door--vault::before {
+  content: '';
+  position: absolute;
+  left: -16%;
+  right: -16%;
+  top: -14%;
+  height: 10%;
+  background: linear-gradient(var(--steel-hi), var(--ui-silver) 50%, #2a2c2e);
+  box-shadow: 0 2px 0 var(--ui-gold-border);
+}
+.town-door--shutter {
+  width: 44%;
+  height: 40%;
+  border: 2px solid color-mix(in srgb, var(--ui-silver) 60%, #000);
+  border-bottom: 0;
+  background: repeating-linear-gradient(#ffffff12 0 1px, #0a0b0d 1px 6px);
+}
+
+/* Expeditions: a lift gate. Its leaves part when the building is chosen. */
+.town-gate {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 58%;
+  height: 74%;
+  translate: -50% 0;
+  overflow: hidden;
+  border: 3px solid var(--ui-silver);
+  border-bottom: 0;
+  background: radial-gradient(ellipse at 50% 100%, var(--ui-gold), color-mix(in srgb, var(--ui-gold) 30%, #000) 55%, #000);
+  box-shadow: 0 0 0 1px #000, 0 -3px 0 var(--ui-gold-border);
+}
+.town-gate::before, .town-gate::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background:
+    linear-gradient(transparent calc(33% - 1px), #0008 0 33%, transparent 0 calc(66% - 1px), #0008 0 66%, transparent 0),
+    linear-gradient(90deg, #2a2c2e, #4a4d50 50%, #1d1e20);
+  transition: translate 420ms cubic-bezier(.16, 1, .3, 1);
+}
+.town-gate::before { left: 0; translate: -6% 0; border-right: 1px solid var(--ui-gold); }
+.town-gate::after { right: 0; translate: 6% 0; border-left: 1px solid var(--ui-gold); }
+.town-building:is(:hover, :focus-visible) .town-gate::before { translate: -70% 0; }
+.town-building:is(:hover, :focus-visible) .town-gate::after { translate: 70% 0; }
+
+/* ---- Light pools in front of doors ---- */
+.town-pool {
+  position: absolute;
+  transform: translateZ(1px);
+  opacity: .55;
+  pointer-events: none;
+  transition: opacity 220ms;
+}
+.town-pool--south { left: -8%; right: -8%; top: 100%; height: calc(var(--tile) * 1.4); background: radial-gradient(ellipse 50% 100% at 50% 0, color-mix(in srgb, var(--ui-gold) 30%, transparent), transparent); }
+.town-pool--west { right: 100%; top: -8%; bottom: -8%; width: calc(var(--tile) * 1.4); background: radial-gradient(ellipse 100% 50% at 100% 50%, color-mix(in srgb, var(--ui-gold) 30%, transparent), transparent); }
+.town-building--expeditions .town-pool { opacity: .9; }
+
+/* ---- Buildings ---- */
+.town-building {
+  position: absolute;
+  left: calc(var(--x) * var(--tile));
+  top: calc(var(--y) * var(--tile));
+  width: calc(var(--w) * var(--tile));
+  height: calc(var(--d) * var(--tile));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transform-style: preserve-3d;
+}
+.town-building:focus-visible { outline: none; }
+.town-building:is(:hover, :focus-visible):not(:disabled) .town-pool { opacity: 1; }
+.town-building:disabled { cursor: default; }
+.town-building:disabled .town-pool { opacity: 0; }
+.town-building:disabled .town-box > span { filter: brightness(.55) saturate(0); }
+.town-building[aria-disabled="true"] { pointer-events: none; }
+
+/* ---- Billboards: signs and the beacon always face the camera. ---- */
+.town-billboard {
+  position: absolute;
+  left: calc(var(--x) * var(--tile));
+  top: calc(var(--y) * var(--tile));
+  width: 0;
+  height: 0;
+  transform: translateZ(calc(var(--z) * var(--tile))) rotateZ(45deg) rotateX(-60deg);
+}
+.town-billboard__stack {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  translate: -50% 0;
+}
+
+.town-sign {
+  --cut: calc(var(--tile) * .12);
+  position: relative;
+  isolation: isolate;
+  padding: calc(var(--tile) * .1) calc(var(--tile) * .24);
+  color: var(--ui-text);
+  background: linear-gradient(135deg, #fafafa, #555 16%, #c4c4c4 34%, #333 70%, #ddd);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  font: 800 clamp(10px, calc(var(--tile) * .24), 20px) var(--current-header-font, Orbitron), sans-serif;
+  letter-spacing: .06em;
+  white-space: nowrap;
+  transition: color 200ms;
+}
+.town-sign::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 2px;
+  background: linear-gradient(150deg, #222, var(--ui-background) 55%, #171717);
+  clip-path: inherit;
+}
+.town-sign__detail {
+  margin-top: 4px;
+  padding: 2px 8px;
+  color: color-mix(in srgb, var(--ui-text) 72%, var(--ui-silver));
+  background: color-mix(in srgb, #000 70%, transparent);
+  font: 700 clamp(8px, calc(var(--tile) * .14), 11px) var(--current-header-font, Orbitron), sans-serif;
+  letter-spacing: .12em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* A small diamond hangs each sign from its building. */
+.town-signpost .town-billboard__stack::after {
+  content: '';
+  width: calc(var(--tile) * .14);
+  aspect-ratio: 1;
+  margin-top: calc(var(--tile) * .08);
+  rotate: 45deg;
+  border: 1px solid var(--ui-silver);
+  background: var(--ui-panel);
+}
+.town-building--expeditions .town-sign { background: linear-gradient(135deg, #fff3c4, var(--ui-gold) 30%, #6e5520 70%, var(--ui-gold)); color: var(--ui-gold-highlight); font-size: clamp(12px, calc(var(--tile) * .3), 26px); }
+.town-building--expeditions .town-sign__detail { color: var(--ui-gold-highlight); }
+.town-building--expeditions .town-signpost .town-billboard__stack::after { border-color: var(--ui-gold); background: var(--ui-gold-fill); }
+.town-building:is(:hover, :focus-visible):not(:disabled) .town-sign { color: #fff; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--ui-gold) 70%, transparent)); }
+.town-building:focus-visible .town-sign { outline: 2px solid var(--ui-gold-highlight); outline-offset: 3px; }
+.town-building:disabled .town-signpost { opacity: .45; }
+
+/* The beacon: a gold diamond turning slowly inside the Expeditions headframe. The hub's one ambient motion. */
+.town-beacon__diamond {
+  display: block;
+  width: calc(var(--tile) * .6);
+  aspect-ratio: 1;
+  rotate: 45deg;
+  border: 2px solid var(--ui-gold);
+  background:
+    linear-gradient(135deg, #fff6d0, var(--ui-gold) 45%, #8a6a22) center / 46% 46% no-repeat,
+    var(--ui-panel);
+  box-shadow: 0 0 calc(var(--tile) * .3) color-mix(in srgb, var(--ui-gold) 55%, transparent), inset 0 0 0 3px #000;
+  animation: town-beacon 2.8s ease-in-out infinite alternate;
+}
+@keyframes town-beacon { to { translate: 0 calc(var(--tile) * -.12); box-shadow: 0 0 calc(var(--tile) * .5) color-mix(in srgb, var(--ui-gold) 75%, transparent), inset 0 0 0 3px #000; } }
+
+/* ---- Player: a silver pawn with a gold diamond core, on a diamond ring. ---- */
+.town-player {
+  position: absolute;
+  left: calc(var(--px) * var(--tile));
+  top: calc(var(--py) * var(--tile));
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  transition: left 700ms cubic-bezier(.45, 0, .25, 1), top 700ms cubic-bezier(.45, 0, .25, 1);
+}
+.town-player::before {
+  content: '';
+  position: absolute;
+  width: calc(var(--tile) * .7);
+  height: calc(var(--tile) * .7);
+  transform: translate(-50%, -50%) translateZ(2px);
+  border: 2px solid var(--ui-gold-border);
+  background: radial-gradient(closest-side, #000c, transparent);
+  box-shadow: inset 0 0 0 3px #000, inset 0 0 0 4px var(--ui-silver);
+}
+.town-piece {
+  position: absolute;
+  left: calc(var(--tile) * -.24);
+  bottom: 0;
+  width: calc(var(--tile) * .48);
+  height: calc(var(--tile) * 1.05);
+  transform-origin: 50% 100%;
+  transform: translateZ(3px) rotateZ(45deg) rotateX(-60deg);
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 3px 2px #000a);
+  animation: town-piece-idle 2.4s ease-in-out infinite alternate;
+}
+.town-piece::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 4%;
+  left: 50%;
+  width: 62%;
+  aspect-ratio: 1;
+  translate: -50% 0;
+  rotate: 45deg;
+  border: 1px solid #0a0a0a;
+  background:
+    linear-gradient(135deg, #fff6d0, var(--ui-gold) 45%, #9c7420) center / 50% 50% no-repeat,
+    linear-gradient(135deg, #f5f5f5, #555 40%, #c4c4c4 60%, #333);
+}
+.town-piece::after {
+  content: '';
+  position: absolute;
+  inset: 34% 0 0;
+  background:
+    linear-gradient(transparent 84%, var(--ui-gold-border) 84% 89%, transparent 89%),
+    linear-gradient(90deg, #2b2b2b, #f2f2f2 28%, #9a9da0 48%, #3a3a3a 72%, #c4c4c4 92%, #555);
+  clip-path: polygon(50% 0, 80% 10%, 58% 20%, 64% 70%, 100% 84%, 100% 100%, 0 100%, 0 84%, 36% 70%, 42% 20%, 20% 10%);
+}
+@keyframes town-piece-idle { to { transform: translateZ(3px) rotateZ(45deg) rotateX(-60deg) translateY(-4px); } }
+.town-player--walking .town-piece { animation-duration: 160ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .town-player { transition: none; }
+  .town-piece, .town-beacon__diamond { animation: none; }
+  .town-gate::before, .town-gate::after { transition: none; }
+}
+
+.town-pool--corner { left: calc(var(--tile) * -1.2); top: calc(100% - var(--tile) * .8); width: calc(var(--tile) * 2); height: calc(var(--tile) * 2); background: radial-gradient(circle at 60% 40%, color-mix(in srgb, var(--ui-gold) 34%, transparent), transparent 65%); }
+
+/* Entering a building: the camera pushes in on the player at the door and the scene fades to black. */
+.town-camera { position: absolute; inset: 0; transition: transform 600ms cubic-bezier(.55, 0, .8, .25); }
+.town-camera--entering { transform: scale(2.6); }
+.town-fade {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 600ms cubic-bezier(.6, 0, .9, .4);
+}
+.town-fade--on { opacity: 1; }
+
+/* Neon punk finish: gold roof edges, steel cornices, a wet sheen on the plaza. */
+.town-building .town-box:not(.town-box--plant, .town-box--mast) > .town-box__top { box-shadow: inset 0 0 0 2px var(--ui-gold-border); }
+.town-building:is(:hover, :focus-visible):not(:disabled) .town-box:not(.town-box--plant, .town-box--mast) > .town-box__top { box-shadow: inset 0 0 0 2px var(--ui-gold); }
+.town-building:disabled .town-box > .town-box__top { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ui-silver) 40%, transparent); }
+.town-box--cornice > :is(.town-box__south, .town-box__west) {
+  background:
+    linear-gradient(var(--steel-hi) 0 2px, var(--wall) 2px 6px, color-mix(in srgb, var(--ui-silver) 25%, var(--wall)) 6px 9px, transparent 9px),
+    linear-gradient(transparent 72%, color-mix(in srgb, var(--ui-gold) 10%, transparent)),
+    var(--wall);
+}
+.town-box--plaza .town-box__top::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, transparent 35%, #ffffff0a 46%, transparent 58%);
+  pointer-events: none;
+}

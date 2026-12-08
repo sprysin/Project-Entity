@@ -139,10 +139,9 @@ export default function Multiplayer({ onBack }: { onBack: () => void }) {
     if (room?.duel && seat !== undefined && !room.continued) {
         const duel = room.duel;
         const duelId = duel.game.duelId;
-        content = <GameView key={duelId} remote={{ seat, opponentImage: online.opponentImage, view: duel, blocked, send }} onQuit={leave}
+        content = <GameView key={duelId} remote={{ seat, opponentImage: online.opponentImage, opponentLevel, view: duel, blocked, send }} onQuit={leave}
             introTitle={room.mode === 'standard' ? 'Standard Duel' : undefined}
             onlineIntro={{
-                opponentLevel: opponent?.level,
                 play: !!duelId && introducedDuel.current !== duelId && duel.game.openingCoin?.stage === 'flipping',
                 onStart: () => { introducedDuel.current = duelId; },
             }}
@@ -230,7 +229,7 @@ export default function Multiplayer({ onBack }: { onBack: () => void }) {
             onBack={entering ? online.cancel : back} backLabel={backLabel} alert={notice || internet.error}
             panels={<>
 
-                <DuelSetupPanel player icon={<ProfileAvatar image={profileImage} />}
+                <DuelSetupPanel framedIcon icon={<ProfileAvatar image={profileImage} />}
                     level={level} title={name}>
                     {standard ? <>
                         {library.map(deck => <React.Fragment key={deck.id}><DuelDeckChoice name={deck.name} detail={`${deckSize(deck)} cards`}

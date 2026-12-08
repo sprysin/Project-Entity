@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent as Re
 import { cardRegistry } from '../../cards/CardRegistry';
 import { rarityColor } from '../../cards/rarity';
 import { createGame } from '../../game/engine';
+import gameIcon from '../../../assets/app-icon.svg';
+import { useOpeningCoinSound } from '../../hooks/useOpeningCoinSound';
 import { Attribute, CARD_RARITIES, type Card, type GameState } from '../../types';
 import { CardDetail, cardFrameClass } from '../cards/CardDetail';
 import { CardPreview } from '../cards/CardPreview';
@@ -126,7 +128,8 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [multi, setMulti] = useState<number[]>([]);
   const [peeking, setPeeking] = useState(false);
-  const [coinFlipping, setCoinFlipping] = useState(true);
+  const [coinPreview, setCoinPreview] = useState<GameState['openingCoin']>();
+  useOpeningCoinSound(preview === 'coin' ? coinPreview?.stage : undefined);
   const [text, setText] = useState('Sample player');
   const [volume, setVolume] = useState(65);
   const [enabled, setEnabled] = useState(true);
@@ -139,8 +142,9 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
 
   useEffect(() => {
     if (preview !== 'coin') return;
-    setCoinFlipping(true);
-    const timer = window.setTimeout(() => setCoinFlipping(false), 2400);
+    const timer = window.setTimeout(() => {
+      setCoinPreview(current => current && { ...current, stage: 'choosing' });
+    }, 2400);
     return () => window.clearTimeout(timer);
   }, [preview]);
 
@@ -330,7 +334,15 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
             <GuideSection title="Modals" active={activeSection === 'Modals'} description="Open a real component at full size. Confirmations only close the example; Escape returns to the guide.">
               <div className="style-guide__modal-grid">{modalExamples.map(example => <div key={example.id}>
                 <div><h3>{example.title}</h3><p>{example.detail}</p><code>{example.source}</code></div>
-                <button className="deck-secondary" aria-label={`Preview ${example.title.toLowerCase()}`} onClick={() => { setSelected(null); setMulti([]); setPeeking(false); setPreview(example.id); }}>Preview <i className="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" /></button>
+                <button className="deck-secondary" aria-label={`Preview ${example.title.toLowerCase()}`} onClick={() => {
+                  setSelected(null);
+                  setMulti([]);
+                  setPeeking(false);
+                  if (example.id === 'coin') {
+                    setCoinPreview(current => ({ winnerIndex: current?.winnerIndex === 0 ? 1 : 0, stage: 'flipping' }));
+                  }
+                  setPreview(example.id);
+                }}>Preview <i className="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" /></button>
               </div>)}</div>
               <p className="style-guide__source">The filter dialog is under Controls. Card inspection is under Cards. Selection variants share the same prompt shell.</p>
             </GuideSection>
@@ -377,7 +389,9 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
     </main>
     {inspected && <CardPreview card={inspected} onClose={() => setInspected(null)} legacyLayout={legacyCards} artworkUrl={artwork[inspected.id]} />}
     {preview && <div ref={previewHost} className="style-guide__preview duel-screen font-mono" onKeyDown={handlePreviewKeyDown}>
-      {preview === 'coin' && <OpeningCoin gameState={{ ...sampleGame, openingCoin: { winnerIndex: 0, stage: coinFlipping ? 'flipping' : 'choosing' } }} opponentMode="self" onChoose={order => finish(`Coin flip preview completed. Chose to go ${order}.`)} />}
+      {preview === 'coin' && <OpeningCoin gameState={{ ...sampleGame, openingCoin: coinPreview }} opponentMode="self"
+        profiles={[{ image: gameIcon, level: 0 }, { image: gameIcon, level: 0 }]}
+        onChoose={order => finish(`Coin flip preview completed. Chose to go ${order}.`)} />}
       {preview.startsWith('draft-') && <DraftMatchResult score={preview === 'draft-defeat' ? [0, 2] : preview === 'draft-draw' ? [2, 2] : [2, 1]} games={preview === 'draft-defeat' ? 2 : 3} username="Sample player" profileImage={null} onContinue={close} />}
       {(reportExamples.some(example => example.id === preview) || ['victory', 'defeat', 'draw'].includes(preview)) && <WinnerModal gameState={sampleResult(preview)} isDefeat={preview.includes('defeat')} onQuit={() => finish('Result preview completed. Account XP was not changed.')}>
         <DuelReport report={getDuelReport(sampleResult(preview), 0)} beforeXp={280} />

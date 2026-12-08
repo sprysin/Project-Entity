@@ -2,6 +2,7 @@ import { Dispatch, SetStateAction, useEffect, useRef } from 'react';
 import { GameState, Phase } from '../types';
 import type { useAnimations } from './useAnimations';
 import { useManagedTimeout } from './useManagedTimeout';
+import { useOpeningCoinSound } from './useOpeningCoinSound';
 import { applySystemCommand } from '../game/engine';
 import { launchStep } from '../game/phases';
 import { playSound } from '../audio';
@@ -19,6 +20,7 @@ export const useGameAnimationEffects = (
     remote = false
 ) => {
     const schedule = useManagedTimeout();
+    useOpeningCoinSound(gameState?.openingCoin?.stage, gameState?.duelId);
     const previousTurn = useRef<number | null>(null);
     const soundedAttack = useRef<GameState['deferredAction']>();
     const previousDamageCount = useRef(0);
@@ -42,13 +44,11 @@ export const useGameAnimationEffects = (
     }, [gameState?.duelId, gameState?.targetEvents, schedule]);
 
     useEffect(() => {
-        const coin = gameState?.openingCoin;
-        if (!coin) return;
-        // Match the button highlight keyframes in GameView.css (2.8 seconds).
+        if (gameState?.openingCoin?.stage !== 'choosing' || !gameState.openingCoin.aiOrder) return;
+        // Match the button highlight keyframes in OpeningCoin.css.
         const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        const delays = coin.stage === 'flipping' ? [0]
-            : !coin.aiOrder ? [] : reducedMotion ? [0] : [0, 224, 504, 840, 1316, 1960, 2800];
-        const timers = delays.map(delay => setTimeout(() => playSound(coin.stage === 'flipping' ? 'draw-tick' : 'toggle'), delay));
+        const delays = reducedMotion ? [0] : [0, 224, 504, 840, 1316, 1960, 2800];
+        const timers = delays.map(delay => setTimeout(() => playSound('toggle'), delay));
         return () => timers.forEach(clearTimeout);
     }, [gameState?.openingCoin?.stage, gameState?.openingCoin?.aiOrder]);
 

@@ -200,13 +200,9 @@
 :is(.pack-reveal, .shop-result):is([data-rarity-tier="0"], [data-rarity-tier="1"]) .card-scale-face::before { box-shadow: none; }
 :is(.pack-reveal, .shop-result)[data-rarity-tier="0"] .card-scale-face::before { inset: -2px; }
 :is(.pack-reveal, .shop-result):is([data-rarity-tier="3"], [data-rarity-tier="4"]) .card-scale-face::before {
-  background-image: linear-gradient(115deg, transparent 28%, #ffffffa0 42%, #ffffff 50%, #ffffffa0 58%, transparent 72%);
+  background-image: var(--rarity-shimmer-image);
   background-size: 300% 300%;
   animation: rarity-shimmer 4s ease-in-out infinite;
-}
-@keyframes rarity-shimmer {
-  0%, 100% { background-position: 100% 100%; }
-  50% { background-position: 0% 0%; }
 }
 @property --rarity-ray-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 :is(.pack-reveal, .shop-result):is([data-rarity-tier="3"], [data-rarity-tier="4"]) .card-scale-face::after {

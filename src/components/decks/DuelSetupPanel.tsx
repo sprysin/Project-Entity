@@ -33,9 +33,9 @@ export function DuelSetupScreen({ section, title, accent, headingRef, backLabel,
   </main>;
 }
 
-export function DuelSetupPanel({ icon, player, label, level, title, children }: {
+export function DuelSetupPanel({ icon, framedIcon, label, level, title, children }: {
   icon: ReactNode;
-  player?: boolean;
+  framedIcon?: boolean;
   label?: string;
   level?: number;
   title: string;
@@ -44,7 +44,7 @@ export function DuelSetupPanel({ icon, player, label, level, title, children }: 
   const heading = useId();
   return <section className="training-deck" aria-labelledby={heading}>
     <div className="training-deck__header">
-      <span className={player ? 'training-deck__side-icon training-deck__side-icon--player' : 'training-deck__side-icon'}>{icon}</span>
+      <span className={framedIcon ? 'training-deck__side-icon training-deck__side-icon--framed' : 'training-deck__side-icon'}>{icon}</span>
       <div>
         {level !== undefined ? <small>Level {level.toLocaleString()}</small> : label && <small>{label}</small>}
         <h2 id={heading}>{title}</h2>

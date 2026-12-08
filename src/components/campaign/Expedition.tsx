@@ -17,6 +17,7 @@ import type { GameState } from '../../types';
 import { CardDetail } from '../cards/CardDetail';
 import { CardPreview } from '../cards/CardPreview';
 import ProfileAvatar from '../common/ProfileAvatar';
+import Glint from '../common/Glint';
 import DeckCreator from '../decks/DeckCreator';
 import { DeckViewModal } from '../game/CollectionModals';
 import DuelIntro from '../game/DuelIntro';
@@ -104,7 +105,7 @@ function FloorResults({ floor, lp, cards, duels, rolls, glint, onContinue }: {
             <div className="expedition-result__board">
                 <section className="expedition-result__hero" aria-label="Glint earned">
                     <span>Glint earned</span>
-                    <strong>{glint}</strong>
+                    <strong><Glint amount={glint} /></strong>
                 </section>
                 <dl className="expedition-result__stats">
                     {stats.map(({ label, value, lpChange }, index) => <div key={label} style={{ '--i': index } as CSSProperties}>
@@ -510,7 +511,7 @@ export default function Expedition({ expedition, deck, saved, onFinish, onSaveAn
 
     if (run.dueling && run.duelDeck) return <div className="draft-game">
         <GameView key={`${run.depth}-${move.position}`} opponentMode="ai" opponentName={opponentName} devOpponentDamage
-            initialDecks={[run.deck, run.duelDeck]} startingLp={run.lp} getRewards={getDuelRewards} onComplete={finishDuel} onQuit={() => finish('failed')}
+            initialDecks={[run.deck, run.duelDeck]} startingLp={[run.lp, 400]} getRewards={getDuelRewards} onComplete={finishDuel} onQuit={() => finish('failed')}
             quitMessage="Quitting fails this Expedition. Its unsecured cards and Glint will be lost." />
     </div>;
 
@@ -556,7 +557,7 @@ export default function Expedition({ expedition, deck, saved, onFinish, onSaveAn
                             <i style={{ width: `${move.known.size * 100 / spaces.length}%` }} />
                         </div>
                     </div>
-                    <p className="expedition__glint">{wallet.toLocaleString()} <span>Glint</span></p>
+                    <p className="expedition__glint"><Glint amount={wallet} /></p>
                     <button type="button" className="expedition__floors-button" data-sound="select-small"
                         disabled={!!popup} onClick={() => setJourneyOpen(true)}>Floors</button>
                 </header>
@@ -680,7 +681,7 @@ export default function Expedition({ expedition, deck, saved, onFinish, onSaveAn
                                 TRADER_ITEMS[item].price, run.sold.has(item) || (item === 'extraction' && !run.found.length), () => void buyItem(item), TRADER_ITEMS[item].label))}
                         </ul>
                         <div className="expedition__trader-wallet">
-                            <strong>{wallet.toLocaleString()} Glint</strong>
+                            <strong><Glint amount={wallet} /></strong>
                             <button type="button" className="deck-primary expedition__trader-leave" data-sound="select"
                                 disabled={leavingEvent} onClick={leaveEvent}>Continue</button>
                         </div>
@@ -747,7 +748,7 @@ export default function Expedition({ expedition, deck, saved, onFinish, onSaveAn
                         </header>
                         <div className="expedition__exfil-actions">
                             <div className="expedition__exfil-choice">
-                                <dl id="expedition-exfil-glint"><dt>Glint</dt><dd>{wallet.toLocaleString()}</dd></dl>
+                                <dl id="expedition-exfil-glint"><dt>Glint</dt><dd><Glint amount={wallet} /></dd></dl>
                                 <button type="button" className="deck-primary" data-sound="select"
                                     aria-describedby="expedition-exfil-glint expedition-exfil-cards-title expedition-exfil-leave-stakes"
                                     onClick={() => finish('extracted')}>Exfil</button>
@@ -803,13 +804,13 @@ export default function Expedition({ expedition, deck, saved, onFinish, onSaveAn
                         <h2 id="expedition-title">{TRADER_ITEMS.extraction.label}</h2>
                         <div className="shop-results__grid expedition__cards">{uniqueFound.map(id => cardButton(id, id,
                             <button type="button" className="deck-primary" data-sound="select" disabled={run.extracted || wallet < TRADER_ITEMS.extraction.price || !extractable(id)}
-                                onClick={() => void extract(id)}>{TRADER_ITEMS.extraction.price} Glint</button>))}</div>
+                                onClick={() => void extract(id)}><Glint amount={TRADER_ITEMS.extraction.price} /></button>))}</div>
                         <div className="expedition__actions"><button type="button" className="deck-secondary" onClick={() => setRun(state => ({ ...state, popup: 'T' }))}>Back</button></div>
                         {error && <p className="settings-error" role="alert">{error}</p>}
                     </>}
                     {popup === 'reward' && run.reward && <>
                         <h2 id="expedition-title">{run.reward.glint || !run.reward.cards.length
-                            ? `+${run.reward.glint.toLocaleString()} Glint` : cardRegistry.getCard(run.reward.cards[0])!.name}</h2>
+                            ? <>+<Glint amount={run.reward.glint} /></> : cardRegistry.getCard(run.reward.cards[0])!.name}</h2>
                         <div className="shop-results__grid expedition__cards">{run.reward.cards.map((id, index) => cardButton(id, `reward-${index}`))}</div>
                         <div className="expedition__actions"><button type="button" className="deck-primary" data-sound="select"
                             onClick={() => setRun(state => ({ ...state, popup: '' }))}>Continue</button></div>

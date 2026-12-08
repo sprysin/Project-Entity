@@ -84,15 +84,22 @@ body {
   --ui-silver: #85888a;
   --ui-text: #e4e1da;
   --ui-panel: #111111;
+  --duel-profile-surface: #0d0e10;
   --card-condition-color: #d94571;
   --ui-gold-highlight: color-mix(in srgb, var(--ui-gold) 60%, var(--ui-text));
   --ui-gold-border: color-mix(in srgb, var(--ui-gold) 70%, var(--ui-background));
   --ui-gold-fill: color-mix(in srgb, var(--ui-gold) 45%, var(--ui-background));
+  --rarity-shimmer-image: linear-gradient(115deg, transparent 28%, #ffffffa0 42%, #ffffff 50%, #ffffffa0 58%, transparent 72%);
   --font-card-text: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --increased-stat-color: #52caff;
   --scrollbar-track: var(--ui-background);
   --scrollbar-thumb: var(--ui-silver);
   --scrollbar-thumb-hover: var(--ui-gold);
+}
+
+@keyframes rarity-shimmer {
+  0%, 100% { background-position: 100% 100%; }
+  50% { background-position: 0% 0%; }
 }
 
 * {

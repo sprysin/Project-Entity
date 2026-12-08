@@ -1237,7 +1237,6 @@ button.expedition__ware-item:focus-visible { outline: 2px solid var(--ui-gold-hi
     letter-spacing: .04em;
 }
 .expedition__glint { font-variant-numeric: tabular-nums; }
-.expedition__glint span { color: #fff; }
 .expedition__floors-button {
     min-height: 36px;
     padding: 0 26px 0 18px;

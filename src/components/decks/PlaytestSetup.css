@@ -15,10 +15,9 @@
 .training-deck { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid color-mix(in srgb, var(--ui-gold) 61.96%, transparent); background: #090b0ede; box-shadow: inset 0 1px color-mix(in srgb, var(--ui-gold) 23.92%, transparent), 0 20px 50px #0004; }
 .training-deck__header { display: flex; align-items: center; gap: 20px; min-height: 112px; padding: 20px 25px; background-color: #090909; background-image: linear-gradient(90deg, #090909c9, #151921d9), linear-gradient(45deg, #191919 25%, transparent 25%, transparent 75%, #191919 75%), linear-gradient(45deg, #191919 25%, transparent 25%, transparent 75%, #191919 75%); background-position: center, 0 0, 8px 8px; background-size: auto, 16px 16px, 16px 16px; border-bottom: 1px solid #a8b5c240; }
 .training-deck__side-icon { display: grid; flex: 0 0 68px; width: 68px; height: 68px; place-items: center; color: #ddae58; }
-.training-deck__side-icon--player { border: 2px solid var(--ui-gold); background: #11151b; }
-.training-deck__side-icon--player img { width: 100%; height: 100%; object-fit: cover; }
+.training-deck__side-icon--framed { border: 2px solid var(--ui-gold); background: #11151b; }
+.training-deck__side-icon--framed img { width: 100%; height: 100%; object-fit: cover; }
 .training-deck__side-icon i { font-size: 38px; }
-.training-deck__side-icon svg { width: 60px; height: 60px; }
 .training-deck__header div { flex: 1; min-width: 0; }
 .training-deck__header small { color: #f2c876; font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
 .training-deck__header h2 { overflow: hidden; margin-top: 5px; color: #fff; font-size: 25px; white-space: nowrap; text-overflow: ellipsis; }

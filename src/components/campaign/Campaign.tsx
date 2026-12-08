@@ -12,9 +12,10 @@ import { CardPreview } from '../cards/CardPreview';
 import CardDatabase from '../catalog/CardDatabase';
 import BackToHubButton from '../common/BackToHubButton';
 import PageBrand from '../common/PageBrand';
+import Glint from '../common/Glint';
 import DeckCreator from '../decks/DeckCreator';
 import Shop from '../shop/Shop';
-import pinFrames from '../../assets/expedition-player-pin.png';
+import CampaignTown, { TownSkyline, type TownStop } from './CampaignTown';
 import Expedition, { type ExpeditionResult } from './Expedition';
 import '../shop/Shop.css';
 import '../game/DuelIntro.css';
@@ -59,9 +60,6 @@ export default function Campaign({ onBack, onHome }: { onBack: () => void; onHom
   const [inspected, setInspected] = useState<CardDefinition | null>(null);
   const [error, setError] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
-  const [player, setPlayer] = useState({ x: 50, walking: false });
-  const walkTimer = useRef(0);
-  useEffect(() => () => window.clearTimeout(walkTimer.current), []);
   const refresh = () => setCampaign(getCampaign());
   const owned = draftPool(campaign.collection, []);
   const playable = isDeckPlayable(campaign.deck);
@@ -101,36 +99,27 @@ export default function Campaign({ onBack, onHome }: { onBack: () => void; onHom
     draft={{ deck: campaign.deck, pool: owned, campaign: true, onDone: deck => void saveDeck(deck) }} />;
   if (view === 'collection') return <CardDatabase onBack={() => setView('hub')} owned={owned} />;
 
-  // Buildings sit along one street, Expeditions at the centre; x is the door's position as a percentage of the scene.
-  const buildings = [
-    { id: 'merchant', label: 'MERCHANT', detail: `${PACK_PRICE} GLINT / PACK`, x: 14, open: () => setView('merchant') },
-    { id: 'deck', label: 'DECK', detail: `${deckSize(campaign.deck)} CARDS`, x: 32, open: () => setView('deck') },
-    { id: 'expeditions', label: 'EXPEDITIONS', detail: `${EXPEDITIONS.length} AVAILABLE`, x: 50, open: () => setView('expeditions') },
-    { id: 'collection', label: 'COLLECTION', detail: `${Object.keys(owned).length} CARDS OWNED`, x: 68, open: () => setView('collection') },
-    { id: 'entities', label: 'ENTITIES', detail: '', x: 87, open: undefined },
+  const stops: TownStop[] = [
+    { id: 'merchant', label: 'MERCHANT', detail: <><Glint amount={PACK_PRICE} /> / PACK</>, open: () => setView('merchant') },
+    { id: 'deck', label: 'DECKS', detail: `${deckSize(campaign.deck)} CARDS`, open: () => setView('deck') },
+    { id: 'expeditions', label: 'EXPEDITIONS', detail: `${EXPEDITIONS.length} AVAILABLE`, open: () => setView('expeditions') },
+    { id: 'collection', label: 'COLLECTION', detail: `${Object.keys(owned).length} CARDS OWNED`, open: () => setView('collection') },
+    { id: 'entities', label: 'ENTITIES', detail: '' },
   ];
-  /** The player walks to the door first, so the hub reads as a place rather than a menu. */
-  function visit(building: (typeof buildings)[number]) {
-    if (!building.open || player.walking) return;
-    const open = () => { setPlayer({ x: building.x, walking: false }); building.open!(); };
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { open(); return; }
-    setPlayer({ x: building.x, walking: true });
-    walkTimer.current = window.setTimeout(open, 620);
-  }
   const results = result ? result.cards.map((id, index) => ({ card: cardRegistry.getCard(id)!, index }))
     .sort((a, b) => CARD_RARITY_TIERS[b.card.rarity] - CARD_RARITY_TIERS[a.card.rarity] || a.card.name.localeCompare(b.card.name)) : [];
   const choosingExpedition = !result && view === 'expeditions';
+  const inTown = !result && view === 'hub';
 
   return <main className={`entity-page shop campaign${choosingExpedition ? ' campaign--expeditions' : ''}`}>
-    <header className="entity-topbar"><PageBrand section="SINGLEPLAYER / CAMPAIGN" />
-      <BackToHubButton onClick={view === 'hub' && !result ? onBack : () => { setView('hub'); setResult(null); }}
-        disabled={!!result && !result.saved} label={view === 'hub' && !result ? undefined : 'Back to campaign'} />
-    </header>
-    <div className={`shop-body${!result && view === 'hub' ? ' campaign-body' : ''}`}>
+    {!inTown && <header className="entity-topbar"><PageBrand section="SINGLEPLAYER / CAMPAIGN" />
+      <BackToHubButton onClick={() => { setView('hub'); setResult(null); }} disabled={!!result && !result.saved} label="Back to campaign" />
+    </header>}
+    <div className={`shop-body${inTown ? ' campaign-body' : ''}`}>
       {result ? <section className="shop-results" aria-label="Expedition results">
         <div className="shop-results__heading">
           <div className="shop-results__title"><h1 className="entity-title" ref={heading} tabIndex={-1}>{outcomeTitles[result.outcome]}</h1>
-            <span>{result.cards.length} CARDS · {result.glint.toLocaleString()} GLINT</span></div>
+            <span>{result.cards.length} CARDS · <Glint amount={result.glint} /></span></div>
           {result.saved ? <button className="shop-button entity-primary" data-sound="select" onClick={() => setResult(null)}>CONTINUE</button>
             : <button className="shop-button entity-primary" data-sound="select" onClick={() => void secure(result)}>RETRY</button>}
         </div>
@@ -141,26 +130,15 @@ export default function Campaign({ onBack, onHome }: { onBack: () => void; onHom
         </button>)}</div>
       </section> : view === 'hub' ? <section className="campaign-town" aria-labelledby="campaign-title">
         <h1 id="campaign-title" className="sr-only" ref={heading} tabIndex={-1}>CAMPAIGN</h1>
-        <div className="campaign-town__skyline" aria-hidden="true" />
-        <div className="campaign-town__street" aria-hidden="true"><span /></div>
-        <div className="shop-clock campaign-town__glint"><small>GLINT</small><strong> {campaign.glint.toLocaleString()}</strong></div>
+        <TownSkyline />
+        <div className="campaign-town__hud"><BackToHubButton onClick={onBack} />
+          <p className="campaign-town__glint"><strong><Glint amount={campaign.glint} /></strong></p></div>
         {error && <p className="settings-error campaign-town__error" role="alert">{error}</p>}
-        <nav className="campaign-town__district" aria-label="Campaign">
-          {buildings.map(building => <button key={building.id} type="button" data-sound="select"
-            className={`campaign-building campaign-building--${building.id}`} style={{ '--x': `${building.x}%` } as React.CSSProperties}
-            disabled={!building.open} aria-disabled={player.walking || undefined} onClick={() => visit(building)}>
-            <span className="campaign-building__sign">{building.label}</span>
-            {building.detail && <span className="campaign-building__detail">{building.detail}</span>}
-            <span className="campaign-building__body" aria-hidden="true"><span className="campaign-building__door" /></span>
-          </button>)}
-        </nav>
-        <span className="expedition__marker campaign-town__player" aria-hidden="true" style={{ left: `${player.x}%` }}>
-          <span className="expedition__pin-hover"><img className="expedition__pin-frames" src={pinFrames} alt="" draggable={false} /></span>
-        </span>
+        <nav className="campaign-town__district" aria-label="Campaign"><CampaignTown stops={stops} /></nav>
       </section> : <section className="campaign-expeditions" aria-labelledby="campaign-expeditions-title">
         <div className="shop-heading entity-section-heading">
           <h1 id="campaign-expeditions-title" className="entity-title" ref={heading} tabIndex={-1}>EXPEDITIONS</h1>
-          <div className="shop-clock"><small>GLINT</small><strong> {campaign.glint.toLocaleString()}</strong></div>
+          <div className="shop-clock"><strong><Glint amount={campaign.glint} /></strong></div>
         </div>
         {error && <p className="settings-error" role="alert">{error}</p>}
         {!playable && <p className="shop-notice" role="status">Your campaign deck needs 40–60 cards.</p>}
