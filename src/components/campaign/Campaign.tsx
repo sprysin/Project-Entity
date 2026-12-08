@@ -59,7 +59,7 @@ export default function Campaign({ onBack, onHome }: { onBack: () => void; onHom
   const [inspected, setInspected] = useState<CardDefinition | null>(null);
   const [error, setError] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
-  const [player, setPlayer] = useState({ x: 42, walking: false });
+  const [player, setPlayer] = useState({ x: 50, walking: false });
   const walkTimer = useRef(0);
   useEffect(() => () => window.clearTimeout(walkTimer.current), []);
   const refresh = () => setCampaign(getCampaign());
@@ -101,12 +101,12 @@ export default function Campaign({ onBack, onHome }: { onBack: () => void; onHom
     draft={{ deck: campaign.deck, pool: owned, campaign: true, onDone: deck => void saveDeck(deck) }} />;
   if (view === 'collection') return <CardDatabase onBack={() => setView('hub')} owned={owned} />;
 
-  // Buildings sit along one street; x is the door's position as a percentage of the scene.
+  // Buildings sit along one street, Expeditions at the centre; x is the door's position as a percentage of the scene.
   const buildings = [
-    { id: 'expeditions', label: 'EXPEDITIONS', detail: `${EXPEDITIONS.length} AVAILABLE`, x: 13, open: () => setView('expeditions') },
-    { id: 'merchant', label: 'MERCHANT', detail: `${PACK_PRICE} GLINT / PACK`, x: 32, open: () => setView('merchant') },
-    { id: 'deck', label: 'DECK', detail: `${deckSize(campaign.deck)} CARDS`, x: 51, open: () => setView('deck') },
-    { id: 'collection', label: 'COLLECTION', detail: `${Object.keys(owned).length} CARDS OWNED`, x: 69, open: () => setView('collection') },
+    { id: 'merchant', label: 'MERCHANT', detail: `${PACK_PRICE} GLINT / PACK`, x: 14, open: () => setView('merchant') },
+    { id: 'deck', label: 'DECK', detail: `${deckSize(campaign.deck)} CARDS`, x: 32, open: () => setView('deck') },
+    { id: 'expeditions', label: 'EXPEDITIONS', detail: `${EXPEDITIONS.length} AVAILABLE`, x: 50, open: () => setView('expeditions') },
+    { id: 'collection', label: 'COLLECTION', detail: `${Object.keys(owned).length} CARDS OWNED`, x: 68, open: () => setView('collection') },
     { id: 'entities', label: 'ENTITIES', detail: '', x: 87, open: undefined },
   ];
   /** The player walks to the door first, so the hub reads as a place rather than a menu. */
@@ -150,8 +150,8 @@ export default function Campaign({ onBack, onHome }: { onBack: () => void; onHom
             className={`campaign-building campaign-building--${building.id}`} style={{ '--x': `${building.x}%` } as React.CSSProperties}
             disabled={!building.open} aria-disabled={player.walking || undefined} onClick={() => visit(building)}>
             <span className="campaign-building__sign">{building.label}</span>
-            <span className="campaign-building__body" aria-hidden="true"><span className="campaign-building__door" /></span>
             {building.detail && <span className="campaign-building__detail">{building.detail}</span>}
+            <span className="campaign-building__body" aria-hidden="true"><span className="campaign-building__door" /></span>
           </button>)}
         </nav>
         <span className="expedition__marker campaign-town__player" aria-hidden="true" style={{ left: `${player.x}%` }}>
