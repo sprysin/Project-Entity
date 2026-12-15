@@ -1,0 +1,11 @@
+.expedition__dialog {
+    margin: auto;
+    width: min(420px, 92vw);
+    padding: 28px;
+    border: 1px solid var(--ui-gold-border);
+    color: var(--ui-text);
+    background: var(--ui-background);
+}
+.expedition__dialog::backdrop { background: #030609cc; }
+.expedition__dialog p { margin-top: 14px; line-height: 1.6; }
+.expedition__dialog .expedition__actions { margin-top: 24px; }

@@ -100,6 +100,16 @@ depends on the packaged application.
   could be added by editing only its card module, with focused tests only when the
   test maintenance policy warrants them.
 
+## Expedition
+
+- Keep run coordination, transitions, and focus restoration in
+  `src/components/campaign/expedition/Expedition.tsx`. Keep screen-specific
+  rendering and styles with the relevant component. Preserve stylesheet order
+  through `Expedition.css`.
+- Keep Expedition rules and event definitions in `src/game/expedition/`.
+  Use its existing public entry point for callers outside the feature.
+  Preserve saved runs when changing the run model.
+
 ## Working style
 
 - Keep searches and commands scoped; do not inspect generated dependency or build

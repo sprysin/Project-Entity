@@ -1,0 +1,17 @@
+@import './Layout.css';
+@import './JourneyMap.css';
+@import './Exfil.css';
+@import './Roll.css';
+@import './Die.css';
+@import './ExpeditionBoard.css';
+@import './Dialogs.css';
+@import './Encounters.css';
+@import './Trader.css';
+@import './Overlays.css';
+@import './ExpeditionHUD.css';
+@import './FloorResults.css';
+
+.expedition__dialog--cards { width: min(820px, 92vw); }
+.expedition__cards { max-height: 52vh; margin-top: 18px; overflow-y: auto; }
+.expedition__cards .shop-result { display: grid; gap: 10px; }
+.expedition__cards .shop-result__card { display: block; padding: 0; border: 0; background: none; cursor: pointer; }

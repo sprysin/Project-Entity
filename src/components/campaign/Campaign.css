@@ -12,6 +12,24 @@
   margin-top: clamp(20px, 3.4vw, 42px);
 }
 
+.campaign-expedition-deck {
+  display: block;
+  width: min(100%, 420px);
+  margin-top: 18px;
+  padding: 14px 18px;
+  border: 1px solid var(--ui-gold-border);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--ui-gold) 12%, transparent), transparent), var(--ui-panel);
+  box-shadow: inset 4px 0 var(--ui-gold);
+  color: var(--ui-text);
+  color-scheme: dark;
+  font: 700 14px/1.5 var(--current-header-font, Orbitron), sans-serif;
+  letter-spacing: .06em;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.campaign-expedition-deck option { background: var(--ui-panel); color: var(--ui-text); }
+.campaign-expedition-deck:hover { border-color: var(--ui-gold); }
+.campaign-expedition-deck:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 3px; }
 .campaign-destination {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
@@ -122,8 +140,6 @@
 @media (max-width: 480px) {
   .campaign--expeditions > .entity-topbar { flex-wrap: wrap; gap: 14px 20px; }
   .campaign-expeditions .entity-section-heading { gap: 12px; }
-  .campaign-expeditions .shop-clock { padding: 8px 12px; }
-  .campaign-expeditions .shop-clock strong { font-size: 20px; }
 }
 
 /* Hub: the plaza fills the whole page over a night sky and distant city (see CampaignTown.css). */
@@ -205,3 +221,4 @@
 .campaign-travel__bar { width: min(560px, 80vw); margin: 28px auto 0; }
 .campaign-travel__bar i { width: 100%; animation: campaign-travel-fill linear both; }
 @keyframes campaign-travel-fill { from { width: 0; } }
+.campaign-result-deck-actions { flex-wrap: wrap; }

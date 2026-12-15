@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { cardRegistry, type CardDefinition } from '../../cards/CardRegistry';
-import { deckSize, isDeckPlayable, type SavedDeck } from '../../decks';
+import { deckSize, isDeckInPool, isDeckPlayable, type SavedDeck } from '../../decks';
 import { setCloseReason } from '../../desktop/lifecycle';
-import { changeCampaign, finishExpedition, getCampaign, saveCampaignDeck } from '../../desktop/storage';
+import { changeCampaign, finishExpedition, getCampaign, saveCampaignDeckLibrary, saveExpeditionDeck } from '../../desktop/storage';
 import { draftPool } from '../../game/draftDuel';
 import { EXPEDITIONS, PACK_PRICE, parseSavedRun, type Expedition as ExpeditionData } from '../../game/expedition';
 import { rarityColor } from '../../shop/PackLogic';
@@ -16,7 +16,7 @@ import Glint from '../common/Glint';
 import DeckCreator from '../decks/DeckCreator';
 import Shop from '../shop/Shop';
 import CampaignTown, { TownSkyline, type TownStop } from './CampaignTown';
-import Expedition, { type ExpeditionResult } from './Expedition';
+import Expedition, { type ExpeditionResult } from './expedition/Expedition';
 import '../shop/Shop.css';
 import '../game/DuelIntro.css';
 import './Campaign.css';
@@ -57,51 +57,79 @@ export default function Campaign({ onBack, onHome }: { onBack: () => void; onHom
   const [travelling, setTravelling] = useState(false);
   const arrive = React.useCallback(() => setTravelling(false), []);
   const [result, setResult] = useState<ExpeditionResult & { saved: boolean } | null>(null);
+  const [selectedDeckId, setSelectedDeckId] = useState('');
+  const [saving, setSaving] = useState(false);
+  const saveInProgress = useRef(false);
   const [inspected, setInspected] = useState<CardDefinition | null>(null);
   const [error, setError] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const refresh = () => setCampaign(getCampaign());
   const owned = draftPool(campaign.collection, []);
-  const playable = isDeckPlayable(campaign.deck);
+  const selectedDeck = campaign.decks.find(deck => deck.id === selectedDeckId) ?? campaign.decks[0];
+  const canStart = (deck: SavedDeck) => isDeckPlayable(deck) && isDeckInPool(deck, owned);
+  const playable = selectedDeck && canStart(selectedDeck);
+  const expeditionDeck = saved?.startDeck ?? selectedDeck;
+  const startingDeck = campaign.decks.find(deck => deck.id === result?.deck?.id);
   useEffect(() => { heading.current?.focus(); }, [view, expedition, !!result]);
   useEffect(() => {
-    setCloseReason('campaign', result && !result.saved ? 'Your Expedition rewards have not been saved.' : null);
+    setCloseReason('campaign', result && !result.saved ? 'Your Expedition rewards have not been saved.'
+      : saving ? 'Your deck has unsaved changes.' : null);
     return () => setCloseReason('campaign', null);
-  }, [result]);
+  }, [result, saving]);
 
   async function secure(outcome: ExpeditionResult) {
+    if (saveInProgress.current) return;
+    saveInProgress.current = true;
+    setSaving(true);
+    setResult({ ...outcome, saved: false });
     setError('');
     try {
       await finishExpedition(outcome.glint, outcome.cards);
       setResult({ ...outcome, saved: true });
     } catch {
-      setResult({ ...outcome, saved: false });
       setError('Your rewards could not be saved. Please try again.');
+    } finally {
+      refresh();
+      saveInProgress.current = false;
+      setSaving(false);
     }
-    refresh();
   }
-  async function saveDeck(deck: SavedDeck) {
+  async function saveResultDeck(overwrite: boolean) {
+    if (!result?.saved || !result.deck || saveInProgress.current || (overwrite && !startingDeck)) return;
+    saveInProgress.current = true;
+    setSaving(true);
     setError('');
-    try { await saveCampaignDeck(deck); }
-    catch { setError('Your campaign deck could not be saved. Please try again.'); }
-    refresh();
-    setView('hub');
+    const deck = overwrite ? result.deck : { ...result.deck, id: crypto.randomUUID(), starter: false };
+    try {
+      await saveExpeditionDeck(deck, overwrite);
+      refresh();
+      setSelectedDeckId(deck.id);
+      setResult(null);
+    } catch {
+      setError('Your campaign deck could not be saved. Please try again.');
+    } finally {
+      saveInProgress.current = false;
+      setSaving(false);
+    }
   }
 
   if (expedition && travelling) return <ExpeditionTravel name={expedition.name} onArrive={arrive} />;
-  if (expedition) return <Expedition expedition={expedition} deck={campaign.deck} saved={saved}
+  if (expedition && expeditionDeck) return <Expedition expedition={expedition} deck={expeditionDeck} saved={saved}
     onFinish={outcome => { setExpedition(null); setSaved(null); setView('hub'); void secure(outcome); }} onSaveAndQuit={onHome} />;
   if (view === 'merchant') return <Shop onBack={() => setView('hub')} merchant={{
     glint: campaign.glint,
     buy: async (cost, cardIds) => { await changeCampaign(-cost, cardIds); refresh(); },
   }} />;
   if (view === 'deck') return <DeckCreator onBack={() => setView('hub')}
-    draft={{ deck: campaign.deck, pool: owned, campaign: true, onDone: deck => void saveDeck(deck) }} />;
+    campaignLibrary={{ decks: campaign.decks, pool: owned, save: async (decks: SavedDeck[]) => {
+      await saveCampaignDeckLibrary(decks);
+      refresh();
+    } }} />;
   if (view === 'collection') return <CardDatabase onBack={() => setView('hub')} owned={owned} />;
 
   const stops: TownStop[] = [
     { id: 'merchant', label: 'MERCHANT', detail: <><Glint amount={PACK_PRICE} /> / PACK</>, open: () => setView('merchant') },
-    { id: 'deck', label: 'DECKS', detail: `${deckSize(campaign.deck)} CARDS`, open: () => setView('deck') },
+    { id: 'deck', label: 'DECKS', detail: String(campaign.decks.length), open: () => setView('deck') },
     { id: 'expeditions', label: 'EXPEDITIONS', detail: `${EXPEDITIONS.length} AVAILABLE`, open: () => setView('expeditions') },
     { id: 'collection', label: 'COLLECTION', detail: `${Object.keys(owned).length} CARDS OWNED`, open: () => setView('collection') },
     { id: 'entities', label: 'ENTITIES', detail: '' },
@@ -113,17 +141,22 @@ export default function Campaign({ onBack, onHome }: { onBack: () => void; onHom
 
   return <main className={`entity-page shop campaign${choosingExpedition ? ' campaign--expeditions' : ''}`}>
     {!inTown && <header className="entity-topbar"><PageBrand section="SINGLEPLAYER / CAMPAIGN" />
-      <BackToHubButton onClick={() => { setView('hub'); setResult(null); }} disabled={!!result && !result.saved} label="Back to campaign" />
+      <BackToHubButton onClick={() => { setView('hub'); setResult(null); setError(''); }} disabled={saving || (!!result && !result.saved)} label="Back to campaign" />
     </header>}
     <div className={`shop-body${inTown ? ' campaign-body' : ''}`}>
       {result ? <section className="shop-results" aria-label="Expedition results">
         <div className="shop-results__heading">
           <div className="shop-results__title"><h1 className="entity-title" ref={heading} tabIndex={-1}>{outcomeTitles[result.outcome]}</h1>
             <span>{result.cards.length} CARDS · <Glint amount={result.glint} /></span></div>
-          {result.saved ? <button className="shop-button entity-primary" data-sound="select" onClick={() => setResult(null)}>CONTINUE</button>
-            : <button className="shop-button entity-primary" data-sound="select" onClick={() => void secure(result)}>RETRY</button>}
+          {result.saved ? <button className="shop-button entity-primary" data-sound="select" disabled={saving} onClick={() => { setResult(null); setError(''); }}>CONTINUE</button>
+            : <button className="shop-button entity-primary" data-sound="select" disabled={saving} onClick={() => void secure(result)}>RETRY</button>}
         </div>
         {error && <p className="settings-error" role="alert">{error}</p>}
+        {result.saved && result.outcome === 'complete' && <div className="deck-library-actions campaign-result-deck-actions">
+          <button className="deck-primary" data-sound="select" disabled={saving} onClick={() => void saveResultDeck(false)}>Save Current Expedition Deck as New</button>
+          {startingDeck && <button className="deck-secondary" data-sound="select" disabled={saving}
+            title={startingDeck.name} onClick={() => void saveResultDeck(true)}>Override Starting Expedition Deck</button>}
+        </div>}
         <div className="shop-results__grid">{results.map(({ card, index }) => <button key={index} className="shop-result" style={tone(rarityColor(card.rarity))}
           data-rarity-tier={CARD_RARITY_TIERS[card.rarity]} data-sound="select-small" aria-label={`Inspect ${card.name}, ${card.rarity}`} onClick={() => setInspected(card)}>
           <div className="shop-result__card"><CardDetail card={{ ...card, instanceId: `result-${index}`, ownerId: 'campaign' }} /></div><span>{card.rarity}</span>
@@ -138,9 +171,17 @@ export default function Campaign({ onBack, onHome }: { onBack: () => void; onHom
       </section> : <section className="campaign-expeditions" aria-labelledby="campaign-expeditions-title">
         <div className="shop-heading entity-section-heading">
           <h1 id="campaign-expeditions-title" className="entity-title" ref={heading} tabIndex={-1}>EXPEDITIONS</h1>
-          <div className="shop-clock"><strong><Glint amount={campaign.glint} /></strong></div>
         </div>
         {error && <p className="settings-error" role="alert">{error}</p>}
+        {selectedDeck && <select className="campaign-expedition-deck" aria-label="Deck name"
+          value={selectedDeck.id} onChange={event => setSelectedDeckId(event.target.value)}>
+          {campaign.decks.map(deck => {
+            const valid = canStart(deck);
+            return <option key={deck.id} value={deck.id}>
+              {deck.name} · {deckSize(deck)} cards{valid ? '' : ' · Invalid'}
+            </option>;
+          })}
+        </select>}
         {!playable && <p className="shop-notice" role="status">Your campaign deck needs 40–60 cards.</p>}
         <div className="campaign-expeditions__destinations">
           {EXPEDITIONS.map(entry => <button key={entry.id} type="button" className="entity-panel campaign-destination"

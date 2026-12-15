@@ -1,11 +1,12 @@
 import { BaseDirectory, exists, mkdir, readTextFile, rename, writeTextFile } from '@tauri-apps/plugin-fs';
-import { parseDeck, SavedDeck } from '../decks';
+import { isDeckInPool, parseDeck, SavedDeck } from '../decks';
 import { cardRegistry } from '../cards/CardRegistry';
 import { isReservePawn } from '../game/cardHelpers';
 import { ActivationPopupMode, GameState } from '../types';
 import { DuelStats, emptyDuelStats, getDuelReport } from '../game/duelReport';
 import starterDeck from '../data/starter-deck.json';
 import { parseSavedRun } from '../game/expedition';
+import { draftPool } from '../game/draftDuel';
 
 export interface AccountStatistics extends DuelStats {
   trackedSince: string;
@@ -37,12 +38,12 @@ export interface SaveData {
   account: { totalXp: number; lastDuelId: string | null; statistics: AccountStatistics };
   /** Campaign cards are earned separately from the free card pool. */
   /** `run` is a saved Expedition (see `serializeRun`); Campaign resumes it while present. */
-  campaign: { glint: number; collection: Pick<SavedDeck, 'cards' | 'reserve'>; deck: SavedDeck; run: unknown };
+  campaign: { glint: number; collection: Pick<SavedDeck, 'cards' | 'reserve'>; decks: SavedDeck[]; run: unknown };
   settings: { activationPopupMode: ActivationPopupMode; username: string; profileImage: string | null; volume: number; fannedOutPiles: boolean; artGlow: boolean };
 }
 function newCampaign(): SaveData['campaign'] {
   const deck = parseDeck({ ...starterDeck, id: 'campaign-deck' });
-  return { glint: 0, collection: { cards: deck.cards, reserve: deck.reserve ?? [] }, deck, run: null };
+  return { glint: 0, collection: { cards: deck.cards, reserve: deck.reserve ?? [] }, decks: [deck], run: null };
 }
 const empty = (): SaveData => ({ version: 1, decks: [], collection: { cards: [], reserve: [] }, account: { totalXp: 0, lastDuelId: null, statistics: emptyStatistics() }, campaign: newCampaign(), settings: { activationPopupMode: 'auto', username: 'Player 1', profileImage: null, volume: 80, fannedOutPiles: false, artGlow: true } });
 
@@ -60,7 +61,10 @@ function collectionFromDecks(decks: SavedDeck[]): SaveData['collection'] {
 
 // Version 0 used an unversioned deck array. Keep excess copies editable on migration.
 export function migrateSave(raw: unknown, onCardPoolChange?: () => void): SaveData {
-  const data = (Array.isArray(raw) ? { ...empty(), decks: raw, collection: undefined } : raw) as SaveData & { settings: { activationPopupsEnabled?: boolean } };
+  const data = (Array.isArray(raw) ? { ...empty(), decks: raw, collection: undefined } : raw) as SaveData & {
+    settings: { activationPopupsEnabled?: boolean };
+    campaign: { deck?: SavedDeck };
+  };
   if (!data || data.version !== 1 || !Array.isArray(data.decks) ||
       !data.settings || data.settings.activationPopupMode === undefined && typeof data.settings.activationPopupsEnabled !== 'boolean') throw new Error('Unsupported or damaged save file. Your existing file has been preserved.');
   const activationPopupMode = data.settings.activationPopupMode === undefined ? (data.settings.activationPopupsEnabled ? 'on' : 'off') : data.settings.activationPopupMode;
@@ -83,7 +87,7 @@ export function migrateSave(raw: unknown, onCardPoolChange?: () => void): SaveDa
   const account = data.account === undefined ? empty().account : data.account;
   if (!account || !Number.isSafeInteger(account.totalXp) || account.totalXp < 0 ||
       account.lastDuelId !== null && (typeof account.lastDuelId !== 'string' || !account.lastDuelId || account.lastDuelId.length > 128)) throw new Error('Invalid account progress in save file.');
-  const parseOwned = (deck: SavedDeck) => {
+  const parseOwned = (deck: SavedDeck | undefined) => {
     if (!deck || !Array.isArray(deck.cards)) throw new Error('Invalid card collection in save file.');
     const parsed = parseDeck(deck, false, !!onCardPoolChange);
     if (parsed.cards.length !== deck.cards.length || parsed.reserve?.length !== deck.reserve?.length) onCardPoolChange?.();
@@ -97,8 +101,12 @@ export function migrateSave(raw: unknown, onCardPoolChange?: () => void): SaveDa
   let campaign = newCampaign();
   if (data.campaign !== undefined) {
     if (!data.campaign || !Number.isSafeInteger(data.campaign.glint) || data.campaign.glint < 0) throw new Error('Invalid campaign progress in save file.');
+    const savedDecks = data.campaign.decks === undefined ? [data.campaign.deck] : data.campaign.decks;
+    if (!Array.isArray(savedDecks)) throw new Error('Invalid campaign deck library in save file.');
+    const campaignDecks = savedDecks.map(parseOwned);
+    if (new Set(campaignDecks.map(deck => deck.id)).size !== campaignDecks.length) throw new Error('Duplicate campaign deck IDs in save file.');
     campaign = {
-      glint: data.campaign.glint, collection: parsePool(data.campaign.collection), deck: parseOwned(data.campaign.deck),
+      glint: data.campaign.glint, collection: parsePool(data.campaign.collection), decks: campaignDecks,
       // A damaged run save is dropped rather than blocking the rest of the save.
       run: parseSavedRun(data.campaign.run) ? data.campaign.run : null,
     };
@@ -208,9 +216,24 @@ export const saveActivationPopupMode = (mode: ActivationPopupMode) => {
   const activationPopupMode = migrateSave({ ...current, settings: { ...current.settings, activationPopupMode: mode } }).settings.activationPopupMode;
   return update(previous => ({ ...previous, settings: { ...previous.settings, activationPopupMode } }));
 };
-export const saveCampaignDeck = (deck: SavedDeck) => {
+export const saveCampaignDeckLibrary = (decks: SavedDeck[]) => {
+  const snapshot = decks.map(deck => parseDeck(deck, false));
+  if (new Set(snapshot.map(deck => deck.id)).size !== snapshot.length) throw new Error('Duplicate campaign deck IDs.');
+  return update(previous => ({ ...previous, campaign: { ...previous.campaign, decks: snapshot } }));
+};
+export const saveExpeditionDeck = (deck: SavedDeck, overwrite: boolean) => {
   const parsed = parseDeck(deck);
-  return update(previous => ({ ...previous, campaign: { ...previous.campaign, deck: parsed } }));
+  return update(previous => {
+    const { campaign } = previous;
+    const target = campaign.decks.find(item => item.id === parsed.id);
+    if (overwrite !== Boolean(target) || !isDeckInPool(parsed, draftPool(campaign.collection, []))) {
+      throw new Error('Could not save the deck.');
+    }
+    const decks = overwrite
+      ? campaign.decks.map(item => item.id === parsed.id ? { ...parsed, name: item.name, starter: item.starter } : item)
+      : [parsed, ...campaign.decks];
+    return { ...previous, campaign: { ...campaign, decks } };
+  });
 };
 /** Adds or spends Glint and adds earned cards in one write; never allows a negative balance. */
 export const changeCampaign = (glint: number, cardIds: readonly string[] = []) => update(previous => withRewards(previous, glint, cardIds));

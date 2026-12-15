@@ -1,0 +1,138 @@
+.expedition__roll {
+    bottom: var(--exp-hud-inset);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: end;
+    column-gap: 16px;
+}
+.expedition__dock {
+    position: relative;
+    grid-column: 2;
+    display: grid;
+    justify-items: center;
+}
+/* Lit plinth under the roll button. */
+.expedition__dock::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: auto -36px -14px;
+    height: 46px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #f5c55b55, #c9922f1f 55%, transparent);
+    pointer-events: none;
+}
+.expedition__roll .expedition__roll-die {
+    gap: clamp(10px, 1.6cqi, 20px);
+    min-height: 70px;
+    padding: 10px clamp(18px, 3cqi, 38px) 10px clamp(12px, 2cqi, 22px);
+    clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+    font: 800 clamp(14px, 1.7cqi, 20px) var(--exp-font);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    box-shadow: inset 0 2px #fff6, inset 0 -4px #0004;
+}
+.expedition__roll .expedition__roll-die:enabled {
+    animation: expedition-roll-ready 1.6s ease-in-out infinite alternate;
+}
+@keyframes expedition-roll-ready { to { filter: brightness(1.12) drop-shadow(0 0 10px #f5c55b88); } }
+.expedition__debug {
+    grid-column: 3;
+    justify-self: end;
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 6px;
+    background: #0b0c0fcc;
+    opacity: .7;
+    transition: opacity .15s;
+}
+.expedition__debug:is(:hover, :focus-within) { opacity: 1; }
+.expedition__debug .deck-secondary {
+    padding: 4px 8px;
+    border-color: #54504a;
+    color: #d1c9b9;
+    background: #18191c;
+    min-height: 28px;
+    font-size: 12px;
+}
+.expedition__debug .deck-secondary:enabled:hover { border-color: var(--ui-gold); color: var(--ui-gold-highlight); }
+.expedition__roll-die:enabled { cursor: pointer; }
+.expedition__roll-die:enabled:active { transform: translateY(1px); }
+.expedition__roll .expedition__roll-die:disabled {
+    border-color: #74633d;
+    color: #d1c9b9;
+    background: #26221a;
+    box-shadow: none;
+}
+.expedition__roll-die:focus-visible, .expedition__debug :focus-visible {
+    outline: 2px solid var(--ui-gold-highlight);
+    outline-offset: 2px;
+}
+.expedition__lp {
+    position: absolute;
+    z-index: 7;
+    top: var(--exp-hud-inset);
+    right: var(--exp-hud-inset);
+    display: grid;
+    grid-template: 16px minmax(0, 1fr) / minmax(0, 1fr) var(--hud-avatar);
+    gap: 4px 6px;
+    width: clamp(220px, 24cqi, 300px);
+    height: var(--hud-avatar);
+    pointer-events: none;
+    filter: drop-shadow(0 6px 10px #000a);
+}
+.expedition__lp-delta {
+    position: absolute;
+    top: 100%;
+    right: calc(var(--hud-avatar) + 6px);
+    margin-top: 6px;
+    color: #ef4444;
+    font: 800 clamp(14px, 1.8cqi, 20px) var(--exp-font);
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px 0 #000;
+    animation: expedition-lp-delta 1.4s ease-out both;
+}
+.expedition__lp-delta[data-heal] { color: #22c55e; }
+@keyframes expedition-lp-delta {
+    from { opacity: 0; transform: translateY(-8px); }
+    15% { opacity: 1; transform: none; }
+    75% { opacity: 1; }
+    to { opacity: 0; transform: translateY(10px); }
+}
+.expedition__custom-roll { display: flex; align-items: stretch; gap: 6px; }
+.expedition__custom-roll .settings-text-input {
+    appearance: textfield;
+    width: 6ch;
+    min-height: 0;
+    padding: 6px 8px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+.expedition__custom-roll input::-webkit-inner-spin-button,
+.expedition__custom-roll input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+.expedition__custom-roll :disabled { opacity: .55; }
+.expedition__steps {
+    position: absolute;
+    left: calc(100% + 14px);
+    bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ui-gold-highlight);
+    font: 700 12px var(--exp-font);
+    text-transform: uppercase;
+    white-space: nowrap;
+    text-shadow: 0 2px 0 #000;
+}.expedition__steps strong {
+    font-size: clamp(20px, 3cqi, 30px);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    animation: expedition-step .2s ease-out;
+}
+@keyframes expedition-step { from { transform: translateY(-4px); opacity: .55; } }

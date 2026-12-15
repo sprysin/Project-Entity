@@ -1,0 +1,37 @@
+.expedition__deck-editor {
+    position: fixed;
+    z-index: 120;
+    inset: 0;
+    display: flex;
+    background: var(--ui-background);
+}
+.expedition__deck-editor > * { flex: 1; }
+.expedition__event-choices > strong { color: var(--ui-gold-highlight); }
+.expedition__safe-lp { color: var(--ui-text); font: 700 clamp(14px, 1.6cqi, 18px) var(--exp-font); }
+.expedition__safe-lp strong { color: var(--ui-gold-highlight); font-size: 1.6em; }
+.expedition__recover-glow {
+    position: absolute;
+    z-index: 8;
+    inset: 0;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 2px var(--ui-gold-highlight), inset 0 0 90px color-mix(in srgb, var(--ui-gold) 70%, transparent);
+    animation: expedition-recover-glow 1.4s ease-out both;
+}
+@keyframes expedition-recover-glow { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
+.expedition__safe-lp em { margin-left: 14px; color: var(--ui-gold-highlight); font-style: normal; }
+.expedition__controls {
+    position: absolute;
+    z-index: 7;
+    top: calc(var(--exp-hud-inset) + var(--hud-avatar) + 12px);
+    right: var(--exp-hud-inset);
+}
+.expedition__controls.game-corner-controls { align-items: flex-end; }
+/* rtl mirrors the grid so the icon diamond and label sit against the right edge. */
+.expedition__controls .game-corner-button { direction: rtl; }
+.expedition__controls .game-corner-button__icon .fa-power-off {
+    line-height: 1;
+    letter-spacing: 0;
+    text-shadow: none;
+}
+.expedition__controls .game-corner-button:disabled { opacity: .6; }
+.expedition__playbox { user-select: none; }

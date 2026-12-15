@@ -1,0 +1,161 @@
+.expedition__journey {
+    container-type: inline-size;
+    grid-area: 1 / 1 / -1 / -1;
+    z-index: 6;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    background: var(--ui-background);
+    animation: expedition-event-in .32s cubic-bezier(.16, 1, .3, 1) both;
+}
+.expedition__journey .expedition__event-bar { padding-right: clamp(16px, 3cqi, 48px); }
+.expedition__journey h2 { color: var(--ui-gold-highlight); font: 800 clamp(18px, 2.4cqi, 28px) var(--exp-font); text-transform: uppercase; letter-spacing: .06em; }
+.expedition__journey-back { padding: 8px 22px; font: 800 12px var(--exp-font); text-transform: uppercase; }
+/* Top-to-bottom descent; the backdrop darkens the deeper the route goes. */
+.expedition__journey-route {
+    position: relative;
+    overflow: auto;
+    background:
+        /* depth ruler ticks down the left edge */
+        repeating-linear-gradient(180deg, color-mix(in srgb, var(--ui-gold) 45%, transparent) 0 2px, transparent 2px 22px) 18px 0 / 10px 100% no-repeat,
+        repeating-linear-gradient(180deg, color-mix(in srgb, var(--ui-silver) 30%, transparent) 0 1px, transparent 1px 11px) 18px 0 / 5px 100% no-repeat,
+        /* survey grid */
+        linear-gradient(color-mix(in srgb, var(--ui-silver) 7%, transparent) 1px, transparent 1px) 0 0 / 44px 44px,
+        linear-gradient(90deg, color-mix(in srgb, var(--ui-silver) 7%, transparent) 1px, transparent 1px) 0 0 / 44px 44px,
+        /* topographic contours */
+        repeating-radial-gradient(ellipse 120% 70% at 20% 10%, transparent 0 46px, color-mix(in srgb, var(--ui-gold) 7%, transparent) 46px 47px),
+        repeating-radial-gradient(ellipse 90% 60% at 85% 70%, transparent 0 38px, color-mix(in srgb, var(--ui-silver) 6%, transparent) 38px 39px),
+        linear-gradient(180deg, color-mix(in srgb, var(--ui-gold) 16%, var(--ui-background)), var(--ui-background) 35%, #000);
+    background-attachment: local;
+    box-shadow: inset 0 0 120px #000;
+}
+.expedition__journey-map {
+    position: relative;
+    width: min(760px, 100%);
+    margin: 0 auto;
+    /* strata: a faint dashed band between every stop */
+    background: repeating-linear-gradient(180deg, transparent 0 calc(var(--row) - 1px), color-mix(in srgb, var(--ui-silver) 14%, transparent) calc(var(--row) - 1px) var(--row)) 0 calc(70px + var(--row) / 2) / 100% 100% no-repeat;
+}
+.expedition__journey-map ol { list-style: none; }
+.expedition__journey-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.expedition__journey-lines path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.expedition__journey-ahead { stroke: var(--ui-silver); stroke-width: 2; stroke-dasharray: 4 9; opacity: .6; }
+.expedition__journey-glow { stroke: var(--ui-gold); stroke-width: 12; opacity: .16; }
+.expedition__journey-travelled {
+    stroke: var(--ui-gold-highlight);
+    stroke-width: 3;
+    stroke-dasharray: 14 8;
+    animation: expedition-journey-march 1.2s linear infinite;
+}
+@keyframes expedition-journey-march { to { stroke-dashoffset: -22; } }
+
+.expedition__journey-stop {
+    --size: 30px;
+    --tone: var(--ui-silver);
+    position: absolute;
+    width: 0;
+    height: 0;
+    animation: expedition-event-in .4s ease-out both;
+}
+.expedition__journey-stop[data-kind="S"] { --size: 44px; --tone: var(--ui-gold); }
+.expedition__journey-stop[data-kind="Z"] { --size: 38px; --tone: var(--ui-text); }
+.expedition__journey-stop[data-state="here"] { --size: 38px; --tone: var(--ui-gold-highlight); }
+/* Diamond map marker, echoing the chess-cut diamonds used across the UI. */
+.expedition__journey-marker {
+    position: absolute;
+    left: calc(var(--size) / -2);
+    top: calc(var(--size) / -2);
+    width: var(--size);
+    height: var(--size);
+    border: 2px solid var(--tone);
+    background: radial-gradient(circle, color-mix(in srgb, var(--tone) 55%, var(--ui-panel)) 0 28%, var(--ui-panel) 30%);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--tone) 45%, transparent), 0 0 0 4px var(--ui-background);
+    transform: rotate(45deg);
+}
+.expedition__journey-stop[data-kind="S"] .expedition__journey-marker {
+    background: var(--ui-gold);
+    box-shadow: 0 0 0 4px var(--ui-background), 0 0 0 6px var(--ui-gold-border), 0 0 26px color-mix(in srgb, var(--ui-gold) 60%, transparent);
+}
+.expedition__journey-stop[data-kind="Z"] .expedition__journey-marker {
+    border-style: double;
+    border-width: 5px;
+    background: color-mix(in srgb, var(--ui-silver) 40%, var(--ui-panel));
+}
+.expedition__journey-stop[data-state="here"] .expedition__journey-marker {
+    background: radial-gradient(circle, var(--ui-gold-highlight) 0 30%, var(--ui-gold-fill) 34%);
+    box-shadow: 0 0 0 4px var(--ui-background), 0 0 28px color-mix(in srgb, var(--ui-gold) 70%, transparent);
+}
+/* Radar ping around the current floor. */
+.expedition__journey-stop[data-state="here"] .expedition__journey-marker::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border: 2px solid var(--ui-gold-highlight);
+    animation: expedition-journey-ping 1.8s ease-out infinite;
+}
+@keyframes expedition-journey-ping { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(2.4); } }
+.expedition__journey-stop[data-state="next"] .expedition__journey-marker { border-style: dashed; background: var(--ui-panel); opacity: .6; box-shadow: 0 0 0 4px var(--ui-background); }
+
+.expedition__journey-label {
+    position: absolute;
+    top: 0;
+    display: grid;
+    gap: 4px;
+    min-width: 168px;
+    padding: 9px 16px 10px;
+    border-left: 3px solid var(--tone);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 18%, var(--ui-panel)), color-mix(in srgb, var(--ui-panel) 70%, transparent));
+    color: var(--ui-text);
+    font: 800 12px var(--exp-font);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    white-space: nowrap;
+    transform: translateY(-50%);
+}
+.expedition__journey-stop[data-side="right"] .expedition__journey-label { left: calc(var(--size) / 2 + 26px); }
+.expedition__journey-stop[data-side="left"] .expedition__journey-label {
+    right: calc(var(--size) / 2 + 26px);
+    border-left: 0;
+    border-right: 3px solid var(--tone);
+    background: linear-gradient(270deg, color-mix(in srgb, var(--tone) 18%, var(--ui-panel)), color-mix(in srgb, var(--ui-panel) 70%, transparent));
+    text-align: right;
+}
+/* Leader line from marker to its label. */
+.expedition__journey-label::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 22px;
+    height: 1px;
+    background: var(--tone);
+}
+.expedition__journey-stop[data-side="right"] .expedition__journey-label::before { right: 100%; margin-right: 3px; }
+.expedition__journey-stop[data-side="left"] .expedition__journey-label::before { left: 100%; margin-left: 3px; }
+.expedition__journey-label strong { font-size: 15px; }
+.expedition__journey-label span { color: color-mix(in srgb, var(--ui-text) 70%, var(--ui-silver)); font-size: 10px; font-variant-numeric: tabular-nums; letter-spacing: .08em; }
+.expedition__journey-stop[data-kind="S"] .expedition__journey-label { background: var(--ui-gold); color: var(--ui-background); }
+.expedition__journey-stop[data-state="here"] .expedition__journey-label strong { color: var(--ui-gold-highlight); }
+.expedition__journey-stop[data-state="next"] .expedition__journey-label { opacity: .55; background: transparent; }
+.expedition__journey-stop[data-kind="?"] .expedition__journey-label strong { letter-spacing: .14em; }
+.expedition__journey-pin {
+    position: absolute;
+    z-index: 2;
+    width: 38px;
+    height: 56px;
+    margin-top: -28px;
+    transform: translate(-50%, -100%);
+    pointer-events: none;
+}
+.expedition__floor-arrival {
+    position: absolute;
+    z-index: 8;
+    inset: 0;
+    background: var(--ui-background);
+    pointer-events: none;
+    animation: expedition-floor-arrival .55s ease-out both;
+}
+@keyframes expedition-floor-arrival { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .expedition__journey, .expedition__journey-stop, .expedition__journey-travelled,
+    .expedition__journey-stop[data-state="here"] .expedition__journey-marker::after { animation: none; }
+    .expedition__floor-arrival { animation-duration: 0s; }
+}

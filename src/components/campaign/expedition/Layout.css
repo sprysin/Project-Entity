@@ -1,0 +1,120 @@
+/* Expand the board to the window edges at the game's existing UI scale. */
+.game-surface:has(> .campaign-expedition) {
+    width: calc(100vw / var(--game-viewport-scale));
+    height: calc(100vh / var(--game-viewport-scale));
+}
+.campaign-expedition { height: 100%; }
+.expedition {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    height: 100%;
+    --exp-font: var(--current-header-font, Orbitron), sans-serif;
+    --exp-event-tone: #d6afff;
+    --exp-pin-height: 56px;
+    --exp-pin-gap: 17px;
+}
+.expedition__playbox {
+    --exp-hud-inset: clamp(12px, 2cqi, 26px);
+    --exp-lp-width: clamp(230px, 22cqi, 300px);
+    position: relative;
+    isolation: isolate;
+    container-type: inline-size;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    overflow: clip;
+    background: var(--ui-background);
+}
+.expedition__playbox > [hidden] { display: none; }
+
+.expedition__playbox[data-event-transition="arrival"] .expedition__space[aria-current="location"]::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border: 2px solid var(--ui-gold-highlight);
+    box-shadow: 0 0 17px var(--ui-gold), inset 0 0 12px var(--ui-gold);
+    pointer-events: none;
+    animation: expedition-event-pulse .22s .14s ease-out both;
+}
+.expedition__playbox[data-event-transition]::after {
+    content: '';
+    position: absolute;
+    z-index: 6;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(112deg, var(--ui-background) 72%, var(--ui-panel) 98%, var(--ui-gold-highlight));
+}
+.expedition__playbox[data-event-transition="arrival"]::after {
+    animation: expedition-event-cover .18s .19s ease-in both;
+}
+.expedition__playbox[data-event-transition="departure"]::after {
+    transform: scaleX(-1);
+    animation: expedition-event-cover .19s ease-in both;
+}
+.expedition__playbox[data-event-transition="return"]::after {
+    animation: expedition-event-uncover .25s ease-out both;
+}
+@keyframes expedition-event-pulse {
+    0% { opacity: 0; transform: scale(.94); }
+    36% { opacity: .9; }
+    100% { opacity: 0; transform: scale(1.35); }
+}
+@keyframes expedition-event-cover {
+    from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); }
+    to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+}
+@keyframes expedition-event-uncover {
+    from { clip-path: inset(0); }
+    to { clip-path: inset(0 100% 0 0); }
+}
+
+.expedition__actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+}
+
+.expedition__dialog h2 {
+    color: var(--ui-gold);
+    font: 700 22px var(--current-header-font, Orbitron), sans-serif;
+}
+
+/* HUD pieces float over the board. */
+.expedition__hud, .expedition__roll {
+    position: absolute;
+    z-index: 5;
+    left: var(--exp-hud-inset);
+    right: var(--exp-hud-inset);
+    pointer-events: none;
+}
+.expedition__hud > *, .expedition__roll > * { pointer-events: auto; }
+.expedition__hud {
+    top: var(--exp-hud-inset);
+    right: auto;
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+    max-width: calc(100% - var(--exp-lp-width) - 3 * var(--exp-hud-inset));
+}
+.expedition__floor strong {
+    color: var(--ui-gold-highlight);
+    font: 800 clamp(20px, 2.8cqi, 32px)/1 var(--exp-font);
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    text-shadow: 0 2px 0 #000, 0 0 14px #c9922f66;
+}
+.expedition__floor span { color: #d1c9b9; font: 700 11px var(--exp-font); font-variant-numeric: tabular-nums; text-transform: uppercase; letter-spacing: .08em; }
+.expedition__floor-bar {
+    grid-column: 1 / -1;
+    height: 8px;
+    background: #3a3220;
+    -webkit-mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 13px);
+    mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 13px);
+}
+.expedition__floor-bar i {
+    display: block;
+    height: 100%;
+    background: var(--ui-gold);
+    transition: width .6s cubic-bezier(.22, 1, .36, 1);
+}
+@media (prefers-reduced-motion: reduce) { .expedition__floor-bar i { transition: none; } }

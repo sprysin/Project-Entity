@@ -39,7 +39,7 @@ function IconButton({ label, icon, onClick, disabled = false, active = false, so
     return <button data-sound={sound} type="button" className={`deck-icon-button${active ? ' is-active' : ''}`} title={label} aria-label={label} aria-pressed={active || undefined} onClick={onClick} disabled={disabled}><i aria-hidden="true" className={`fa-solid ${icon}`} /></button>;
 }
 
-export default function DeckCreator({ onBack, draft }: {
+export default function DeckCreator({ onBack, draft, campaignLibrary }: {
     onBack: () => void; draft?: {
         deck: SavedDeck; pool: CardPool; onDone: (deck: SavedDeck) => void;
         /** Campaign decks draw from the owned collection instead of a draft pool. */
@@ -47,10 +47,18 @@ export default function DeckCreator({ onBack, draft }: {
         starterDeck?: Pick<SavedDeck, 'cards' | 'reserve'>;
         /** Expedition acquisitions, oldest first, with one entry per copy. */
         acquiredCardIds?: readonly string[];
-    }
+    };
+    campaignLibrary?: {
+        decks: SavedDeck[];
+        pool: CardPool;
+        save: (decks: SavedDeck[]) => Promise<void>;
+    };
 }) {
-    const cards = sortedCards().filter(card => !draft || (draft.pool[card.id] ?? 0) > 0);
-    const [library, setLibrary] = useState<SavedDeck[]>([]);
+    const pool = draft?.pool ?? campaignLibrary?.pool;
+    const allCards = sortedCards();
+    const cards = pool ? allCards.filter(card => (pool[card.id] ?? 0) > 0) : allCards;
+    const persistLibrary = campaignLibrary?.save ?? saveDeckLibrary;
+    const [library, setLibrary] = useState<SavedDeck[]>(() => campaignLibrary?.decks ?? []);
     const [deck, setDeck] = useState<SavedDeck | null>(() => draft ? structuredClone(draft.deck) : null);
     const [selected, setSelected] = useState<CardDefinition | null>(cards[0] ?? null);
     const [inspected, setInspected] = useState<CardDefinition | null>(null);
@@ -66,7 +74,7 @@ export default function DeckCreator({ onBack, draft }: {
     const [prompt, setPrompt] = useState<{ title: string; message: string; confirm?: () => void; confirmLabel?: string } | null>(null);
 
     useEffect(() => {
-        if (draft) return;
+        if (draft || campaignLibrary) return;
         try { setLibrary(getSavedDecks()); }
         catch { setLibraryReadable(false); setNotice('Local library unavailable. You can still save and open JSON files.'); }
     }, []);
@@ -77,16 +85,18 @@ export default function DeckCreator({ onBack, draft }: {
 
     const open = (next: SavedDeck) => { setDeck(structuredClone(next)); setDirty(false); setNotice(''); setSearch(''); setRelatedTo(null); };
     const deleteDeck = (item: SavedDeck) => {
-        setPrompt({ title: 'Delete deck?', message: `Delete "${item.name}" from your decks? Exported JSON files will remain on your computer.`, confirmLabel: 'Delete', confirm: () => { void deleteConfirmed(item); } });
+        setPrompt({ title: 'Delete deck?', message: `Delete "${item.name}" from your decks?${campaignLibrary ? '' : ' Exported JSON files will remain on your computer.'}`, confirmLabel: 'Delete', confirm: () => { void deleteConfirmed(item); } });
     };
     const deleteConfirmed = async (item: SavedDeck) => {
+        setBusy(true);
         try {
             const remaining = library.filter(saved => saved.id !== item.id);
-            await saveDeckLibrary(remaining);
+            await persistLibrary(remaining);
             setLibrary(remaining);
             setDeleteMode(false);
             setNotice('Deck deleted');
         } catch { setNotice('Could not delete the deck. Please try again.'); }
+        finally { setBusy(false); }
     };
     const leave = () => {
         if (dirty) { setPrompt({ title: 'Unsaved changes', message: 'Leave without saving your deck changes?', confirmLabel: 'Leave', confirm: closeDeck }); return; }
@@ -98,7 +108,7 @@ export default function DeckCreator({ onBack, draft }: {
     };
     const changeQuantity = (card: CardDefinition, delta: number) => {
         if (!deck) return;
-        if (delta > 0 && !canAddCard(deck, card.id, draft?.pool)) return;
+        if (delta > 0 && !canAddCard(deck, card.id, pool)) return;
         const pile = isReservePawn(card) ? 'reserve' : 'cards';
         const entries = deck[pile] ?? [];
         const previous = entries.find(e => e.cardId === card.id)?.quantity ?? 0;
@@ -121,14 +131,18 @@ export default function DeckCreator({ onBack, draft }: {
             draft.onDone(saved);
             return;
         }
+        if (pool && !isDeckInPool(saved, pool)) {
+            setNotice('Your campaign deck could not be saved. Please try again.');
+            return;
+        }
         if (!libraryReadable) { setNotice('Local library unavailable. Export to JSON to keep a copy.'); return; }
         setBusy(true);
         try {
             const next = [saved, ...library.filter(item => item.id !== saved.id)];
-            await saveDeckLibrary(next);
+            await persistLibrary(next);
             setLibrary(next);
         }
-        catch { setNotice('Could not save the deck locally. Export to JSON to keep a copy.'); return; }
+        catch { setNotice(campaignLibrary ? 'Your campaign deck could not be saved. Please try again.' : 'Could not save the deck locally. Export to JSON to keep a copy.'); return; }
         finally { setBusy(false); }
         setDeck(saved); setDirty(false);
         const missing = MIN_DECK_SIZE - total(saved);
@@ -163,9 +177,9 @@ export default function DeckCreator({ onBack, draft }: {
     const starter = new Set([...draft?.starterDeck?.cards ?? [], ...draft?.starterDeck?.reserve ?? []].map(entry => entry.cardId));
     const catalogGrid = (entries: readonly CardDefinition[]) => <div className="deck-catalog-grid">{entries.map(card => <div className="deck-catalog-card" key={card.id}>
         <button data-sound="select-small" className={`deck-card-select ${selected?.id === card.id ? 'is-selected' : ''}`} aria-label={`View ${card.name}; right click to add to deck`} title="Right click to add to deck" onClick={() => setSelected(card)} onContextMenu={event => { event.preventDefault(); changeQuantity(card, 1); }}>{face(card)}</button>
-        {draft && <div className="draft-card-badge">
+        {pool && <div className="draft-card-badge">
             {starter.has(card.id) && <span className="draft-starter-tag">Starter</span>}
-            <span aria-label={`${quantity(card)} in deck, ${draft.pool[card.id]} available`}>({quantity(card)}/{draft.pool[card.id]})</span>
+            <span aria-label={`${quantity(card)} in deck, ${pool[card.id]} available`}>({quantity(card)}/{pool[card.id]})</span>
         </div>}
     </div>)}</div>;
 
@@ -178,18 +192,18 @@ export default function DeckCreator({ onBack, draft }: {
             </header>
             <div className="deck-library-main">
                 <div className="deck-library-header">
-                    <div><span className="deck-eyebrow"></span><h1>DECK <em>EDITOR</em></h1></div>
+                    <div><span className="deck-eyebrow"></span>{campaignLibrary ? <h1>DECKS</h1> : <h1>DECK <em>EDITOR</em></h1>}</div>
                     <span className="deck-library-total">{String(library.length).padStart(2, '0')} <small>SAVED DECKS</small></span>
                 </div>
                 <div className="deck-library-actions">
                     <button data-sound="select" className="deck-primary" onClick={() => { open(newDeck()); setDirty(true); }}><i className="fa-solid fa-plus" aria-hidden="true" /> New deck</button>
-                    <button data-sound="select-small" className="deck-secondary" onClick={importFile}><i className="fa-solid fa-folder-open" aria-hidden="true" /> Open JSON</button>
+                    {!campaignLibrary && <button data-sound="select-small" className="deck-secondary" onClick={importFile}><i className="fa-solid fa-folder-open" aria-hidden="true" /> Open JSON</button>}
                     <IconButton sound={deleteMode ? 'cancellation' : undefined} label={deleteMode ? 'Cancel deleting' : 'Delete a deck'} icon={deleteMode ? 'fa-xmark' : 'fa-trash-can'} active={deleteMode} disabled={!library.length} onClick={() => { setDeleteMode(value => !value); setNotice(deleteMode ? '' : 'Select a deck to delete'); }} />
                 </div>
                 <div className="deck-library-grid">
                     {library.map(item => <div key={item.id} className={`deck-library-tile${item.starter || item.name === 'Starter Deck' ? ' is-starter' : ''}${deleteMode ? ' is-delete-mode' : ''}`}>
                         <button data-sound={deleteMode ? undefined : 'select-small'} className="deck-library-open" aria-label={`${deleteMode ? 'Delete' : 'Open'} ${item.name}`} onClick={() => deleteMode ? deleteDeck(item) : open(item)}>
-                            <div className="deck-library-art">{item.cards.length ? item.cards.slice(0, 3).map((entry, i) => <div key={entry.cardId} style={{ '--fan-index': i - 1 } as React.CSSProperties}>{face(cards.find(c => c.id === entry.cardId)!)}</div>) : <i className="fa-solid fa-layer-group" aria-hidden="true" />}</div>
+                            <div className="deck-library-art">{item.cards.length ? item.cards.slice(0, 3).map((entry, i) => <div key={entry.cardId} style={{ '--fan-index': i - 1 } as React.CSSProperties}>{face(allCards.find(c => c.id === entry.cardId)!)}</div>) : <i className="fa-solid fa-layer-group" aria-hidden="true" />}</div>
                             <div className="deck-tile-caption"><strong>{item.name}</strong><span>{total(item)} cards <i className={`fa-solid ${deleteMode ? 'fa-trash-can' : 'fa-arrow-right'}`} aria-hidden="true" /></span></div>
                         </button>
                     </div>)}
@@ -206,7 +220,7 @@ export default function DeckCreator({ onBack, draft }: {
                 {selected && <button type="button" data-sound="select-small" className="deck-preview-face" aria-label={`Inspect ${selected.name}`} aria-haspopup="dialog" onClick={() => setInspected(selected)}>{face(selected)}</button>}
                 {selected && <div className="deck-preview-controls">
                     <button data-sound="toggle" type="button" className="deck-quantity-button" aria-label={`Remove ${selected.name}`} onClick={() => changeQuantity(selected, -1)} disabled={!quantity(selected)}>Remove card <span aria-hidden="true">−</span></button>
-                    <button data-sound="toggle" type="button" className="deck-quantity-button" aria-label={`Add ${selected.name}`} onClick={() => changeQuantity(selected, 1)} disabled={!canAddCard(deck, selected.id, draft?.pool)}>Add card <span aria-hidden="true">+</span></button>
+                    <button data-sound="toggle" type="button" className="deck-quantity-button" aria-label={`Add ${selected.name}`} onClick={() => changeQuantity(selected, 1)} disabled={!canAddCard(deck, selected.id, pool)}>Add card <span aria-hidden="true">+</span></button>
                     <button data-sound="toggle" type="button" className="deck-quantity-button deck-related-button" aria-pressed={Boolean(relatedTo)} onClick={() => {
                         pagination.onPage(0);
                         setRelatedTo(relatedTo ? null : selected);
@@ -218,14 +232,14 @@ export default function DeckCreator({ onBack, draft }: {
                     <input aria-label="Deck name" maxLength={80} value={deck.name} onChange={e => { setDeck({ ...deck, name: e.target.value }); setDirty(true); setNotice(''); }} placeholder="Deck name" />
                     <span className="deck-unsaved" title={dirty ? 'Unsaved changes' : 'Saved'} aria-label={dirty ? 'Unsaved changes' : 'Saved'}>{dirty ? '●' : ''}</span>
                     <button data-sound="select" className="deck-primary" onClick={save} title={draft ? (draft.campaign ? 'Save campaign deck' : 'Continue to duel standby') : 'Save deck locally'}>{draft ? <>Continue <i className="fa-solid fa-arrow-right" aria-hidden="true" /></> : <><i className="fa-solid fa-floppy-disk" aria-hidden="true" /> Save</>}</button>
-                    {!draft && <IconButton sound="select-small" label="Export deck to JSON" icon="fa-file-export" onClick={exportJson} />}
+                    {!draft && !campaignLibrary && <IconButton sound="select-small" label="Export deck to JSON" icon="fa-file-export" onClick={exportJson} />}
                 </header>
-                <div className="deck-counts"><span>{total(deck)} <span className="text-slate-500">cards</span></span>{types.map((type, i) => <span key={type} title={type} aria-label={`${type} count`}><TypeIcon type={type} icon={icons[i]} className={`deck-type-${type}`} /> {deck.cards.filter(e => cards.find(c => c.id === e.cardId)?.type === type).reduce((sum, e) => sum + e.quantity, 0)}</span>)}</div>
-                <div className="deck-content" style={{ '--deck-rows': Math.max(4, Math.ceil(total(deck) / 10)) } as React.CSSProperties}>
+                <div className="deck-counts"><span>{total(deck)} <span className="text-slate-500">cards</span></span>{types.map((type, i) => <span key={type} title={type} aria-label={`${type} count`}><TypeIcon type={type} icon={icons[i]} className={`deck-type-${type}`} /> {deck.cards.filter(e => allCards.find(c => c.id === e.cardId)?.type === type).reduce((sum, e) => sum + e.quantity, 0)}</span>)}</div>
+                <div className="deck-content" style={{ '--deck-rows': Math.ceil(total(deck) / 10) + 1 } as React.CSSProperties}>
                     {(['cards', 'reserve'] as const).map(pile => <section key={pile} className={pile === 'reserve' ? 'deck-reserve' : 'deck-main'} aria-label={pile === 'reserve' ? 'Reserve contents' : 'Main deck cards'}>
                         {pile === 'reserve' && <h2 className="deck-reserve-heading">Reserve · {reserveSize(deck)}/{MAX_RESERVE_SIZE}</h2>}
                         {pile === 'cards' && !deck.cards.length && <div className="deck-empty-center"><i className="fa-solid fa-layer-group" aria-hidden="true" /><span>Add cards with +</span></div>}
-                        <div className="deck-owned-grid">{cards.filter(card => isReservePawn(card) === (pile === 'reserve')).flatMap(card => Array.from({ length: quantity(card) }, (_, copy) =>
+                        <div className="deck-owned-grid">{allCards.filter(card => isReservePawn(card) === (pile === 'reserve')).flatMap(card => Array.from({ length: quantity(card) }, (_, copy) =>
                             <div key={`${card.id}-${copy}-${cardMotion?.id === card.id ? cardMotion.key : ''}`} className={`deck-owned-card${cardMotion?.id === card.id ? ` deck-card-${cardMotion.direction}` : ''}`}>
                                 <button data-sound="select-small" className={`deck-card-select ${selected?.id === card.id ? 'is-selected' : ''}`} aria-label={`View ${card.name}, copy ${copy + 1}; right click to remove`} title="Right click to remove" onClick={() => setSelected(card)} onContextMenu={event => { event.preventDefault(); changeQuantity(card, -1); }}>{face(card)}</button>
                             </div>
@@ -233,7 +247,7 @@ export default function DeckCreator({ onBack, draft }: {
                     </section>)}
                 </div>
             </main>
-            <aside className="deck-catalog" aria-label={draft ? (draft.campaign ? 'Collection' : 'Draft card pool') : 'All cards'}>
+            <aside className="deck-catalog" aria-label={campaignLibrary || draft?.campaign ? 'Collection' : draft ? 'Draft card pool' : 'All cards'}>
                 <label className="deck-search"><i className="fa-solid fa-search" aria-hidden="true" /><input aria-label="Search cards" placeholder="Search" value={relatedTo ? '' : search} onChange={e => { setSearch(e.target.value); setRelatedTo(null); }} /></label>
                 <div className="catalog-toolbar">
                     {!relatedTo && <CatalogFilters {...filters} />}

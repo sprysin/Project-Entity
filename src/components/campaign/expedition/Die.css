@@ -1,0 +1,29 @@
+.expedition__die {
+    display: block;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    perspective: 240px;
+    filter: drop-shadow(0 4px 5px #0009);
+}
+.expedition__die-cube {
+    display: block;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform .76s cubic-bezier(.18,.56,.28,1);
+}
+.expedition__die-face {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+    place-items: center;
+    padding: 4px;
+    border: 1px solid var(--ui-gold-highlight);
+    border-radius: 4px;
+    border-color: var(--die-light, var(--ui-gold-highlight));
+    background: linear-gradient(135deg, var(--die-light, #fff1ae), var(--die-tone, var(--ui-gold)) 55%, var(--die-dark, #b47a18));
+    box-shadow: inset 0 0 0 1px var(--die-edge, #805412);
+    backface-visibility: hidden;
+}
+.expedition__die i { width: 6px; height: 6px; background: #18140d; border-radius: 50%; }

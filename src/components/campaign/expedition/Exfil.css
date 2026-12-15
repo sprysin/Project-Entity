@@ -1,0 +1,133 @@
+.expedition__exfil {
+    grid-area: 1 / 1;
+    z-index: 6;
+    min-height: 0;
+    overflow: auto;
+    background:
+        radial-gradient(ellipse at 16% 0, color-mix(in srgb, var(--ui-gold) 13%, transparent), transparent 56%),
+        var(--ui-background);
+}
+.expedition__exfil-layout {
+    display: grid;
+    grid-template: "header header" auto "actions floors" auto "cards floors" 1fr / minmax(0, 3fr) minmax(280px, 2fr);
+    gap: clamp(20px, 2.3cqi, 32px);
+    width: min(100% - 2 * var(--exp-hud-inset), 1360px);
+    margin-inline: auto;
+    padding-block: clamp(20px, 3.6cqi, 56px);
+}
+.expedition__exfil-header {
+    grid-area: header;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px 24px;
+    padding-block: clamp(14px, 1.8cqi, 24px);
+    border-top: 2px solid var(--ui-gold);
+    border-bottom: 1px solid var(--ui-gold-border);
+}
+.expedition__exfil-header > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; }
+.expedition__exfil-header h2 {
+    color: var(--ui-text);
+    font: italic 800 clamp(32px, 5cqi, 72px)/1.05 var(--exp-font);
+    letter-spacing: -.03em;
+}
+.expedition__exfil-header h2:focus { outline: none; }
+.expedition__exfil-header div > span {
+    color: var(--ui-gold-highlight);
+    font: 700 clamp(13px, 1.4cqi, 18px) var(--exp-font);
+}
+.expedition__exfil-header button { min-height: 44px; }
+.expedition__exfil-actions {
+    grid-area: actions;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(10px, 1.2cqi, 16px);
+}
+.expedition__exfil-choice {
+    --choice-metal: var(--ui-gold);
+    border: 1px solid color-mix(in srgb, var(--choice-metal) 53%, var(--ui-background));
+    background: linear-gradient(142deg, color-mix(in srgb, var(--choice-metal) 12%, var(--ui-panel)), var(--ui-background) 78%);
+}
+.expedition__exfil-choice + .expedition__exfil-choice { --choice-metal: var(--ui-silver); }
+.expedition__exfil-choice dl { display: grid; gap: 8px; padding: clamp(12px, 2cqi, 26px); }
+.expedition__exfil-choice dt { color: var(--ui-text); font: 700 12px var(--exp-font); }
+.expedition__exfil-choice dd {
+    color: var(--ui-text);
+    font: 800 clamp(18px, 2.7cqi, 38px)/1.15 var(--exp-font);
+    font-variant-numeric: tabular-nums;
+}
+.expedition__exfil-choice:first-child dd { color: var(--ui-gold-highlight); }
+.expedition__exfil-choice button {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-content: center;
+    gap: 4px 12px;
+    width: 100%;
+    min-height: 58px;
+    padding-inline: clamp(12px, 2cqi, 26px);
+    font: 800 clamp(14px, 1.4cqi, 19px) var(--exp-font);
+}
+.expedition__exfil-choice button.deck-secondary:not(:hover) { border-color: var(--ui-silver); }
+.expedition__exfil-choice button span { font-size: 11px; }
+.expedition__exfil-choice p {
+    padding: 12px clamp(12px, 2cqi, 26px);
+    color: color-mix(in srgb, var(--ui-text) 88%, var(--ui-silver));
+    font-size: 14px;
+    line-height: 1.45;
+}
+.expedition__exfil :is(button, .expedition__journey-route):focus-visible {
+    outline: 2px solid var(--ui-gold-highlight);
+    outline-offset: 3px;
+}
+.expedition__exfil .expedition__journey-route:focus-visible { outline-offset: -3px; }
+.expedition__exfil-floors {
+    grid-area: floors;
+    align-self: start;
+    min-width: 0;
+    border: 1px solid color-mix(in srgb, var(--ui-silver) 50%, var(--ui-background));
+}
+.expedition__exfil-floors > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 12px 16px;
+    border-bottom: 1px solid color-mix(in srgb, var(--ui-silver) 50%, var(--ui-background));
+    background: var(--ui-panel);
+}
+.expedition__exfil h3 { color: var(--ui-text); font: 700 clamp(15px, 1.5cqi, 20px) var(--exp-font); }
+.expedition__exfil-floors dl { display: flex; flex-wrap: wrap; gap: 6px 16px; font: 600 11px var(--exp-font); }
+.expedition__exfil-floors dl > div { display: flex; align-items: baseline; gap: 6px; }
+.expedition__exfil-floors dt { color: color-mix(in srgb, var(--ui-text) 80%, var(--ui-silver)); }
+.expedition__exfil-floors dd { color: var(--ui-text); font-variant-numeric: tabular-nums; }
+.expedition__exfil-floors .expedition__journey-route {
+    height: 402px;
+    overflow-x: hidden;
+}
+.expedition__exfil-floors .expedition__journey-stop { --size: 24px; animation: none; }
+.expedition__exfil-floors .expedition__journey-stop:is([data-kind="S"], [data-kind="Z"]) { --size: 28px; }
+.expedition__exfil-floors .expedition__journey-label {
+    left: calc(var(--size) / 2 + 16px);
+    min-width: 0;
+    padding: 7px 10px;
+    border-left-width: 1px;
+}
+.expedition__exfil-floors .expedition__journey-label::before { width: 12px; }
+.expedition__exfil-floors .expedition__journey-label strong { font-size: 12px; }
+.expedition__exfil-floors .expedition__journey-pin { margin-top: -19px; scale: .75; transform-origin: center bottom; }
+.expedition__exfil-cards { grid-area: cards; min-width: 0; }
+.expedition__exfil-cards h3 span { margin-inline-start: 8px; color: var(--ui-gold-highlight); font-variant-numeric: tabular-nums; }
+.expedition__exfil-cards .shop-results__grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 118px), 158px));
+    align-content: start;
+    gap: 16px;
+    margin-top: 10px;
+    list-style: none;
+}
+@container (max-width: 720px) {
+    .expedition__exfil-layout {
+        grid-template: "header" "actions" "floors" "cards" / minmax(0, 1fr);
+    }
+}

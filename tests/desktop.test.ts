@@ -109,15 +109,15 @@ it('migrates legacy arrays and rejects future versions and duplicate IDs', () =>
 
 it('recovers changed card pools without overwriting saves, but still rejects damaged saves', async () => {
   const deck = { ...newDeck(), cards: [{ cardId: 'A_On_Common_Ground', quantity: 2 }, { cardId: 'A_Law_Of_The_Normal', quantity: 1 }], reserve: [{ cardId: 'P_Removed', quantity: 3 }] };
-  const other = { ...newDeck(), cards: [deck.cards[1]] };
-  const raw = JSON.stringify({ ...migrateSave([]), decks: [deck, other], collection: { cards: deck.cards, reserve: deck.reserve } });
+  const { decks: [starter], ...campaign } = migrateSave([]).campaign;
+  const raw = JSON.stringify({ ...migrateSave([]), decks: [deck], collection: { cards: deck.cards, reserve: deck.reserve }, campaign: { ...campaign, deck: starter, glint: 29 } });
   disk.files.set('save.json', raw);
   await initializeStorage();
-  expect(getSavedDecks()).toEqual([{ ...deck, cards: [deck.cards[0]], reserve: [] }, { ...other, cards: [] }]);
+  expect({ decks: getSavedDecks(), campaign: getCampaign() }).toEqual({ decks: [{ ...deck, cards: [deck.cards[0]], reserve: [] }], campaign: { ...campaign, decks: [starter], glint: 29 } });
   expect(getCollection()).toEqual({ cards: [deck.cards[0]], reserve: [] });
   expect(hasCardPoolChanges()).toBe(true);
   expect(disk.files.get('save.json')).toBe(raw);
-  await saveDeckLibrary([deck, other]);
+  await saveDeckLibrary([deck]);
   await initializeStorage();
   expect(hasCardPoolChanges()).toBe(false);
   const invalid = { ...deck, cards: [{ cardId: 'A_Removed', quantity: -1 }] };
