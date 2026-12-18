@@ -1,89 +1,96 @@
 .expedition__exfil {
+    --summary-accent: var(--ui-gold);
+    --summary-highlight: var(--ui-gold-highlight);
+    --summary-border: var(--ui-gold-border);
     grid-area: 1 / 1;
     z-index: 6;
     min-height: 0;
     overflow: auto;
     background:
-        radial-gradient(ellipse at 16% 0, color-mix(in srgb, var(--ui-gold) 13%, transparent), transparent 56%),
+        radial-gradient(ellipse at 64% 45%, color-mix(in srgb, var(--summary-accent) 10%, transparent), transparent 65%),
         var(--ui-background);
 }
+.expedition__exfil[data-failed] {
+    --summary-accent: #d87979;
+    --summary-highlight: #efa4a4;
+    --summary-border: color-mix(in srgb, var(--summary-accent) 48%, var(--ui-background));
+}
 .expedition__exfil-layout {
+    --route-width: max(310px, 27cqi);
+    --spacing: clamp(16px, 2cqi, 32px);
     display: grid;
-    grid-template: "header header" auto "actions floors" auto "cards floors" 1fr / minmax(0, 3fr) minmax(280px, 2fr);
-    gap: clamp(20px, 2.3cqi, 32px);
-    width: min(100% - 2 * var(--exp-hud-inset), 1360px);
-    margin-inline: auto;
-    padding-block: clamp(20px, 3.6cqi, 56px);
+    grid-template: "header header" auto "floors cards" minmax(310px, 1fr) "actions actions" auto
+        / var(--route-width) minmax(0, 1fr);
+    gap: var(--spacing);
+    height: 100%;
+    margin-inline: var(--exp-hud-inset);
+    padding-block: var(--spacing);
 }
 .expedition__exfil-header {
     grid-area: header;
     display: flex;
     align-items: center;
-    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 16px 24px;
-    padding-block: clamp(14px, 1.8cqi, 24px);
-    border-top: 2px solid var(--ui-gold);
-    border-bottom: 1px solid var(--ui-gold-border);
+    gap: 12px var(--spacing);
+    padding-block: clamp(12px, 1.5cqi, 22px);
+    border-block: 2px solid var(--summary-accent);
+    background: linear-gradient(105deg, color-mix(in srgb, var(--summary-accent) 17%, transparent), transparent 65%);
 }
-.expedition__exfil-header > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; }
 .expedition__exfil-header h2 {
+    padding-left: var(--spacing);
     color: var(--ui-text);
-    font: italic 800 clamp(32px, 5cqi, 72px)/1.05 var(--exp-font);
+    font: 900 clamp(30px, 4.3cqi, 66px)/1.1 var(--exp-font);
     letter-spacing: -.03em;
+    text-transform: uppercase;
 }
 .expedition__exfil-header h2:focus { outline: none; }
-.expedition__exfil-header div > span {
-    color: var(--ui-gold-highlight);
-    font: 700 clamp(13px, 1.4cqi, 18px) var(--exp-font);
+.expedition__exfil-header > span {
+    padding: 7px 22px;
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+    background: var(--summary-accent);
+    color: var(--ui-background);
+    font: 800 clamp(12px, 1.2cqi, 17px) var(--exp-font);
+    text-transform: uppercase;
 }
-.expedition__exfil-header button { min-height: 44px; }
+.expedition__exfil-header dl {
+    display: flex;
+    margin-left: auto;
+    font: 700 13px var(--exp-font);
+}
+.expedition__exfil-header dl > div {
+    padding-inline: var(--spacing);
+    border-left: 1px solid var(--summary-border);
+}
+.expedition__exfil-header dd {
+    font-size: clamp(20px, 2.3cqi, 34px);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.expedition__exfil-header dd small { font-size: .64em; color: var(--ui-silver); }
+.expedition__exfil-header .glint { color: var(--summary-highlight); }
 .expedition__exfil-actions {
     grid-area: actions;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: clamp(10px, 1.2cqi, 16px);
+    grid-template-columns: var(--route-width) 1fr 1.5fr;
+    gap: var(--spacing);
 }
-.expedition__exfil-choice {
-    --choice-metal: var(--ui-gold);
-    border: 1px solid color-mix(in srgb, var(--choice-metal) 53%, var(--ui-background));
-    background: linear-gradient(142deg, color-mix(in srgb, var(--choice-metal) 12%, var(--ui-panel)), var(--ui-background) 78%);
+.expedition__exfil-actions button {
+    min-height: clamp(54px, 5cqi, 76px);
+    padding-inline: 12px;
+    white-space: normal;
+    font: 800 clamp(15px, 1.55cqi, 22px) var(--exp-font);
 }
-.expedition__exfil-choice + .expedition__exfil-choice { --choice-metal: var(--ui-silver); }
-.expedition__exfil-choice dl { display: grid; gap: 8px; padding: clamp(12px, 2cqi, 26px); }
-.expedition__exfil-choice dt { color: var(--ui-text); font: 700 12px var(--exp-font); }
-.expedition__exfil-choice dd {
-    color: var(--ui-text);
-    font: 800 clamp(18px, 2.7cqi, 38px)/1.15 var(--exp-font);
-    font-variant-numeric: tabular-nums;
-}
-.expedition__exfil-choice:first-child dd { color: var(--ui-gold-highlight); }
-.expedition__exfil-choice button {
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-content: center;
-    gap: 4px 12px;
-    width: 100%;
-    min-height: 58px;
-    padding-inline: clamp(12px, 2cqi, 26px);
-    font: 800 clamp(14px, 1.4cqi, 19px) var(--exp-font);
-}
-.expedition__exfil-choice button.deck-secondary:not(:hover) { border-color: var(--ui-silver); }
-.expedition__exfil-choice button span { font-size: 11px; }
-.expedition__exfil-choice p {
-    padding: 12px clamp(12px, 2cqi, 26px);
-    color: color-mix(in srgb, var(--ui-text) 88%, var(--ui-silver));
-    font-size: 14px;
-    line-height: 1.45;
-}
+.expedition__exfil-actions .deck-secondary:first-child:not(:hover) { border-color: var(--ui-silver); }
 .expedition__exfil :is(button, .expedition__journey-route):focus-visible {
-    outline: 2px solid var(--ui-gold-highlight);
+    outline: 2px solid var(--summary-highlight);
     outline-offset: 3px;
 }
 .expedition__exfil .expedition__journey-route:focus-visible { outline-offset: -3px; }
 .expedition__exfil-floors {
     grid-area: floors;
-    align-self: start;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
     min-width: 0;
     border: 1px solid color-mix(in srgb, var(--ui-silver) 50%, var(--ui-background));
 }
@@ -97,17 +104,19 @@
     border-bottom: 1px solid color-mix(in srgb, var(--ui-silver) 50%, var(--ui-background));
     background: var(--ui-panel);
 }
-.expedition__exfil h3 { color: var(--ui-text); font: 700 clamp(15px, 1.5cqi, 20px) var(--exp-font); }
+.expedition__exfil-floors > header > h3,
+.expedition__exfil-cards > h3 { color: var(--ui-text); font: 700 clamp(15px, 1.5cqi, 20px) var(--exp-font); }
 .expedition__exfil-floors dl { display: flex; flex-wrap: wrap; gap: 6px 16px; font: 600 11px var(--exp-font); }
 .expedition__exfil-floors dl > div { display: flex; align-items: baseline; gap: 6px; }
 .expedition__exfil-floors dt { color: color-mix(in srgb, var(--ui-text) 80%, var(--ui-silver)); }
 .expedition__exfil-floors dd { color: var(--ui-text); font-variant-numeric: tabular-nums; }
 .expedition__exfil-floors .expedition__journey-route {
-    height: 402px;
+    min-height: 0;
     overflow-x: hidden;
 }
 .expedition__exfil-floors .expedition__journey-stop { --size: 24px; animation: none; }
-.expedition__exfil-floors .expedition__journey-stop:is([data-kind="S"], [data-kind="Z"]) { --size: 28px; }
+.expedition__exfil-floors .expedition__journey-stop[data-kind="S"] { --size: 30px; }
+.expedition__exfil-floors .expedition__journey-stop[data-kind="Z"] { --size: 28px; }
 .expedition__exfil-floors .expedition__journey-label {
     left: calc(var(--size) / 2 + 16px);
     min-width: 0;
@@ -117,17 +126,110 @@
 .expedition__exfil-floors .expedition__journey-label::before { width: 12px; }
 .expedition__exfil-floors .expedition__journey-label strong { font-size: 12px; }
 .expedition__exfil-floors .expedition__journey-pin { margin-top: -19px; scale: .75; transform-origin: center bottom; }
-.expedition__exfil-cards { grid-area: cards; min-width: 0; }
-.expedition__exfil-cards h3 span { margin-inline-start: 8px; color: var(--ui-gold-highlight); font-variant-numeric: tabular-nums; }
+.expedition__exfil-cards {
+    grid-area: cards;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+}
+.expedition__exfil-cards > h3 {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 0;
+}
+.expedition__exfil-cards > h3::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--summary-border);
+}
+.expedition__exfil-cards > h3 > span { color: var(--summary-highlight); }
 .expedition__exfil-cards .shop-results__grid {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 118px), 158px));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(130px, 12cqi, 280px)), 1fr));
     align-content: start;
-    gap: 16px;
-    margin-top: 10px;
+    gap: 46px clamp(16px, 1.6cqi, 24px);
+    overflow: auto;
+    padding: 34px 12px;
     list-style: none;
 }
-@container (max-width: 720px) {
+.expedition__exfil-cards li {
+    position: relative;
+    justify-self: center;
+    width: min(100%, clamp(130px, 90%, 288px));
+}
+.expedition__exfil-cards .shop-result__card { display: block; cursor: pointer; }
+.expedition__exfil-cards .duel-rewards__new {
+    top: -26px;
+    right: -3px;
+    font-size: 13px;
+    pointer-events: none;
+}
+.expedition__failure-cards {
+    --card-heading-height: 44px;
+    --card-glow-space: 40px;
+    /* Fit one row per section with room for both headings and the card glow. */
+    --card-width: clamp(112px, calc((100cqh - 2 * var(--card-heading-height) - 4 * var(--card-glow-space) - 2px) / 3), 240px);
+    grid-area: cards;
+    min-width: 0;
+    container-type: size;
+    overflow: auto;
+}
+.expedition__failure-cards .expedition__exfil-cards { display: block; }
+.expedition__failure-cards .expedition__exfil-cards > h3 {
+    min-height: var(--card-heading-height);
+    padding-block: 8px;
+    line-height: 1.25;
+}
+.expedition__failure-cards .shop-results__grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-width)), 1fr));
+    overflow: visible;
+    padding: var(--card-glow-space);
+}
+.expedition__failure-cards li { width: min(100%, var(--card-width)); }
+.expedition__failure-cards section + section h3 > span { color: var(--ui-gold-highlight); }
+.expedition__exfil[data-failed] .expedition__exfil-actions {
+    grid-template-columns: minmax(0, 1fr) min(var(--route-width), 100%);
+    align-items: center;
+}
+.expedition__exfil[data-failed] .expedition__exfil-actions button { grid-column: 2; }
+.expedition__exfil[data-failed] .expedition__journey-travelled { animation: none; }
+.expedition__exfil[data-failed] .expedition__journey-stop[data-state="here"] {
+    --tone: var(--summary-accent);
+    --marker-dot: var(--tone);
+}
+.expedition__exfil[data-failed] .expedition__journey-stop[data-state="here"] .expedition__journey-label strong {
+    color: var(--summary-highlight);
+}
+.expedition__exfil[data-failed] .expedition__journey-stop[data-state="here"] .expedition__journey-marker {
+    background: var(--marker-face);
+    box-shadow: 0 0 0 4px var(--ui-background), 0 0 20px var(--summary-border);
+}
+.expedition__exfil[data-failed] .expedition__journey-stop[data-state="here"] .expedition__journey-marker::after {
+    content: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .expedition__exfil-layout { animation: expedition-event-in .32s ease-out both; }
+}
+@container (max-width: 800px) {
     .expedition__exfil-layout {
-        grid-template: "header" "actions" "floors" "cards" / minmax(0, 1fr);
+        height: auto;
+        grid-template: "header" "cards" "actions" "floors" 360px / minmax(0, 1fr);
     }
+    .expedition__exfil-header dl { margin-left: 0; flex-wrap: wrap; }
+    .expedition__exfil-layout > .expedition__exfil-cards .shop-results__grid { max-height: 48vh; }
+    .expedition__exfil-actions { grid-template-columns: 1fr 1fr 1.6fr; }
+    .expedition__exfil[data-failed] .expedition__exfil-layout {
+        grid-template: "header" "floors" 280px "cards" "actions" / minmax(0, 1fr);
+    }
+    .expedition__failure-cards {
+        --card-width: clamp(112px, 24cqi, 180px);
+        container-type: normal;
+        overflow: visible;
+    }
+}
+@container (max-width: 500px) {
+    .expedition__exfil-actions { grid-template-columns: 1fr 1fr; }
+    .expedition__exfil-actions button:last-child { grid-column: 1 / -1; }
+    .expedition__exfil[data-failed] .expedition__exfil-actions { grid-template-columns: 1fr; }
+    .expedition__exfil[data-failed] .expedition__exfil-actions button { grid-column: 1; }
 }

@@ -7,7 +7,7 @@ import { CARD_RARITY_TIERS } from '../../types';
 
 // Dice items use the Trader's die tones; services follow them on the shelf.
 export const TRADER_ITEMS = {
-    controlled: { label: 'Controlled roll', price: 80, tone: 'var(--ui-gold)' },
+    controlled: { label: 'Control Dice', price: 80, tone: 'var(--ui-gold)' },
     reroll: { label: 'Reroll', price: 40, tone: 'var(--ui-silver)' },
     boost: { label: 'Movement +1', price: 30, tone: 'var(--ui-text)' },
     double: { label: 'Double dice', price: 60, tone: '#d0694f' },

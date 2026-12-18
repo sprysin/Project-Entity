@@ -2,18 +2,12 @@ import { cardRegistry, CardDefinition } from '../cards/CardRegistry';
 import '../cards/pawns';
 import '../cards/actions';
 import '../cards/conditions';
-import { CARD_RARITIES, type CardRarity } from '../types';
+import { rarityTiers, rollCardByRarity } from '../cards/rarity';
 import { PACKS } from './packs';
 import type { Pack } from './packs';
 
 export const PACK_SIZE = 6;
 export const ROTATION_MS = 5 * 60 * 1000;
-// Conditional chances, checked from highest tier to lowest with a fresh roll.
-// The lowest available tier is guaranteed; pool size does not change tier odds.
-export const RARITY_ROLL_CHANCES: Record<CardRarity, number> = {
-  Common: 1, Uncommon: 0.30, Rare: 0.15, Epic: 0.04,
-  Legendary: 0.0075, Mythic: 0.002, Relic: 0.002,
-};
 export function weightedPick<T>(entries: readonly T[], weight: (entry: T) => number, random = Math.random): T {
   const total = entries.reduce((sum, entry) => sum + weight(entry), 0);
   if (!entries.length || total <= 0) throw new Error('ERROR: Empty Pool');
@@ -28,20 +22,11 @@ export function packCards(pack: Pack): CardDefinition[] {
   });
 }
 export function packTiers(pack: Pack) {
-  const cards = packCards(pack);
-  return CARD_RARITIES.map(rarity => {
-    const pool = cards.filter(card => card.rarity === rarity);
-    return { rarity, chance: RARITY_ROLL_CHANCES[rarity], cards: pool };
-  })
-    .filter(group => group.cards.length);
+  return rarityTiers(packCards(pack));
 }
 export function openPack(pack: Pack, random = Math.random): CardDefinition[] {
-  const tiers = packTiers(pack).reverse();
-  if (!tiers.length) throw new Error('ERROR: Empty Pool');
-  return Array.from({ length: PACK_SIZE }, () => {
-    const pool = tiers.find((group, index) => index === tiers.length - 1 || random() < group.chance)!.cards;
-    return weightedPick(pool, () => 1, random);
-  });
+  const tiers = packTiers(pack);
+  return Array.from({ length: PACK_SIZE }, () => rollCardByRarity(tiers, random));
 }
 export interface Rotation { expiresAt: number; packIds: string[] }
 export function advanceRotation(previous: Rotation | null, now: number, random = Math.random): Rotation {
@@ -73,4 +58,4 @@ export function loadRotation(now: number): Rotation {
 export function saveRotation(rotation: Rotation) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(rotation)); } catch { /* Keep playing without storage. */ }
 }
-export { rarityColor } from '../cards/rarity';
+export { RARITY_ROLL_CHANCES, rarityColor } from '../cards/rarity';

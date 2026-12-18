@@ -1,5 +1,6 @@
 import React from 'react';
-import { Card, GameState } from '../../types';
+import { Card, GameState, CARD_RARITIES, CARD_RARITY_TIERS } from '../../types';
+import { rarityColor } from '../../cards/rarity';
 import { getDuelMvp } from '../../game/mvp';
 import { CardDetail, ScaledCard } from '../cards/CardDetail';
 import { DuelPrompt } from './DuelPrompt';
@@ -53,15 +54,49 @@ export const QuitDuelDialog: React.FC<{ onCancel: () => void; onConfirm: () => v
     );
 };
 
-export type DuelRewards = { glint: number; cards: Card[] };
+export type DuelRewards = { glint: number; cards: Card[]; newIds?: string[] };
 
-function DuelResultCard({ card, revealed }: { card?: Card; revealed: boolean }) {
+function RewardCard({ card, index, revealed, isNew, onReveal }: {
+    card: Card; index: number; revealed: boolean; isNew: boolean; onReveal: () => void;
+}) {
+    const [playing, setPlaying] = React.useState(false);
+    async function reveal(button: HTMLButtonElement) {
+        if (playing || revealed) return;
+        setPlaying(true);
+        if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && button.animate) {
+            // Legendary, Mythic and Relic share a tier. Only show the winning color at that tier.
+            const steps = [...CARD_RARITIES.slice(0, CARD_RARITY_TIERS[card.rarity]), card.rarity];
+            for (const [tier, rarity] of steps.entries()) {
+                const color = rarityColor(rarity);
+                const shake = 3 + tier * 1.5;
+                const glow = `0 0 0 4px ${color}, 0 0 ${28 + tier * 10}px ${color}aa`;
+                const pulse = button.animate([0, -1, .85, -.6, .35, 0].map((factor, beat) => ({
+                    transform: `translateX(${factor * shake}px) rotate(${factor * 1.6}deg) scale(${beat === 2 ? 1.045 : 1})`,
+                    boxShadow: beat === 5 ? `0 0 0 3px ${color}` : glow,
+                })), { duration: 310, easing: 'ease-out' });
+                await pulse.finished.catch(() => {});
+                if (!button.isConnected) return;
+            }
+        }
+        onReveal();
+    }
+    return <button type="button" className="duel-mvp-stage duel-rewards__card"
+        aria-label={revealed ? card.name + (isNew ? ' New!' : '') : `Reveal card ${index + 1}`}
+        aria-disabled={playing || revealed || undefined} data-hidden-reward={!playing && !revealed || undefined}
+        data-sound={playing || revealed ? undefined : 'select'} onClick={event => void reveal(event.currentTarget)}
+        style={revealed ? { '--reward-color': rarityColor(card.rarity) } as React.CSSProperties : undefined}>
+        <DuelResultCard card={revealed ? card : undefined} revealed={revealed} isNew={isNew} />
+    </button>;
+}
+
+function DuelResultCard({ card, revealed, isNew }: { card?: Card; revealed: boolean; isNew?: boolean }) {
     return <div className={`duel-mvp-card ${revealed ? 'is-revealed' : ''}`}>
         <div className="duel-mvp-face duel-mvp-back" aria-hidden="true">
             <ScaledCard className="w-full h-full" baseWidth={128}><div className="card-back w-full h-full" /></ScaledCard>
         </div>
         <div className="duel-mvp-face duel-mvp-front" aria-hidden={!revealed}>
             {card && <CardDetail card={card} className="w-full h-full" />}
+            {revealed && isNew && <span className="duel-rewards__new">New!</span>}
         </div>
     </div>;
 }
@@ -69,9 +104,10 @@ function DuelResultCard({ card, revealed }: { card?: Card; revealed: boolean }) 
 export const WinnerModal: React.FC<{
     gameState: GameState; isDefeat?: boolean; onQuit: (rewards?: DuelRewards) => void; children?: React.ReactNode;
     getRewards?: (gameState: GameState) => DuelRewards | null;
+    initialRewards?: DuelRewards;
     saving?: boolean;
     winnerIndex?: number | null; continueDisabled?: boolean;
-}> = ({ gameState, isDefeat, onQuit, children, getRewards, saving = false, winnerIndex, continueDisabled }) => {
+}> = ({ gameState, isDefeat, onQuit, children, getRewards, initialRewards, saving = false, winnerIndex, continueDisabled }) => {
     const mvp = gameState.isDraw ? null : getDuelMvp(gameState, winnerIndex ?? undefined);
     isDefeat = !gameState.isDraw && isDefeat;
     const dialog = React.useRef<HTMLDivElement>(null);
@@ -79,8 +115,8 @@ export const WinnerModal: React.FC<{
     const rewardTitle = React.useRef<HTMLHeadingElement>(null);
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const [revealed, setRevealed] = React.useState(reducedMotion);
-    const [reportVisible, setReportVisible] = React.useState(reducedMotion);
-    const [rewards, setRewards] = React.useState<DuelRewards | null>(null);
+    const [reportVisible, setReportVisible] = React.useState(reducedMotion || !!initialRewards);
+    const [rewards, setRewards] = React.useState<DuelRewards | null>(initialRewards ?? null);
     const [revealedRewards, setRevealedRewards] = React.useState<number[]>([]);
     const rewardsPending = !!rewards && revealedRewards.length < rewards.cards.length;
     const resultSoundPlayed = React.useRef(false);
@@ -125,17 +161,16 @@ export const WinnerModal: React.FC<{
             <div className="duel-result-layout">
                 {rewards ? <section className="duel-rewards">
                     <header className="duel-result-heading">
-                        <h2 id="duel-result-title" ref={rewardTitle} tabIndex={-1}>+<Glint amount={rewards.glint} /></h2>
+                        <h2 id="duel-result-title" ref={rewardTitle} tabIndex={-1}><span>+</span><Glint amount={rewards.glint} /></h2>
                     </header>
                     {rewards.cards.length > 0 && <div className="duel-rewards__cards">
                         {rewards.cards.map((card, index) => {
-                            const faceUp = revealedRewards.includes(index);
-                            return <button key={card.instanceId} type="button" className="duel-mvp-stage duel-rewards__card"
-                                aria-label={faceUp ? card.name : `Reveal card ${index + 1}`} aria-disabled={faceUp || undefined}
-                                data-hidden-reward={!faceUp || undefined} data-sound={faceUp ? undefined : 'select'}
-                                onClick={() => setRevealedRewards(current => current.includes(index) ? current : [...current, index])}>
-                                <DuelResultCard card={faceUp ? card : undefined} revealed={faceUp} />
-                            </button>;
+                            const firstCopy = revealedRewards.find(i => rewards.cards[i].id === card.id);
+                            return <React.Fragment key={card.instanceId}>
+                                <RewardCard card={card} index={index} revealed={revealedRewards.includes(index)}
+                                    isNew={firstCopy === index && !!rewards.newIds?.includes(card.id)}
+                                    onReveal={() => setRevealedRewards(current => [...current, index])} />
+                            </React.Fragment>;
                         })}
                     </div>}
                     <span className="sr-only" role="status">{revealedRewards.map(index => rewards.cards[index].name).join(', ')}</span>

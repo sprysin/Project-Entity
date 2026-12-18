@@ -124,6 +124,7 @@ export interface PlacedCard {
   voidOnLeave?: boolean;
   /** Field identities tracked by an Attach card. */
   attachedToInstanceIds?: string[];
+  destroyWhenAttachmentsLeave?: string[];
   attachmentStatBonuses?: { sourceInstanceId: string; atk: number; def: number }[];
   card: Card;
   position: Position;
@@ -390,8 +391,9 @@ export interface IEffect {
   pawnTypeModifier?(state: GameState, context: CardContext, target: PlacedCard, controllerIndex: number): PawnType | undefined;
   /** Face-up observers of an actual field destruction, preserving cause and controller. */
   onFieldCardDestroyed?(state: GameState, context: CardContext & { destroyedCard: Card; controllerIndex: number; destroyingPlayerIndex: number; position: Position; cause: 'battle' | 'effect' | 'cost' | 'rule' }): EffectResult;
-  /** Limited automatic protection while this card remains face-up on the field. */
-  destructionProtection?: { uses: number; causes: ('battle' | 'effect')[] };
+  /** Automatic protection while face-up. Omit uses for unlimited protection. */
+  destructionProtection?: { uses?: number; causes: ('battle' | 'effect')[] };
+  destroyInPosition?: Position.ATTACK | Position.DEFENSE;
   /** Restrict an onSummon handler to Normal/Tribute Summons. */
   normalSummonOnly?: boolean;
   /** Face-up Attach sources constrain attacks against the target's controller. */

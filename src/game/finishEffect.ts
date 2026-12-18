@@ -1,7 +1,8 @@
-import { isLand } from './field';
+import { fieldEntries, isLand } from './field';
 import { Card, CardType, GameState } from '../types';
-import { destroyOrphanedAttachments } from './attachments';
+import { destroyFieldCard, destroyOrphanedAttachments } from './attachments';
 import { sendToOwnerPile } from './cardOwnership';
+import { cardRegistry } from '../cards/CardRegistry';
 
 /** Complete an activation atomically; locate the source by identity, never by an old slot. */
 export function finishEffect(state: GameState, card: Card, log?: string): GameState {
@@ -25,6 +26,11 @@ export function checkVictory(state: GameState): GameState {
         if (zone?.position === 'HIDDEN') delete zone.counters;
     }
     destroyOrphanedAttachments(state);
+    for (const { zone, target } of fieldEntries(state)) {
+        if (zone.position === cardRegistry.getEffect(zone.card.id)?.destroyInPosition) {
+            destroyFieldCard(state, zone.card.instanceId, 'rule', target.playerIndex);
+        }
+    }
     if (state.winner) return state;
     if (state.players.every(player => player.lp <= 0)) {
         return { ...state, winner: 'Draw', isDraw: true, resultReason: 'lp' };

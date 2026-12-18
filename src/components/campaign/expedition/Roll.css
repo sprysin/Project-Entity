@@ -11,6 +11,129 @@
     display: grid;
     justify-items: center;
 }
+.expedition__roll-form { position: relative; }
+.expedition__controlled-roll {
+    position: absolute;
+    inset-inline: 0;
+    bottom: calc(100% + 8px);
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 3px;
+    padding: 5px;
+    min-width: 0;
+    background: var(--hud-fill);
+    border: 1px solid var(--ui-silver);
+    box-shadow: 0 6px 12px #0008;
+}
+.expedition__controlled-roll label { position: relative; }
+.expedition__controlled-roll input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+.expedition__controlled-roll span {
+    display: grid;
+    place-items: center;
+    height: 42px;
+    background: linear-gradient(#32363b, #191b1e);
+    color: var(--ui-text);
+    font: 700 18px var(--exp-font);
+}
+.expedition__controlled-roll input:hover + span { background: #464a50; }
+.expedition__controlled-roll input:checked + span {
+    color: var(--ui-gold-highlight);
+    background: #392e17;
+    box-shadow: inset 0 0 0 1px var(--ui-gold), inset 0 -3px var(--ui-gold);
+}
+.expedition__controlled-roll input:focus-visible + span { outline: 2px solid white; outline-offset: -2px; }
+.expedition__dice-picker {
+    position: absolute;
+    right: calc(100% + 12px);
+    bottom: 0;
+}
+.expedition__dice-picker .deck-secondary.expedition__dice-toggle {
+    padding-inline: clamp(14px, 1.6cqi, 24px);
+    gap: 12px;
+    color: var(--ui-text);
+    border-color: var(--ui-silver);
+    background: linear-gradient(120deg, #393e44, #191c20);
+}
+.expedition__dice-picker .expedition__dice-toggle:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    background: linear-gradient(120deg, #50565c, #292d31);
+    border-color: var(--ui-text);
+}
+.expedition__dice-toggle span {
+    width: 1em;
+    height: .65em;
+    background: currentColor;
+    clip-path: polygon(0 76%, 50% 0, 100% 76%, 84% 100%, 50% 48%, 16% 100%);
+    transition: transform .2s ease;
+}
+.expedition__dice-toggle[aria-expanded="true"] span { transform: rotate(180deg); }
+.expedition__dice-list {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    display: grid;
+    grid-template-rows: 0fr;
+    width: min(310px, 90cqi);
+    z-index: 2;
+    filter: drop-shadow(0 10px 16px #0009);
+    opacity: 0;
+    transition: grid-template-rows .22s ease-out, opacity .18s ease-out;
+}
+.expedition__dice-list[data-open="true"] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+}
+.expedition__dice-list[data-open="false"] { pointer-events: none; }
+.expedition__dice-options {
+    display: grid;
+    min-height: 0;
+    overflow: hidden auto;
+    max-height: 60vh;
+    background: var(--hud-fill);
+    box-shadow: inset 0 0 0 1px var(--ui-gold-border), inset 0 4px var(--ui-gold);
+}
+.expedition__dice-options button {
+    display: grid;
+    grid-template-columns: 60px 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 18px 6px 8px;
+    margin-inline: 1px;
+    border-bottom: 1px solid #ffffff24;
+    color: var(--ui-text);
+    background: linear-gradient(105deg, #33353a90, #10101290);
+    font: 700 15px var(--exp-font);
+    text-align: left;
+    cursor: pointer;
+}
+.expedition__dice-options button:first-child { margin-top: 4px; }
+.expedition__dice-options button:last-child { margin-bottom: 1px; }
+.expedition__dice-sample {
+    display: grid;
+    place-items: center;
+    container-type: size;
+    height: 54px;
+}
+.expedition__dice-options strong { color: var(--ui-gold-highlight); font-variant-numeric: tabular-nums; }
+.expedition__dice-options button[aria-pressed="true"] {
+    color: var(--ui-gold-highlight);
+    background: linear-gradient(105deg, #e4b94f40, #e4b94f12);
+    box-shadow: inset 4px 0 var(--ui-gold);
+}
+.expedition__dice-options button:is(:hover, :focus-visible) {
+    background-color: #51432a;
+    outline: 1px solid var(--ui-gold-highlight);
+    outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .expedition__dice-toggle span, .expedition__dice-list { transition: none; }
+}
 /* Lit plinth under the roll button. */
 .expedition__dock::before {
     content: '';
@@ -22,7 +145,7 @@
     background: radial-gradient(closest-side, #f5c55b55, #c9922f1f 55%, transparent);
     pointer-events: none;
 }
-.expedition__roll .expedition__roll-die {
+.expedition__roll .expedition__roll-die, .expedition__roll .expedition__dice-toggle {
     gap: clamp(10px, 1.6cqi, 20px);
     min-height: 70px;
     padding: 10px clamp(18px, 3cqi, 38px) 10px clamp(12px, 2cqi, 22px);

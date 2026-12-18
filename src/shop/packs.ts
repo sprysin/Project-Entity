@@ -47,7 +47,8 @@ export const PACKS: readonly Pack[] = [
       'P_Fledgling_Recruiter',
       'P_Gelorex_The_Stomper',
       'P_United_Army_Of_Soldiers',
-      'P_Void_Arch_Magnis', 'P_Bombastic_Battle_Medic'
+      'P_Void_Arch_Magnis', 'P_Bombastic_Battle_Medic',
+      'P_Trick_Wolf', 'C_Husk_Of_Remembrance', 'P_Soldier_Training_Dummy'
     ]
   },
   {
@@ -55,20 +56,20 @@ export const PACKS: readonly Pack[] = [
     chaseCardIds: ['P_United_Army_Of_Soldiers', 'P_Force_Fire_Sparkling_Commander', 'P_Engine_Interloper'],
     cardIds: ['P_Infantry_Soldier', 'P_Soldier_Of_The_High_Ground', 'P_Force_Fire_Sparker', 'P_Force_Fire_Sparkling_Commander',
       'P_Blazing_Pyrotechnic', 'P_Engine_Interloper', 'P_United_Army_Of_Soldiers', 'P_Bombastic_Battle_Medic', 'A_Dagger_Of_The_Damned', 'P_Spark_Popper', 'P_High_King', 'P_Fledgling_Recruiter', 'C_Explosive_Exit',
-      'A_Call_To_Arms', 'A_Flaming_Phenix_Rebirth', 'A_Withering_Sword', 'C_Reinforcement', 'C_Orcustrated_Frontline_Unit', 'C_Last_Resort']
+      'A_Call_To_Arms', 'A_Flaming_Phenix_Rebirth', 'A_Withering_Sword', 'C_Reinforcement', 'C_Orcustrated_Frontline_Unit', 'C_Last_Resort', 'P_Soldier_Training_Dummy']
   },
   {
     id: '02', name: 'Graveyard Overgrowth', description: 'Spores of flesh and bone, rise again!', icon: 'fa-seedling', color: '#88dca2', rotationWeight: 2,
     chaseCardIds: ['P_Zombie_Necromancer', 'C_What_Grows_In_The_Graveyard', 'P_Treacherous_Ivy'],
     cardIds: ['P_Curse_Giving_Ghost', 'P_Zombie_Necromancer', 'C_What_Grows_In_The_Graveyard', 'P_Treacherous_Ivy', 'P_Covert_Cricket', 'P_Lingering_Lamb',
       'P_Glitter_Grub', 'P_Glitter_Guard_Beatle', 'A_Shrouded_Kingdom', 'A_Sacrificial_Lamb', 'A_Quick_Recovery', 'A_Withering_Sword', 'C_Dark_Draw', 'A_Phantasmagoria',
-      'C_Call_From_The_Depths', 'C_Unified_Soul_Link']
+      'C_Call_From_The_Depths', 'C_Unified_Soul_Link', 'C_Husk_Of_Remembrance']
   },
   {
     id: '03', name: 'Hunting Season', description: 'Forge a path through the forest with beasts and birds of prey.', icon: 'fa-paw', color: '#f59f49c2', rotationWeight: 2,
     chaseCardIds: ['P_Big_Bear_Beast_King', 'A_Hunters_Mark', 'A_Mark_Of_The_Forest_Hunter'],
     cardIds: ['P_Big_Bear_Beast_King', 'P_Big_Beast_King_Rider', 'A_Hunters_Mark', 'A_Thick_Fat', 'A_Hunters_Spoils', 'C_Escape_Plan', 'P_Elk_Of_The_Forest', 'P_Force_Fire_Sparkling_Admeral', 'P_Forest_Hunter', 'A_Big_Feast', 'C_Troubled_Choice',
-      'P_Quickstrike_Serpent', 'A_Mark_Of_The_Forest_Hunter', 'A_Tribute_Tribunal', 'A_For_The_Greater_Good']
+      'P_Quickstrike_Serpent', 'A_Mark_Of_The_Forest_Hunter', 'A_Tribute_Tribunal', 'A_For_The_Greater_Good', 'P_Trick_Wolf']
   },
   {
     id: '04', name: 'Demonic Delights', description: 'Cook up a storm of monsterus meats and vengeful vegetables to form a feast one shall never forget.',

@@ -55,6 +55,7 @@ interface GameViewProps {
   /** Player one's LP when it carries over from an earlier duel. */
   startingLp?: [number, number];
   opponentName?: string;
+  opponentLevel?: number;
   /** Dev builds only: pressing X deducts 800 LP from the AI opponent. */
   devOpponentDamage?: boolean;
 }
@@ -74,11 +75,11 @@ const GameView: React.FC<DuelEntryProps> = ({ introTitle, onlineIntro, ...props 
   }, [introOpen, onIntroStart]);
 
   if (introOpen && introTitle) {
-    const { remote, opponentMode, opponentName } = props;
+    const { remote, opponentMode, opponentName, opponentLevel } = props;
     const ai = opponentMode === 'ai';
     const opponent = remote
       ? { name: remote.view.game.players[1 - remote.seat].name, image: remote.opponentImage, level: remote.opponentLevel }
-      : { name: opponentName ?? (ai ? 'AI' : 'Player 2'), ai };
+      : { name: opponentName ?? (ai ? 'AI' : 'Player 2'), level: opponentLevel, ai };
     return <DuelIntro title={introTitle} opponent={opponent} onComplete={finishIntro} />;
   }
 
@@ -89,7 +90,10 @@ const GameView: React.FC<DuelEntryProps> = ({ introTitle, onlineIntro, ...props 
  * GameView Component
  * The core battle interface. Manages game state, turn logic, animations, and user interactions.
  */
-const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, getRewards, quitMessage, initialDecks, opponentMode = 'self' as OpponentMode, debugSettings = {}, remote: incomingRemote, createInitialState, startingLp, opponentName, devOpponentDamage }) => {
+const DuelGameplay: React.FC<GameViewProps> = ({
+  onQuit, onComplete, getRewards, quitMessage, initialDecks, opponentMode = 'self' as OpponentMode,
+  debugSettings = {}, remote: incomingRemote, createInitialState, startingLp, opponentName, opponentLevel, devOpponentDamage,
+}) => {
   const { gameState, state, actions, remote } = useGameLogic(initialDecks, opponentMode, debugSettings, incomingRemote, createInitialState, startingLp, opponentName);
   const [startingHandIndices, setStartingHandIndices] = React.useState<number[]>([]);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
@@ -125,7 +129,7 @@ const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, getRewards,
     <div ref={entry} tabIndex={-1} aria-label="Duel board" className={settingsOpen ? 'hidden' : 'flex flex-1 min-h-0 outline-none'}>
       <DuelBoard gameState={gameState} state={state} actions={actions} onQuit={onQuit} onComplete={onComplete} getRewards={getRewards} quitMessage={quitMessage}
         onSettings={createInitialState ? undefined : () => setSettingsOpen(true)} initialDecks={initialDecks}
-        opponentMode={opponentMode} debugSettings={debugSettings} remote={remote} createInitialState={createInitialState} />
+        opponentMode={opponentMode} opponentLevel={opponentLevel} debugSettings={debugSettings} remote={remote} createInitialState={createInitialState} />
     </div>
     {settingsOpen && <Settings backLabel="Back to duel" onBack={() => {
       setSettingsOpen(false);
@@ -136,7 +140,10 @@ const DuelGameplay: React.FC<GameViewProps> = ({ onQuit, onComplete, getRewards,
 
 type DuelBoardProps = GameViewProps & Pick<ReturnType<typeof useGameLogic>, 'state' | 'actions'> & { gameState: GameState; onSettings?: () => void };
 
-const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit, onComplete, getRewards, quitMessage, onSettings, initialDecks, opponentMode, debugSettings, remote, createInitialState }) => {
+const DuelBoard: React.FC<DuelBoardProps> = ({
+  gameState, state, actions, onQuit, onComplete, getRewards, quitMessage, onSettings, initialDecks,
+  opponentMode, opponentLevel, debugSettings, remote, createInitialState,
+}) => {
   const summonEffects = state.summonEffects;
   const ritualFor = (instanceId?: string) => summonEffects.find(event => event.kind === 'vassal' && event.card.instanceId === instanceId);
   const evolutionFor = (instanceId?: string) => state.evolutions.find(event => event.cardId === instanceId);
@@ -208,9 +215,10 @@ const DuelBoard: React.FC<DuelBoardProps> = ({ gameState, state, actions, onQuit
   const { fannedOutPiles, profileImage } = getSettings();
   const isLocalSeat = (index: number) => remote ? index === remote.seat : gameState.players[index].id === 'player1';
   const profileImageForSeat = (index: number) => isLocalSeat(index) ? profileImage : remote?.opponentImage ?? null;
+  const opponentProfileLevel = remote ? remote.opponentLevel : opponentLevel;
   const coinProfileForSeat = (index: number) => ({
     image: profileImageForSeat(index),
-    level: isLocalSeat(index) ? accountProgress(getAccount().totalXp).level : remote?.opponentLevel,
+    level: isLocalSeat(index) ? accountProgress(getAccount().totalXp).level : opponentProfileLevel,
   });
   const reveal = gameState.peekEvents?.find(event => event.viewerPlayerIndex === viewIndex);
   const drawnBomb = gameState.drawnBombs?.[0];

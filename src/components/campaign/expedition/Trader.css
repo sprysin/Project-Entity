@@ -190,7 +190,8 @@
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    gap: clamp(12px, 1.1cqi, 24px);
+    --shelf-gap: clamp(12px, 1.1cqi, 24px);
+    gap: var(--shelf-gap);
     /* Headroom so the hover lift isn't clipped by the scroll container. */
     margin: -12px 0 0;
     padding: 12px 6px 4px;
@@ -199,7 +200,8 @@
 }
 .expedition__ware {
     flex: 1 0 106px;
-    max-width: 184px;
+    /* Match the ten-item Expedition shelf even when fewer wares are offered. */
+    max-width: clamp(106px, (100% - 9 * var(--shelf-gap)) / 10, 184px);
     display: grid;
     grid-template-columns: 100%;
     gap: 12px;

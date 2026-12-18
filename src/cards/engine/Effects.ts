@@ -13,6 +13,7 @@ import { dealEffectDamage } from '../../game/fieldEvents';
 import { chooseCard, randomSelection, selectFieldCards, takeSelectedCard } from './Selections';
 import { canPayLevelTribute, LevelTributeOptions } from '../../game/levelTributes';
 import { recordDuelAction } from '../../game/duelReport';
+import { controlledDestroyedPawns, originalPawnStat } from './Queries';
 
 export const Effect = {
     /** Attribute changes last on the field; Pawn Type overrides also support timed expiration. */
@@ -469,7 +470,7 @@ export const Effect = {
     }),
 
     /** Placement is chosen before activation; both humans and AI use the same request. */
-    SummonToken: (id: string, count = 1, properties: Partial<Pick<Card, 'atk' | 'def' | 'level' | 'attribute'>> = {}): EffectStep => (state, context) => {
+    SummonToken: (id: string, count = 1, properties: Partial<Pick<Card, 'name' | 'atk' | 'def' | 'level' | 'attribute'>> = {}): EffectStep => (state, context) => {
         const player = state.players[context.playerIndex];
         const definition = cardRegistry.getCard(id);
         if (!definition || definition.pawnSubtype !== PawnSubtype.TOKEN || !Number.isInteger(count) || count < 1) return { halt: true };
@@ -490,6 +491,23 @@ export const Effect = {
                 hasChangedPosition: false, summonedTurn: state.turnNumber, isSetTurn: false, specialSummoned: true
             };
         }
+    },
+    /** Copy a Pawn from the current destruction response, even if it left no card in Discard. */
+    AttachToDestroyedPawnToken: (tokenId: string): EffectStep => (state, context) => {
+        const pawns = controlledDestroyedPawns(context);
+        if (pawns.length > 1 && context.effectId === undefined) {
+            return { requireEffectChoice: pawns.map(card => ({ id: card.instanceId, label: card.name, disabled: false })) };
+        }
+        const pawn = context.effectId === undefined ? pawns[0] : pawns.find(card => card.instanceId === context.effectId);
+        if (!pawn) return { halt: true };
+        const summon = Effect.SummonToken(tokenId, 1, {
+            name: pawn.name, level: pawn.level, atk: originalPawnStat(pawn, 'atk'), def: originalPawnStat(pawn, 'def')
+        })(state, context);
+        if (summon) return summon;
+        return Effect.AttachToTarget(0, true)(state, {
+            ...context, targets: undefined,
+            target: { playerIndex: context.playerIndex, type: 'pawn', index: context.pawnPlacement!.slot }
+        });
     },
     /** Mill in deck order, preserving ownership and sent-to-Discard reactions. */
     MillDeck: (count: number, playerIndex: Dynamic<number>, onSent?: (cards: Card[]) => EffectStep): EffectStep => (state, context) => {
@@ -518,6 +536,18 @@ export const Effect = {
         if (!zone) return { halt: true };
         if (destroyFieldCard(draftState, zone.card.instanceId, 'effect', context.playerIndex)) return onDestroyed?.(draftState, context);
     },
+    /** Destroy the immediate neighbors in the source row and the Pawn directly across. */
+    DestroyPawnsAdjacentAndAcross: (): EffectStep => (state, context) => {
+        const field = fieldEntries(state).filter(({ target }) => target.type === 'pawn');
+        const source = field.find(({ zone }) => zone.card.instanceId === context.card.instanceId);
+        if (!source) return { halt: true };
+        for (const { zone, target } of field) {
+            const distance = Math.abs(target.index - source.target.index);
+            if (distance === (target.playerIndex === source.target.playerIndex ? 1 : 0)) {
+                destroyFieldCard(state, zone.card.instanceId, 'effect', context.playerIndex);
+            }
+        }
+    },
     /** Has the opponent choose one card in their hand to reveal privately to this effect's controller. */
     PeekOpponentHand: (): EffectStep => (draftState, context) => {
         const ownerPlayerIndex = 1 - context.playerIndex;
@@ -540,7 +570,7 @@ export const Effect = {
     },
 
     /** Attach to a field card by identity; supports Pawn, Action and Condition targets. */
-    AttachToTarget: (targetIndex = 0): EffectStep => (state, context) => {
+    AttachToTarget: (targetIndex = 0, destroyTargetOnLeave = false): EffectStep => (state, context) => {
         const target = getEffectTarget(context, targetIndex);
         const source = state.players[context.playerIndex].actionZones.find(z => z?.card.instanceId === context.card.instanceId);
         const destination = target && targetZone(state, target);
@@ -548,6 +578,9 @@ export const Effect = {
         // AI previews legal hand plays before a field slot is chosen.
         if (!source) return context.execution !== 'resolve' && state.players[context.playerIndex].hand.some(c => c.instanceId === context.card.instanceId) ? undefined : { halt: true };
         source.attachedToInstanceIds = [...new Set([...(source.attachedToInstanceIds ?? []), destination.card.instanceId])];
+        if (destroyTargetOnLeave) {
+            destination.destroyWhenAttachmentsLeave = [...new Set([...(destination.destroyWhenAttachmentsLeave ?? []), source.card.instanceId])];
+        }
     },
     /** Changes every Pawn in a player scope to the requested position. */
     ChangeAllPawnPositions: (scope: TargetSelectScope, newPosition: Position, onChanged?: (count: number) => EffectStep): EffectStep => (draftState, context) => {

@@ -194,12 +194,12 @@ export function useCardMotion(game: GameState | null, refs: RefObject<Map<string
         if (previousGame.current && !reducedMotion) {
             const animateDeckShuffle = (deck: HTMLElement | undefined, delay = 0) => {
                 const shuffle = deck?.animate?.([
-                    { transform: 'translateY(0)' },
-                    { transform: 'translateY(-12px)' },
-                    { transform: 'translateY(12px)' },
-                    { transform: 'translateY(-8px)' },
-                    { transform: 'translateY(8px)' },
-                    { transform: 'translateY(0)' }
+                    { transform: 'translateX(0)' },
+                    { transform: 'translateX(-12px)' },
+                    { transform: 'translateX(12px)' },
+                    { transform: 'translateX(-8px)' },
+                    { transform: 'translateX(8px)' },
+                    { transform: 'translateX(0)' }
                 ], { duration: 450, delay, easing: 'ease-out' });
                 if (!shuffle) return;
                 setLandings(current => [...current, shuffle]);

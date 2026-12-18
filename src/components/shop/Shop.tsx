@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import BackToHubButton from '../common/BackToHubButton';
 import PageBrand from '../common/PageBrand';
-import Glint from '../common/Glint';
+import { Merchant, type MerchantProps } from './Merchant';
 import { CardDetail } from '../cards/CardDetail';
 import { CardDescription, CardPreview } from '../cards/CardPreview';
 import { CardDefinition } from '../../cards/CardRegistry';
@@ -11,7 +11,6 @@ import { CARD_RARITY_TIERS } from '../../types';
 import { DEBUG_PACK, PACKS } from '../../shop/packs';
 import type { Pack } from '../../shop/packs';
 import { advanceRotation, loadRotation, openPack, packCards, PACK_SIZE, rarityColor, saveRotation } from '../../shop/PackLogic';
-import { PACK_PRICE } from '../../game/expedition';
 import './Shop.css';
 
 const tone = (color: string) => ({ '--pack-color': color } as React.CSSProperties);
@@ -59,10 +58,7 @@ function PackShowcase({ pack, onInspect }: { pack: Pack; onInspect: (card: CardD
   </div>;
 }
 
-/** The Campaign merchant charges Glint and keeps the cards; the free shop does neither. */
-type Merchant = { glint: number; buy: (cost: number, cardIds: string[]) => Promise<void> };
-
-export default function Shop({ onBack, merchant }: { onBack: () => void; merchant?: Merchant }) {
+export default function Shop({ onBack, merchant }: { onBack: () => void; merchant?: MerchantProps }) {
   const [now, setNow] = useState(Date.now);
   const [rotation, setRotation] = useState(() => loadRotation(Date.now()));
   const [opening, setOpening] = useState<{ pack: Pack; cards: CardDefinition[] } | null>(null);
@@ -71,9 +67,10 @@ export default function Shop({ onBack, merchant }: { onBack: () => void; merchan
   const [summary, setSummary] = useState(false);
   const [inspected, setInspected] = useState<CardDefinition | null>(null);
   const [notice, setNotice] = useState('');
-  const [buying, setBuying] = useState(false);
+  const campaign = !!merchant;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
+    if (campaign) return;
     const tick = () => {
       const time = Date.now();
       setNow(time);
@@ -82,8 +79,8 @@ export default function Shop({ onBack, merchant }: { onBack: () => void; merchan
     const interval = window.setInterval(tick, 250);
     window.addEventListener('focus', tick);
     return () => { window.clearInterval(interval); window.removeEventListener('focus', tick); };
-  }, []);
-  useEffect(() => saveRotation(rotation), [rotation]);
+  }, [campaign]);
+  useEffect(() => { if (!campaign) saveRotation(rotation); }, [campaign, rotation]);
   useEffect(() => { heading.current?.focus(); }, [opening, selected, summary]);
   const remaining = Math.max(0, Math.ceil((rotation.expiresAt - now) / 1000));
   const timer = `${Math.floor(remaining / 60).toString().padStart(2, '0')}:${(remaining % 60).toString().padStart(2, '0')}`;
@@ -93,25 +90,19 @@ export default function Shop({ onBack, merchant }: { onBack: () => void; merchan
     setOpening({ pack, cards });
     playSound('to-the-void');
   };
-  const price = (count: number) => merchant ? PACK_PRICE * count : 0;
-  const cost = String(price(1)).padStart(3, '0');
-  const startOpening = async (pack: Pack, selectedSlot: number, count: 1 | 5) => {
+  const openBatches = (pack: Pack, batches: CardDefinition[][]) => {
+    setSession({ pack, batches, index: 0 });
+    setSelected(null); setSummary(false);
+    beginOpening(pack, batches[0]);
+  };
+  const startOpening = (pack: Pack, selectedSlot: number, count: 1 | 5) => {
     const current = advanceRotation(rotation, Date.now());
     setRotation(current);
     if (current.packIds[selectedSlot] !== pack.id) {
       setNotice('This slot has rotated. Choose a pack from the new lineup.');
       setOpening(null); setSelected(null); return;
     }
-    const batches = Array.from({ length: count }, () => openPack(pack));
-    if (merchant) {
-      setBuying(true);
-      try { await merchant.buy(price(count), batches.flat().map(card => card.id)); }
-      catch (error) { setNotice(error instanceof Error ? error.message : 'The purchase could not be saved.'); return; }
-      finally { setBuying(false); }
-    }
-    setSession({ pack, batches, index: 0 });
-    setSelected(null); setSummary(false);
-    beginOpening(pack, batches[0]);
+    openBatches(pack, Array.from({ length: count }, () => openPack(pack)));
   };
   const continueOpening = () => {
     if (session && session.index + 1 < session.batches.length) {
@@ -126,6 +117,7 @@ export default function Shop({ onBack, merchant }: { onBack: () => void; merchan
     .sort((a, b) => CARD_RARITY_TIERS[b.card.rarity] - CARD_RARITY_TIERS[a.card.rarity]
       || a.card.name.localeCompare(b.card.name) || a.card.id.localeCompare(b.card.id)) : [];
   const browsing = !opening && !selected && !summary;
+  if (merchant && browsing) return <Merchant {...merchant} onBack={onBack} onOpen={openBatches} />;
   return <main className="entity-page shop">
     <header className="entity-topbar"><PageBrand section={merchant ? 'CAMPAIGN / MERCHANT' : 'SHOP / CARD DEALER'} />
       <BackToHubButton onClick={browsing ? onBack : returnToShop} label={browsing ? merchant && 'Back to campaign' : 'Back to shop'} />
@@ -133,7 +125,6 @@ export default function Shop({ onBack, merchant }: { onBack: () => void; merchan
     <div className={`shop-body${opening ? ' shop-body--opening' : selected ? ' shop-body--detail' : ''}`}>
       {!selected && !summary && <div className="shop-heading entity-section-heading"><div>{browsing && <span className="shop-eyebrow">VENDOR: CARD DEALER</span>}
         <h1 className="entity-title" ref={heading} tabIndex={-1}>{opening ? opening.pack.name : summary ? 'SESSION PULLS' : selected ? selected.pack.name : <>PACK <em>SELECTION</em></>}</h1></div>
-        {browsing && merchant && <div className="shop-clock"><strong><Glint amount={merchant.glint} /></strong></div>}
         {browsing && <div className="shop-clock"><small>NEXT ROTATION</small><strong> {timer}</strong></div>}
       </div>}
       {opening && session && session.batches.length > 1 && <span className="shop-session-progress">PACK {session.index + 1} / {session.batches.length}</span>}
@@ -154,13 +145,12 @@ export default function Shop({ onBack, merchant }: { onBack: () => void; merchan
           <dl className="shop-pack-detail__stats">
             <div><dt>CARDS IN POOL</dt><dd>{selected.pack.cardIds.length}</dd></div>
             <div><dt>CARDS PER PACK</dt><dd>{PACK_SIZE}</dd></div>
-            <div><dt>PACK COST</dt><dd>{cost}</dd></div>
-            {merchant && <div><dt>GLINT</dt><dd><Glint amount={merchant.glint} /></dd></div>}
+            <div><dt>PACK COST</dt><dd>000</dd></div>
           </dl>
           <div className="shop-pack-detail__purchase">
             <div className="shop-pack-detail__actions">
-              <button className="entity-primary shop-pack-option" aria-label="OPEN 1 PACK" disabled={buying || (merchant && merchant.glint < price(1))} onClick={() => startOpening(selected.pack, selected.slot, 1)}><strong>OPEN 1 PACK</strong><small>{PACK_SIZE} cards{merchant && <> · <Glint amount={price(1)} /></>}</small></button>
-              <button className="entity-primary shop-pack-option shop-pack-option--batch" aria-label="OPEN 5 PACKS" disabled={buying || (merchant && merchant.glint < price(5))} onClick={() => startOpening(selected.pack, selected.slot, 5)}><strong>OPEN 5 PACKS</strong><small>{PACK_SIZE * 5} cards{merchant && <> · <Glint amount={price(5)} /></>}</small></button>
+              <button className="entity-primary shop-pack-option" aria-label="OPEN 1 PACK" onClick={() => startOpening(selected.pack, selected.slot, 1)}><strong>OPEN 1 PACK</strong><small>{PACK_SIZE} cards</small></button>
+              <button className="entity-primary shop-pack-option shop-pack-option--batch" aria-label="OPEN 5 PACKS" onClick={() => startOpening(selected.pack, selected.slot, 5)}><strong>OPEN 5 PACKS</strong><small>{PACK_SIZE * 5} cards</small></button>
             </div>
           </div>
         </div>
@@ -170,11 +160,11 @@ export default function Shop({ onBack, merchant }: { onBack: () => void; merchan
           return <button key={`${index}-${id}`} className="shop-pack entity-panel" style={tone(pack.color)} data-sound="select" onClick={() => { setSelected({ pack, slot: index }); setNotice(''); }}>
             <span className="shop-pack__top">{index === 0 ? 'TEMP PACK' : `FEATURED SLOT / 0${index}`}</span>
             <PackArtwork pack={pack} /><div className="shop-pack__copy"><h2>{pack.name}</h2>
-              <span className="shop-pack__cta">PACK COST <span>{cost}</span></span>
+              <span className="shop-pack__cta">PACK COST <span>000</span></span>
             </div>
           </button>;
         })}</div>
-        {!merchant && <div className="shop-opening-actions">
+        <div className="shop-opening-actions">
           <button type="button" className="shop-button entity-primary" data-sound="select" onClick={() => { setSession(null); beginOpening(DEBUG_PACK, packCards(DEBUG_PACK)); }}>Debug pulls</button>
           <button type="button" className="shop-button entity-primary" data-sound="select" onClick={() => {
             const time = Date.now();
@@ -182,7 +172,7 @@ export default function Shop({ onBack, merchant }: { onBack: () => void; merchan
             setRotation(current => advanceRotation({ ...current, expiresAt: time }, time));
             setNotice('');
           }}>Debug reroll packs</button>
-        </div>}
+        </div>
       </>}
     </div>
     {inspected && <CardPreview card={inspected} packColor={selected?.pack.color ?? opening?.pack.color ?? session?.pack.color ?? rarityColor(inspected.rarity)} onClose={() => setInspected(null)} />}

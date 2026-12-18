@@ -2,6 +2,7 @@ import { ActionSubtype, CardType } from '../../../types';
 import { CardModule } from '../../CardRegistry';
 import { buildEffect } from '../../engine/Builder';
 import { Effect } from '../../engine/Effects';
+import { controlledDestroyedPawns } from '../../engine/Queries';
 
 export default [{
     cardData: {
@@ -10,12 +11,11 @@ export default [{
         effectText: 'When a Pawn you control is destroyed, add 1 "Time Bomb" Bomb to your opponent’s deck. If the Pawn was Level 8 or higher, add 2 "Time Bomb" Bombs instead. Time Bomb: ON DRAW: Send the top 2 cards from your deck to the Discard.'
     },
     effect: {
-        canActivate: (state, context) => !!state.response?.fieldDestructions?.some(event =>
-            event.controllerIndex === context.playerIndex && event.card.type === CardType.PAWN),
+        canActivate: (state, context) => controlledDestroyedPawns({ ...context, fieldDestructions: state.response?.fieldDestructions }).length > 0,
         onActivate: buildEffect([(state, context) => {
-            const pawns = context.fieldDestructions?.filter(event => event.controllerIndex === context.playerIndex && event.card.type === CardType.PAWN);
-            if (!pawns?.length) return { halt: true };
-            return Effect.ShuffleBombsIntoDeck('A_Time_Bomb', pawns.some(event => event.card.level >= 8) ? 2 : 1,
+            const pawns = controlledDestroyedPawns(context);
+            if (!pawns.length) return { halt: true };
+            return Effect.ShuffleBombsIntoDeck('A_Time_Bomb', pawns.some(card => card.level >= 8) ? 2 : 1,
                 (_state, context) => 1 - context.playerIndex)(state, context);
         }])
     }

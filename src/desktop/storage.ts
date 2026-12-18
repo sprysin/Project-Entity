@@ -5,7 +5,8 @@ import { isReservePawn } from '../game/cardHelpers';
 import { ActivationPopupMode, GameState } from '../types';
 import { DuelStats, emptyDuelStats, getDuelReport } from '../game/duelReport';
 import starterDeck from '../data/starter-deck.json';
-import { parseSavedRun } from '../game/expedition';
+import { merchantStock, sellableCopies, type SinglePurchases } from '../shop/merchant';
+import { cardPrice, parseSavedRun } from '../game/expedition';
 import { draftPool } from '../game/draftDuel';
 
 export interface AccountStatistics extends DuelStats {
@@ -38,7 +39,7 @@ export interface SaveData {
   account: { totalXp: number; lastDuelId: string | null; statistics: AccountStatistics };
   /** Campaign cards are earned separately from the free card pool. */
   /** `run` is a saved Expedition (see `serializeRun`); Campaign resumes it while present. */
-  campaign: { glint: number; collection: Pick<SavedDeck, 'cards' | 'reserve'>; decks: SavedDeck[]; run: unknown };
+  campaign: { glint: number; collection: Pick<SavedDeck, 'cards' | 'reserve'>; decks: SavedDeck[]; run: unknown; purchases?: SinglePurchases };
   settings: { activationPopupMode: ActivationPopupMode; username: string; profileImage: string | null; volume: number; fannedOutPiles: boolean; artGlow: boolean };
 }
 function newCampaign(): SaveData['campaign'] {
@@ -105,7 +106,10 @@ export function migrateSave(raw: unknown, onCardPoolChange?: () => void): SaveDa
     if (!Array.isArray(savedDecks)) throw new Error('Invalid campaign deck library in save file.');
     const campaignDecks = savedDecks.map(parseOwned);
     if (new Set(campaignDecks.map(deck => deck.id)).size !== campaignDecks.length) throw new Error('Duplicate campaign deck IDs in save file.');
+    const purchases = data.campaign.purchases;
     campaign = {
+      purchases: purchases && Number.isSafeInteger(purchases.expiresAt) && Array.isArray(purchases.ids)
+        && purchases.ids.every(id => typeof id === 'string') ? purchases : undefined,
       glint: data.campaign.glint, collection: parsePool(data.campaign.collection), decks: campaignDecks,
       // A damaged run save is dropped rather than blocking the rest of the save.
       run: parseSavedRun(data.campaign.run) ? data.campaign.run : null,
@@ -237,6 +241,31 @@ export const saveExpeditionDeck = (deck: SavedDeck, overwrite: boolean) => {
 };
 /** Adds or spends Glint and adds earned cards in one write; never allows a negative balance. */
 export const changeCampaign = (glint: number, cardIds: readonly string[] = []) => update(previous => withRewards(previous, glint, cardIds));
+export const buySingle = (id: string, expiresAt: number) => update(previous => {
+  const stock = merchantStock(Date.now());
+  const card = stock.singles.find(card => card.id === id);
+  const purchases = previous.campaign.purchases;
+  const ids = purchases?.expiresAt === expiresAt ? purchases.ids : [];
+  if (!card || stock.expiresAt !== expiresAt || ids.includes(id)) {
+    throw new Error('This slot has rotated. Choose a pack from the new lineup.');
+  }
+  const next = withRewards(previous, -cardPrice(card), [id]);
+  next.campaign.purchases = { expiresAt, ids: [...ids, id] };
+  return next;
+});
+
+export const sellCampaignCard = (id: string) => update(previous => {
+  const card = cardRegistry.getCard(id);
+  if (!card) throw new Error(`Unknown card ${id}.`);
+  const next = withRewards(previous, cardPrice(card) / 2, []);
+  const { collection } = next.campaign;
+  const pile = isReservePawn(card) ? collection.reserve : collection.cards;
+  const entry = pile?.find(item => item.cardId === id);
+  if (!pile || !entry || !sellableCopies(id, entry.quantity)) throw new Error('Invalid card collection in save file.');
+  if (--entry.quantity === 0) pile.splice(pile.indexOf(entry), 1);
+  return next;
+});
+
 export const saveExpeditionRun = (run: unknown) => update(previous => ({ ...previous, campaign: { ...previous.campaign, run } }));
 /** Rewards and clearing the run save share one write, so a resumed run can never pay out twice. */
 export const finishExpedition = (glint: number, cardIds: readonly string[]) => update(previous => {

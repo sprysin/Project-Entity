@@ -40,7 +40,6 @@ export function ExpeditionBoard({ run, choices, automatic, advance }: {
             const isCleared = cleared.has(id);
             const label = isCleared ? (kind === 'H' ? 'Used' : 'Cleared') : labels[visibleKind];
             const icon = !isCleared && spaceIcons[visibleKind];
-            const spaceName = visibleKind === '?' ? 'Mystery space' : label ?? 'Empty space';
             const route = (next: number) => (here && choices.includes(next)) || (next === move.position && choices.includes(id));
             return <div key={id} className={`expedition__cell${links.includes(id + 1) ? ' east' : ''}${links.includes(id + width) ? ' south' : ''}`}
                 data-east-active={route(id + 1) || undefined} data-south-active={route(id + width) || undefined}
@@ -56,7 +55,7 @@ export function ExpeditionBoard({ run, choices, automatic, advance }: {
                 })}
                 <div className="expedition__space"
                     data-fog={fogged || undefined} data-kind={fogged || isCleared ? undefined : visibleKind}
-                    aria-current={here ? 'location' : undefined} title={fogged ? undefined : spaceName}>
+                    aria-current={here ? 'location' : undefined}>
                     <span className="expedition__tile-face">{!fogged && (icon ? <>
                         <i className={icon} aria-hidden="true" />
                         <span className={visibleKind === 'T' ? undefined : 'sr-only'}>{label}</span>

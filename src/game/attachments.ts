@@ -31,9 +31,10 @@ export function destroyFieldCard(state: GameState, instanceId: string, cause: 'b
     for (const { zone, target } of fieldEntries(state)) {
         if (zone.card.instanceId !== instanceId) continue;
         const protection = cardRegistry.getEffect(zone.card.id)?.destructionProtection;
+        const used = zone.destructionPreventionsUsed ?? 0;
         if (zone.position !== Position.HIDDEN && protection?.causes.some(value => value === cause)
-            && (zone.destructionPreventionsUsed ?? 0) < protection.uses) {
-            zone.destructionPreventionsUsed = (zone.destructionPreventionsUsed ?? 0) + 1;
+            && (protection.uses === undefined || used < protection.uses)) {
+            if (protection.uses !== undefined) zone.destructionPreventionsUsed = used + 1;
             return false;
         }
         const card = zone.card;
@@ -93,7 +94,7 @@ export function notifyAttachedActivation(before: GameState, after: GameState, ac
     return next;
 }
 
-/** Destroy Attach cards whose target left the field or turned face-down. */
+/** Clean up broken attachments and their dependent field cards. */
 export function destroyOrphanedAttachments(state: GameState): GameState {
     const field = () => new Map(fieldEntries(state).map(({ zone }) => [zone.card.instanceId, zone] as const));
 
@@ -111,6 +112,12 @@ export function destroyOrphanedAttachments(state: GameState): GameState {
                 destroyFieldCard(state, zone.card.instanceId, 'rule');
                 destroyed = true;
             });
+        }
+        const remaining = field();
+        for (const zone of remaining.values()) {
+            if (zone.destroyWhenAttachmentsLeave?.some(id => !remaining.has(id))) {
+                destroyed = destroyFieldCard(state, zone.card.instanceId, 'rule') || destroyed;
+            }
         }
     }
 

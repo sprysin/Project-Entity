@@ -692,6 +692,28 @@
   animation: result-arrive .4s ease-out both;
 }
 
+.duel-rewards .duel-result-heading h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .08em;
+}
+
+.duel-rewards__card .duel-mvp-front {
+  box-shadow: 0 0 0 3px var(--reward-color), 0 0 48px color-mix(in srgb, var(--reward-color) 44%, transparent);
+}
+
+.duel-rewards__new {
+  position: absolute;
+  top: -24px;
+  right: -12px;
+  padding: 5px 15px 5px 20px;
+  background: linear-gradient(110deg, var(--ui-gold-highlight), var(--ui-gold));
+  color: var(--ui-background);
+  clip-path: polygon(12% 0, 100% 0, 100% 100%, 0 100%);
+  font: 700 19px/1.15 Orbitron, sans-serif;
+}
+
 .duel-rewards__cards {
   display: grid;
   grid-auto-flow: column;

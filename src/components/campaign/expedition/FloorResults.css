@@ -79,6 +79,7 @@
 }
 
 .expedition-result__board {
+    container-type: inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
     align-items: center;
@@ -86,26 +87,37 @@
     width: 100%;
 }
 .expedition-result__hero {
+    position: relative;
+    isolation: isolate;
     display: grid;
     justify-items: start;
-    gap: 6px;
+    gap: 14px;
     padding: 26px 40px 30px 34px;
+    animation: expedition-result-slam .6s .55s cubic-bezier(.2, 1.4, .4, 1) backwards;
+}
+.expedition-result__hero::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
     clip-path: polygon(0 0, calc(100% - 34px) 0, 100% 34px, 100% 100%, 26px 100%, 0 calc(100% - 26px));
     background: linear-gradient(110deg, color-mix(in srgb, var(--ui-gold) 22%, #0b0c0d), #0b0c0d 60%, color-mix(in srgb, var(--ui-silver) 18%, #0b0c0d));
     border-left: 4px solid var(--ui-gold-highlight);
     border-right: 2px solid var(--ui-silver);
-    filter: drop-shadow(0 0 16px color-mix(in srgb, var(--ui-gold) 45%, transparent));
     transform: rotate(-3deg);
-    animation: expedition-result-slam .6s .55s cubic-bezier(.2, 1.4, .4, 1) both;
 }
-.expedition-result__hero span { color: var(--ui-text); text-shadow: var(--neon-silver); font: 800 15px Orbitron, sans-serif; letter-spacing: .3em; text-transform: uppercase; }
-.expedition-result__hero strong {
-    color: var(--ui-gold);
-    font: italic 900 clamp(64px, 9vw, 112px)/1 Orbitron, sans-serif;
+.expedition-result__hero > span {
+    color: var(--ui-text);
+    font: 700 15px Orbitron, sans-serif;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+}
+.expedition-result__hero > strong {
+    color: var(--ui-gold-highlight);
+    font: 900 clamp(36px, 8.4cqi, 84px)/1.06 Orbitron, sans-serif;
     font-variant-numeric: tabular-nums;
-    text-shadow: var(--neon-glow);
 }
-@keyframes expedition-result-slam { from { opacity: 0; transform: rotate(-3deg) scale(1.5); } }
+@keyframes expedition-result-slam { from { opacity: 0; transform: scale(1.5); } }
 
 /* Stats stair-step down and outward, each on its own slanted plate. */
 .expedition-result__stats { display: grid; gap: 10px; }

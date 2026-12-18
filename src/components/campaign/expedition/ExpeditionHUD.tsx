@@ -1,12 +1,14 @@
-import { Fragment } from 'react';
+import { Fragment, useId, useRef, useState } from 'react';
 import type React from 'react';
 import { getSettings } from '../../../desktop/storage';
-import { MAX_LP, rollFaces, TRADER_ITEMS, type DieKind, type Movement, type Run } from '../../../game/expedition';
+import { DICE_ITEMS, MAX_LP, rollFaces, TRADER_ITEMS, type DieKind, type Movement, type Run } from '../../../game/expedition';
 import ProfileAvatar from '../../common/ProfileAvatar';
 import { HealthHud } from '../../game/HealthHud';
-import { Die } from './Die';
+import { Die, DicePreview } from './Die';
 
 const freshRoll = (move: Movement) => move.remaining > 0 && move.previous === -1;
+type DiceSelection = 'd6' | (typeof DICE_ITEMS)[number];
+const diceLabel = (die: DiceSelection) => die === 'd6' ? 'Normal dice' : TRADER_ITEMS[die].label;
 
 export function ExpeditionHUD({ run, name, covered, duelIntro, rollButton, openJourney, setRun }: {
     run: Run; name: string; covered: boolean; duelIntro: boolean;
@@ -14,18 +16,35 @@ export function ExpeditionHUD({ run, name, covered, duelIntro, rollButton, openJ
 }) {
     const { move, popup, floor: { spaces } } = run;
     const rollUnavailable = !!(popup || move.remaining || run.rolling);
+    const [selection, select] = useState<DiceSelection>('d6');
+    const [diceOpen, setDiceOpen] = useState(false);
+    const [controlSteps, setControlSteps] = useState(1);
+    const diceToggle = useRef<HTMLButtonElement>(null);
+    const diceListId = useId();
+    const ownedDice = DICE_ITEMS.filter(item => run.items[item] > 0);
+    const selected = selection === 'd6' || run.items[selection] ? selection : 'd6';
+    const afterRoll = selected === 'reroll' || selected === 'boost';
+    const canUse = !popup && (afterRoll
+        ? !run.rolling && freshRoll(move)
+        : !rollUnavailable);
+    const visibleDice = run.rolling ? run.die : selected;
+    const showingRoll = visibleDice === run.die;
+    const displayedFaces = visibleDice === 'controlled' ? [controlSteps]
+        : showingRoll && run.faces.length ? run.faces : selected === 'double' ? [1, 1] : [1];
     /** Double and Micro dice each spend one owned use; the D6 is free. */
-    function roll(die: DieKind = 'd6', customSteps?: number) {
+    function roll(die: DieKind | 'controlled' | 'debug', customSteps?: number) {
         if (customSteps !== undefined && (!Number.isSafeInteger(customSteps) || customSteps < 1)) return;
-        const faces = rollFaces(die);
+        const faces = die === 'debug' || die === 'controlled' ? [] : rollFaces(die);
         setRun(state => {
             if (state.popup || state.move.remaining || state.rolling) return state;
-            if (customSteps === undefined) {
+            if (die !== 'controlled' && die !== 'debug') {
                 if (die !== 'd6' && !state.items[die]) return state;
                 const items = die === 'd6' ? state.items : { ...state.items, [die]: state.items[die] - 1 };
                 return { ...state, items, die, faces, turns: state.turns + 1, rolling: faces.reduce((sum, face) => sum + face) };
             }
-            if (state.items.controlled) {
+            if (customSteps === undefined) return state;
+            if (die === 'controlled') {
+                if (!state.items.controlled) return state;
                 const steps = Math.min(6, customSteps);
                 return { ...state, turns: state.turns + 1, die: 'd6', faces: [steps], items: { ...state.items, controlled: state.items.controlled - 1 }, move: { ...state.move, roll: steps, remaining: steps } };
             }
@@ -47,6 +66,17 @@ export function ExpeditionHUD({ run, name, covered, duelIntro, rollButton, openJ
         ...state, items: { ...state.items, boost: state.items.boost - 1 }, move: { ...state.move, remaining: state.move.remaining + 1 },
     } : state);
 
+    function useSelectedDice(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (!canUse) return;
+        setDiceOpen(false);
+        if (selected === 'reroll') reroll();
+        else if (selected === 'boost') boost();
+        else if (selected === 'controlled') roll('controlled', controlSteps);
+        else roll(selected);
+        if (selected !== 'd6' && run.items[selected] === 1) select('d6');
+    }
+
     return <>
         <header className="expedition__hud" hidden={covered} inert={duelIntro}>
             <h1 className="expedition__heading">{name}</h1>
@@ -65,33 +95,70 @@ export function ExpeditionHUD({ run, name, covered, duelIntro, rollButton, openJ
         </header>
         <footer className="expedition__roll" hidden={covered} inert={duelIntro}>
             <div className="expedition__dock">
-                <button type="button" ref={rollButton} className="deck-primary expedition__roll-die"
-                    data-sound="select" disabled={rollUnavailable} onClick={() => roll()}>
-                    {(run.faces.length ? run.faces : [move.roll]).map((face, index) => <Fragment key={index}><Die value={face} turns={run.turns}
-                        tone={run.die === 'd6' ? undefined : TRADER_ITEMS[run.die].tone} /></Fragment>)}
-                    <span>Roll D6</span>
-                </button>
+                {ownedDice.length > 0 && <div className="expedition__dice-picker"
+                    onBlur={event => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) setDiceOpen(false);
+                    }}
+                    onKeyDown={event => {
+                        if (event.key !== 'Escape' || !diceOpen) return;
+                        event.stopPropagation();
+                        setDiceOpen(false);
+                        diceToggle.current?.focus();
+                    }}>
+                    <button type="button" ref={diceToggle} className="deck-secondary expedition__dice-toggle" data-sound="select-small"
+                        aria-expanded={diceOpen} aria-controls={diceListId} onClick={() => setDiceOpen(open => !open)}>
+                        <span aria-hidden="true" />Dice
+                    </button>
+                    <div id={diceListId} className="expedition__dice-list" data-open={diceOpen} inert={!diceOpen}>
+                        <div className="expedition__dice-options">
+                            {(['d6', ...ownedDice] as const).map(die =>
+                                <button key={die} type="button" data-sound="select-small"
+                                    aria-pressed={selected === die} onClick={() => {
+                                        select(die);
+                                        setDiceOpen(false);
+                                        diceToggle.current?.focus();
+                                    }}>
+                                    <span className="expedition__dice-sample">
+                                        <DicePreview tone={die === 'd6' ? undefined : TRADER_ITEMS[die].tone}
+                                            double={die === 'double'} micro={die === 'micro'} />
+                                    </span>
+                                    <span>{diceLabel(die)}</span>
+                                    {die !== 'd6' && <strong>×{run.items[die]}</strong>}
+                                </button>)}
+                        </div>
+                    </div>
+                </div>}
+                <form className="expedition__roll-form" onSubmit={useSelectedDice}>
+                    {selected === 'controlled' && canUse && !diceOpen &&
+                        <fieldset className="expedition__controlled-roll" aria-label="Spaces to move">
+                            {[1, 2, 3, 4, 5, 6].map(value => <label key={value}>
+                                <input type="radio" name="spaces" value={value} checked={controlSteps === value}
+                                    onChange={() => setControlSteps(value)} />
+                                <span>{value}</span>
+                            </label>)}
+                        </fieldset>}
+                    <button type="submit" ref={rollButton} className="deck-primary expedition__roll-die"
+                        data-sound="select" disabled={!canUse}>
+                        {displayedFaces.map((face, index) => <Fragment key={index}><Die value={face} turns={showingRoll ? run.turns : 0}
+                            tone={visibleDice === 'd6' ? undefined : TRADER_ITEMS[visibleDice].tone} micro={visibleDice === 'micro'} /></Fragment>)}
+                        <span>{diceLabel(selected)}</span>
+                    </button>
+                </form>
                 <div className="expedition__steps" role="status">
                     {move.remaining > 0 && <><strong key={move.remaining}>{move.remaining}</strong><span>Steps left</span></>}
                 </div>
             </div>
-            <div className="expedition__debug">
-                {(run.items.controlled > 0 || import.meta.env.DEV) && <form className="expedition__custom-roll" onSubmit={event => {
+            {import.meta.env.DEV && <div className="expedition__debug">
+                <form className="expedition__custom-roll" onSubmit={event => {
                     event.preventDefault();
                     const input = event.currentTarget.elements.namedItem('spaces') as HTMLInputElement;
-                    roll('d6', input.valueAsNumber);
+                    roll('debug', input.valueAsNumber);
                 }}>
                     <input className="settings-text-input" type="number" name="spaces" aria-label="Spaces to move"
-                        min={1} max={run.items.controlled ? 6 : Number.MAX_SAFE_INTEGER} step={1} defaultValue={1} required disabled={rollUnavailable} />
-                    <button type="submit" className="deck-secondary" disabled={rollUnavailable}>
-                        {run.items.controlled ? `${TRADER_ITEMS.controlled.label} ×${run.items.controlled}` : 'Custom roll'}</button>
-                </form>}
-                {(['reroll', 'boost'] as const).map(item => run.items[item] > 0 && <button key={item} type="button" className="deck-secondary"
-                    disabled={!freshRoll(move) || !!popup || !!run.rolling} onClick={item === 'reroll' ? reroll : boost}>
-                    {TRADER_ITEMS[item].label} ×{run.items[item]}</button>)}
-                {(['double', 'micro'] as const).map(item => run.items[item] > 0 && <button key={item} type="button" className="deck-secondary"
-                    disabled={rollUnavailable} onClick={() => roll(item)}>{TRADER_ITEMS[item].label} ×{run.items[item]}</button>)}
-            </div>
+                        min={1} max={Number.MAX_SAFE_INTEGER} step={1} defaultValue={1} required disabled={rollUnavailable} />
+                    <button type="submit" className="deck-secondary" disabled={rollUnavailable}>Custom roll</button>
+                </form>
+            </div>}
         </footer>
     </>;
 }

@@ -21,6 +21,18 @@
 .database-search:focus-within { border-color: #f8d276; box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-gold) 14.51%, transparent); }
 .database-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: none; color: var(--ui-text); font: 12px Orbitron, sans-serif; }
 .database-search input::placeholder { color: #8894a3; }
+.database-search input::-webkit-search-cancel-button {
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    background:
+        linear-gradient(45deg, transparent 45%, currentColor 45% 55%, transparent 55%) center / 12px 12px no-repeat,
+        linear-gradient(-45deg, transparent 45%, currentColor 45% 55%, transparent 55%) center / 12px 12px no-repeat;
+    color: var(--ui-silver);
+    cursor: pointer;
+}
+.database-search input::-webkit-search-cancel-button:hover { color: var(--ui-text); }
 .database-sections { display: grid; gap: 30px; padding-top: 10px; }
 .database-section { --section-color: #edc45d; border: 1px solid #b896565c; background: linear-gradient(125deg, #151d25d9, #0b1016d9 70%); box-shadow: inset 4px 0 var(--section-color), 0 15px 35px #0004; }
 .database-section--action { --section-color: #4fd3ad; }

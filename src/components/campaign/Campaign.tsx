@@ -2,9 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { cardRegistry, type CardDefinition } from '../../cards/CardRegistry';
 import { deckSize, isDeckInPool, isDeckPlayable, type SavedDeck } from '../../decks';
 import { setCloseReason } from '../../desktop/lifecycle';
-import { changeCampaign, finishExpedition, getCampaign, saveCampaignDeckLibrary, saveExpeditionDeck } from '../../desktop/storage';
+import { finishExpedition, getCampaign, saveCampaignDeckLibrary, saveExpeditionDeck } from '../../desktop/storage';
 import { draftPool } from '../../game/draftDuel';
-import { EXPEDITIONS, PACK_PRICE, parseSavedRun, type Expedition as ExpeditionData } from '../../game/expedition';
+import { EXPEDITIONS, parseSavedRun, type Expedition as ExpeditionData } from '../../game/expedition';
+import { MAX_PACK_PRICE, MIN_PACK_PRICE } from '../../shop/merchant';
 import { rarityColor } from '../../shop/PackLogic';
 import { CARD_RARITY_TIERS } from '../../types';
 import { CardDetail } from '../cards/CardDetail';
@@ -17,16 +18,13 @@ import DeckCreator from '../decks/DeckCreator';
 import Shop from '../shop/Shop';
 import CampaignTown, { TownSkyline, type TownStop } from './CampaignTown';
 import Expedition, { type ExpeditionResult } from './expedition/Expedition';
+import { ExpeditionFailed } from './expedition/ExpeditionFailed';
 import '../shop/Shop.css';
 import '../game/DuelIntro.css';
 import './Campaign.css';
 
 type View = 'hub' | 'expeditions' | 'merchant' | 'deck' | 'collection';
 const tone = (color: string) => ({ '--pack-color': color } as React.CSSProperties);
-const outcomeTitles: Record<ExpeditionResult['outcome'], string> = {
-  complete: 'EXPEDITION COMPLETE', extracted: 'EXTRACTED', failed: 'EXPEDITION FAILED',
-};
-
 const TRAVEL_MS = 2600;
 /** The trip to an Expedition: its name and a bar that fills on the way. A click skips it. */
 function ExpeditionTravel({ name, onArrive }: { name: string; onArrive: () => void }) {
@@ -85,7 +83,7 @@ export default function Campaign({ onBack, onHome }: { onBack: () => void; onHom
     setError('');
     try {
       await finishExpedition(outcome.glint, outcome.cards);
-      setResult({ ...outcome, saved: true });
+      setResult(outcome.outcome === 'extracted' ? null : { ...outcome, saved: true });
     } catch {
       setError('Your rewards could not be saved. Please try again.');
     } finally {
@@ -114,11 +112,15 @@ export default function Campaign({ onBack, onHome }: { onBack: () => void; onHom
   }
 
   if (expedition && travelling) return <ExpeditionTravel name={expedition.name} onArrive={arrive} />;
-  if (expedition && expeditionDeck) return <Expedition expedition={expedition} deck={expeditionDeck} saved={saved}
+  if (expedition && expeditionDeck) return <Expedition expedition={expedition} deck={expeditionDeck} saved={saved} owned={owned}
     onFinish={outcome => { setExpedition(null); setSaved(null); setView('hub'); void secure(outcome); }} onSaveAndQuit={onHome} />;
+  if (result?.outcome === 'failed') return <main className="entity-page campaign-expedition">
+    <ExpeditionFailed failure={result.failure} securedCards={result.cards} titleRef={heading}
+      saved={result.saved} saving={saving} error={error}
+      onContinue={() => { setResult(null); setError(''); }} onRetry={() => void secure(result)} />
+  </main>;
   if (view === 'merchant') return <Shop onBack={() => setView('hub')} merchant={{
-    glint: campaign.glint,
-    buy: async (cost, cardIds) => { await changeCampaign(-cost, cardIds); refresh(); },
+    glint: campaign.glint, owned, purchases: campaign.purchases, refresh,
   }} />;
   if (view === 'deck') return <DeckCreator onBack={() => setView('hub')}
     campaignLibrary={{ decks: campaign.decks, pool: owned, save: async (decks: SavedDeck[]) => {
@@ -128,25 +130,26 @@ export default function Campaign({ onBack, onHome }: { onBack: () => void; onHom
   if (view === 'collection') return <CardDatabase onBack={() => setView('hub')} owned={owned} />;
 
   const stops: TownStop[] = [
-    { id: 'merchant', label: 'MERCHANT', detail: <><Glint amount={PACK_PRICE} /> / PACK</>, open: () => setView('merchant') },
+    { id: 'merchant', label: 'MERCHANT', detail: <><Glint amount={MIN_PACK_PRICE} />–{MAX_PACK_PRICE} / PACK</>, open: () => setView('merchant') },
     { id: 'deck', label: 'DECKS', detail: String(campaign.decks.length), open: () => setView('deck') },
     { id: 'expeditions', label: 'EXPEDITIONS', detail: `${EXPEDITIONS.length} AVAILABLE`, open: () => setView('expeditions') },
     { id: 'collection', label: 'COLLECTION', detail: `${Object.keys(owned).length} CARDS OWNED`, open: () => setView('collection') },
     { id: 'entities', label: 'ENTITIES', detail: '' },
   ];
-  const results = result ? result.cards.map((id, index) => ({ card: cardRegistry.getCard(id)!, index }))
+  const pendingExfil = result?.outcome === 'extracted';
+  const results = result && !pendingExfil ? result.cards.map((id, index) => ({ card: cardRegistry.getCard(id)!, index }))
     .sort((a, b) => CARD_RARITY_TIERS[b.card.rarity] - CARD_RARITY_TIERS[a.card.rarity] || a.card.name.localeCompare(b.card.name)) : [];
   const choosingExpedition = !result && view === 'expeditions';
-  const inTown = !result && view === 'hub';
+  const inTown = (!result || pendingExfil) && view === 'hub';
 
   return <main className={`entity-page shop campaign${choosingExpedition ? ' campaign--expeditions' : ''}`}>
     {!inTown && <header className="entity-topbar"><PageBrand section="SINGLEPLAYER / CAMPAIGN" />
       <BackToHubButton onClick={() => { setView('hub'); setResult(null); setError(''); }} disabled={saving || (!!result && !result.saved)} label="Back to campaign" />
     </header>}
     <div className={`shop-body${inTown ? ' campaign-body' : ''}`}>
-      {result ? <section className="shop-results" aria-label="Expedition results">
+      {result && !pendingExfil ? <section className="shop-results" aria-label="Expedition results">
         <div className="shop-results__heading">
-          <div className="shop-results__title"><h1 className="entity-title" ref={heading} tabIndex={-1}>{outcomeTitles[result.outcome]}</h1>
+          <div className="shop-results__title"><h1 className="entity-title" ref={heading} tabIndex={-1}>EXPEDITION COMPLETE</h1>
             <span>{result.cards.length} CARDS · <Glint amount={result.glint} /></span></div>
           {result.saved ? <button className="shop-button entity-primary" data-sound="select" disabled={saving} onClick={() => { setResult(null); setError(''); }}>CONTINUE</button>
             : <button className="shop-button entity-primary" data-sound="select" disabled={saving} onClick={() => void secure(result)}>RETRY</button>}
@@ -164,10 +167,12 @@ export default function Campaign({ onBack, onHome }: { onBack: () => void; onHom
       </section> : view === 'hub' ? <section className="campaign-town" aria-labelledby="campaign-title">
         <h1 id="campaign-title" className="sr-only" ref={heading} tabIndex={-1}>CAMPAIGN</h1>
         <TownSkyline />
-        <div className="campaign-town__hud"><BackToHubButton onClick={onBack} />
+        <div className="campaign-town__hud"><BackToHubButton onClick={onBack} disabled={pendingExfil} />
           <p className="campaign-town__glint"><strong><Glint amount={campaign.glint} /></strong></p></div>
-        {error && <p className="settings-error campaign-town__error" role="alert">{error}</p>}
-        <nav className="campaign-town__district" aria-label="Campaign"><CampaignTown stops={stops} /></nav>
+        {error && <p className="settings-error campaign-town__error" role="alert">{error}
+          {pendingExfil && <button className="shop-button entity-primary" data-sound="select" onClick={() => void secure(result)}>RETRY</button>}
+        </p>}
+        <nav className="campaign-town__district" aria-label="Campaign" inert={pendingExfil}><CampaignTown stops={stops} /></nav>
       </section> : <section className="campaign-expeditions" aria-labelledby="campaign-expeditions-title">
         <div className="shop-heading entity-section-heading">
           <h1 id="campaign-expeditions-title" className="entity-title" ref={heading} tabIndex={-1}>EXPEDITIONS</h1>

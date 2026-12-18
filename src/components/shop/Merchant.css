@@ -1,0 +1,100 @@
+.merchant .expedition__trader-wallet {
+  right: clamp(16px, 3cqi, 40px);
+  grid-auto-flow: column;
+  gap: 16px;
+  align-items: center;
+}
+.merchant .expedition__trader-wallet .merchant-clock {
+  gap: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.merchant-clock strong {
+  flex: none;
+  inline-size: 3.5em;
+  text-align: center;
+}
+.merchant-clock small { font: 700 12px var(--exp-font); letter-spacing: .1em; color: var(--ui-gold); }
+.merchant .merchant-service { justify-content: center; }
+.merchant .expedition__shelf { justify-content: safe center; }
+.merchant[data-selling],
+.merchant[data-selling] .pack-showcase__text {
+  /* Keep overflow reachable on short screens and long card effects. */
+  scrollbar-width: none;
+}
+.merchant .expedition__price[data-gain] { justify-content: center; }
+.merchant .expedition__price[data-gain]:not([data-sold]) strong { color: #88dca2; }
+.merchant .expedition__price[data-gain]:enabled:is(:hover, :focus-visible) strong { color: #173d24; }
+.merchant-sale-rim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 7px #88dca2, inset 0 0 84px #43d778a0;
+  animation: merchant-sale-confirmation 1.1s ease-out both;
+}
+@keyframes merchant-sale-confirmation {
+  0%, 18% { opacity: 1; }
+  to { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .merchant-sale-rim { animation: none; opacity: 0; }
+}
+.merchant .expedition__details .trader-actions:has(button + button) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.merchant .trader-actions:has(button + button) .expedition__price {
+  flex: 1 1 220px;
+  padding-inline: 12px;
+  font-size: clamp(12px, 1.1cqi, 17px);
+}
+.merchant-fade {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: black;
+  animation: merchant-blackout .35s ease-in both;
+}
+.merchant-fade::backdrop { background: transparent; }
+.merchant-fade[data-fade="in"] { animation: merchant-reveal .45s ease-out both; }
+@keyframes merchant-blackout { from { opacity: 0; } to { opacity: 1; } }
+@keyframes merchant-reveal { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .merchant-fade, .merchant-fade[data-fade="in"] { animation-duration: 1ms; }
+}
+.merchant-notice { position: absolute; top: var(--exp-hud-inset); left: 28%; max-width: 38%; }
+.merchant-count {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  background: var(--ui-gold);
+  color: var(--ui-background);
+  font: 800 16px var(--exp-font);
+  padding: 4px 10px;
+}
+.merchant-pack, .merchant-pack .pack-art { width: 100%; height: 100%; }
+.merchant .expedition__display:has(.merchant-chase) { width: 49%; }
+.merchant .expedition__display:has(.merchant-chase) + .expedition__details { width: 40%; }
+.merchant-chase { display: flex; align-items: center; justify-content: center; gap: 2%; width: 100%; }
+.merchant .merchant-chase button {
+  width: min(30cqw, 55cqh);
+  flex: none;
+  transition: transform .18s ease-out;
+}
+.merchant-chase button:first-child { transform: translateY(5%) rotate(-6deg); }
+.merchant-chase button:last-child { transform: translateY(5%) rotate(6deg); }
+.merchant-chase button:is(:hover, :focus-visible) { transform: scale(1.15); z-index: 1; }
+@container (max-width: 900px) {
+  .merchant .expedition__trader-wallet .merchant-clock { gap: 8px; flex-direction: column; line-height: 1; }
+  .merchant-clock small { font-size: 10px; }
+  .merchant .expedition__details .trader-actions:has(button + button) { gap: 6px; }
+  .merchant .trader-actions:has(button + button) .expedition__price { padding: 6px 12px; }
+}

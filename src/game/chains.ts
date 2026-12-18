@@ -3,7 +3,7 @@ import { Card, CardContext, CardTarget, CardType, ChainLink, EffectResult, Effec
 import { cardRegistry } from '../cards/CardRegistry';
 import { finishEffect, checkVictory } from './finishEffect';
 import { formatEffectLog } from './effectLog';
-import { canTargetWithEffect, refreshFieldProperties } from './cardHelpers';
+import { canTargetWithEffect } from './cardHelpers';
 import { runWithDestructionChoices, withoutDestructionChoices } from './destructionChoices';
 import { notifyAttachedActivation } from './attachments';
 import { isDrawingForTurn } from './phases';
@@ -560,8 +560,8 @@ export function openResponse(state: GameState, action: NonNullable<GameState['de
 /** Detect events from committed board changes, including summons performed by any card. */
 export function queueEventResponses(before: GameState, after: GameState): GameState {
     if (before === after || after.winner || after.pendingHandLimit) return after;
-    if (after.players.some(player => player.lp <= 0)) return checkVictory(after);
-    refreshFieldProperties(after);
+    after = checkVictory(after);
+    if (after.winner) return after;
     const destructions = after.fieldDestructionEvents?.slice(before.fieldDestructionEvents?.length ?? 0);
     if (destructions?.length) after = { ...after, pendingResponse: {
         ...after.pendingResponse, timing: 'destruction',

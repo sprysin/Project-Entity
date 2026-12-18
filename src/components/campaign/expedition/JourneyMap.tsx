@@ -4,7 +4,7 @@ import pinFrames from '../../../assets/expedition-player-pin.png';
 import { EXFIL_EVERY } from '../../../game/expedition';
 
 type JourneyStop = { kind: 'S' | 'floor' | 'Z' | '?'; floor: number; state: 'done' | 'here' | 'next' };
-export function journeyStops(current: number, atExfil: boolean) {
+export function journeyStops(current: number, atExfil: boolean, includeNext = true) {
     const stops: JourneyStop[] = [{ kind: 'S', floor: 0, state: 'done' }];
     for (let floor = 1; floor <= current; floor++) {
         stops.push({ kind: 'floor', floor, state: floor === current && !atExfil ? 'here' : 'done' });
@@ -13,7 +13,7 @@ export function journeyStops(current: number, atExfil: boolean) {
         }
     }
     // Keep the destination unknown even during travel so the route never gives away an exfil.
-    stops.push({ kind: '?', floor: current + 1, state: 'next' });
+    if (includeNext) stops.push({ kind: '?', floor: current + 1, state: 'next' });
     return stops;
 }
 
@@ -27,10 +27,11 @@ function journeyPath(points: { x: number; y: number }[], row: number) {
     }).join(' ');
 }
 
-export function JourneyMap({ stops, revealed, onArrive, compact = false }: {
+export function JourneyMap({ stops, revealed, onArrive, compactLabelledBy }: {
     stops: JourneyStop[]; revealed: (floor: number) => { known: number; total: number } | undefined;
-    onArrive?: () => void; compact?: boolean;
+    onArrive?: () => void; compactLabelledBy?: string;
 }) {
+    const compact = !!compactLabelledBy;
     const row = compact ? 64 : 132;
     const points = stops.map((_, index) => ({
         x: compact ? 27 + 9 * journeySway[index % 4] : 50 + 17 * journeySway[index % 4],
@@ -75,7 +76,7 @@ export function JourneyMap({ stops, revealed, onArrive, compact = false }: {
         return () => { animation.cancel(); window.clearTimeout(scroll); window.clearTimeout(hold); };
     }, [compact, here, hereY, onArrive]);
     return <div className="expedition__journey-route" ref={viewport} tabIndex={compact ? 0 : undefined}
-        role={compact ? 'region' : undefined} aria-labelledby={compact ? 'expedition-exfil-floors-title' : undefined}>
+        role={compact ? 'region' : undefined} aria-labelledby={compactLabelledBy}>
         <div className="expedition__journey-map" style={{ height: mapHeight, '--row': `${row}px` } as CSSProperties}>
             <svg className="expedition__journey-lines" viewBox={`0 0 100 ${mapHeight}`} preserveAspectRatio="none" aria-hidden="true">
                 <path className="expedition__journey-ahead" d={journeyPath(points.slice(current), row)} />

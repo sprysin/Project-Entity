@@ -13,7 +13,6 @@ export { duelGlint, duelReward, cardFind } from './rewards';
 
 // Tuning values for the open economy decisions. Adjust after playtesting.
 export const MAX_LP = 800;
-export const PACK_PRICE = 150;
 /** Sides of each die thrown by a roll. */
 const DICE = { d6: [6], double: [6, 6], micro: [3] } as const;
 export type DieKind = keyof typeof DICE;
@@ -27,11 +26,11 @@ export const EXPEDITIONS: readonly Expedition[] = [
 ];
 
 const expeditionNpcs = new Map([
-    ['frosted-horrors', 'Computer Lackey'],
-    ['sparks-of-mischief', 'Scrambling Grunt'],
-    ['huntsman-of-the-forest', 'Augmented Marksman'],
+    ['frosted-horrors', { name: 'Computer Lackey', level: 25 }],
+    ['sparks-of-mischief', { name: 'Scrambling Grunt', level: 15 }],
+    ['huntsman-of-the-forest', { name: 'Augmented Marksman', level: 15 }],
 ]);
-export const expeditionOpponentName = (deck: SavedDeck) => expeditionNpcs.get(deck.id) ?? deck.name;
+export const expeditionOpponent = (deck: SavedDeck) => expeditionNpcs.get(deck.id) ?? { name: deck.name, level: 0 };
 const expeditionNpcIds = [...expeditionNpcs.keys()];
 const floorNpcIds: Partial<Record<number, readonly string[]>> = {
     1: ['frosted-horrors', 'huntsman-of-the-forest'],

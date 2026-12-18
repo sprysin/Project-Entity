@@ -1,17 +1,16 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cardRegistry, type CardDefinition } from '../../../cards/CardRegistry';
-import { createRuntimeDeck, type SavedDeck } from '../../../decks';
+import { rarityColor } from '../../../cards/rarity';
+import { createRuntimeDeck, type CardPool, type SavedDeck } from '../../../decks';
 import { saveExpeditionRun } from '../../../desktop/storage';
 import { createDraftStarter, draftPool } from '../../../game/draftDuel';
 import { getDuelReport } from '../../../game/duelReport';
 import {
     buyCard, buyItem, cardFind, directions, duelGlint, duelReward, EXFIL_EVERY, floorStart, initialRun,
-    expeditionOpponentName, isCheckpoint, MAX_LP, newFloor, rollDuelDeck, serializeRun, step, TRADER_ITEMS,
+    expeditionOpponent, isCheckpoint, MAX_LP, newFloor, rollDuelDeck, serializeRun, step, TRADER_ITEMS,
     type Expedition as ExpeditionData, type Run, extract, extractionPreview, runPool,
 } from '../../../game/expedition';
-import { rarityColor } from '../../../shop/PackLogic';
 import type { GameState } from '../../../types';
-import { CardDetail } from '../../cards/CardDetail';
 import { CardPreview } from '../../cards/CardPreview';
 import Glint from '../../common/Glint';
 import DeckCreator from '../../decks/DeckCreator';
@@ -26,6 +25,8 @@ import { ExpeditionHUD, ExpeditionLP } from './ExpeditionHUD';
 import type { EventChoice } from '../../../game/expedition/events';
 import { Encounter } from './Encounters';
 import { Exfil } from './Exfil';
+import { ExpeditionCard } from './ExpeditionCard';
+import type { ExpeditionFailure } from './ExpeditionFailed';
 import { JourneyMap, journeyStops } from './JourneyMap';
 import { Trader } from './Trader';
 import { FloorResults } from './FloorResults';
@@ -33,21 +34,26 @@ import '../../shop/Shop.css';
 import './Expedition.css';
 
 export type ExpeditionResult = { cards: string[]; glint: number } & (
-    { outcome: 'complete'; deck: SavedDeck } | { outcome: 'extracted' | 'failed'; deck?: never }
+    { outcome: 'complete'; deck: SavedDeck }
+    | { outcome: 'extracted'; deck?: never }
+    | { outcome: 'failed'; deck?: never; failure: ExpeditionFailure }
 );
 
-function getDuelRewards(state: GameState): DuelRewards | null {
+function getDuelRewards(state: GameState, run: Run, owned: CardPool, opponentLevel: number): DuelRewards | null {
     if (state.isDraw || state.winner !== state.players[0].name) return null;
+    const inventory = runPool(run);
+    const ids = duelReward(opponentLevel);
     return {
         glint: duelGlint(getDuelReport(state, 0).total),
-        cards: duelReward().map((id, index) => asCard(cardRegistry.getCard(id)!, `duel-reward-${index}`)),
+        cards: ids.map((id, index) => asCard(cardRegistry.getCard(id)!, `duel-reward-${index}`)),
+        newIds: ids.filter(id => !owned[id] && !inventory[id] && !run.extractedCards.includes(id)),
     };
 }
 
 const dialogPopups = ['reward', 'extract'];
 
-export default function Expedition({ expedition, deck, saved, onFinish, onSaveAndQuit }: {
-    expedition: ExpeditionData; deck: SavedDeck; saved?: Run | null;
+export default function Expedition({ expedition, deck, saved, owned, onFinish, onSaveAndQuit }: {
+    expedition: ExpeditionData; deck: SavedDeck; saved?: Run | null; owned: CardPool;
     onFinish: (result: ExpeditionResult) => void; onSaveAndQuit: () => void;
 }) {
     const [run, setRun] = useState(() => saved?.popup === 'D' && !saved.duelDeck
@@ -85,7 +91,7 @@ export default function Expedition({ expedition, deck, saved, onFinish, onSaveAn
     const atExfil = popup === 'Z';
     const covered = inEvent || atExfil || journeyOpen || travelling;
     const duelIntro = popup === 'D';
-    const opponentName = run.duelDeck && expeditionOpponentName(run.duelDeck);
+    const opponent = run.duelDeck && expeditionOpponent(run.duelDeck);
     const atTrader = run.encounter === 'T';
     const choices = directions(floor, move);
     const automatic = choices.length === 1 && move.previous !== -1 ? choices[0] : undefined;
@@ -109,7 +115,13 @@ export default function Expedition({ expedition, deck, saved, onFinish, onSaveAn
     // Extracted cards are kept whatever the outcome.
     const finish = (outcome: ExpeditionResult['outcome']) => {
         if (outcome === 'failed') {
-            onFinish({ outcome, cards: run.extractedCards, glint: 0 });
+            const { depth, duels, turns, found, glint } = run;
+            const floors = run.floors.slice(0, depth - 1);
+            floors[depth - 1] = { known: move.known.size, total: spaces.length };
+            onFinish({
+                outcome, cards: run.extractedCards, glint: 0,
+                failure: { depth, duels, turns, floors, lostCards: found, lostGlint: glint },
+            });
             return;
         }
         const rewards = { cards: [...run.found, ...run.extractedCards], glint: run.glint };
@@ -254,9 +266,10 @@ export default function Expedition({ expedition, deck, saved, onFinish, onSaveAn
         });
     }
 
-    if (run.dueling && run.duelDeck) return <div className="draft-game">
-        <GameView key={`${run.depth}-${move.position}`} opponentMode="ai" opponentName={opponentName} devOpponentDamage
-            initialDecks={[run.deck, run.duelDeck]} startingLp={[run.lp, 400]} getRewards={getDuelRewards} onComplete={finishDuel} onQuit={() => finish('failed')}
+    if (run.dueling && run.duelDeck && opponent) return <div className="draft-game">
+        <GameView key={`${run.depth}-${move.position}`} opponentMode="ai" opponentName={opponent.name} opponentLevel={opponent.level} devOpponentDamage
+            initialDecks={[run.deck, run.duelDeck]} startingLp={[run.lp, 400]} getRewards={state => getDuelRewards(state, run, owned, opponent.level)}
+            onComplete={finishDuel} onQuit={() => finish('failed')}
             quitMessage="Quitting fails this Expedition. Its unsecured cards and Glint will be lost." />
     </div>;
 
@@ -266,16 +279,8 @@ export default function Expedition({ expedition, deck, saved, onFinish, onSaveAn
     const deckCounts = draftPool({ cards: run.deck.cards, reserve: run.deck.reserve ?? [] }, []);
     const stash = Object.entries(runPool(run)).flatMap(([id, count]) => Array.from({ length: count - (deckCounts[id] ?? 0) },
         (_, copy) => asCard(cardRegistry.getCard(id)!, `stash-${id}-${copy}`)));
-    const cardButton = (id: string, key: string, action?: ReactNode) => {
-        const card = cardRegistry.getCard(id)!;
-        return <div key={key} className="shop-result">
-            <button type="button" className="shop-result__card" style={{ '--pack-color': rarityColor(card.rarity) } as CSSProperties}
-                aria-label={`Inspect ${card.name}`} data-sound="select-small" onClick={() => setInspected(card)}>
-                <CardDetail card={asCard(card, key)} />
-            </button>
-            {action}
-        </div>;
-    };
+    const cardButton = (id: string, key: string, action?: ReactNode) =>
+        createElement(ExpeditionCard, { key, id, copyKey: key, onInspect: setInspected, action });
     return <main className="entity-page campaign-expedition">
         <section className="expedition">
             <div className="expedition__playbox" data-event-transition={eventTransition}>
@@ -299,7 +304,7 @@ export default function Expedition({ expedition, deck, saved, onFinish, onSaveAn
                 {inEvent && !atTrader && <Encounter run={run} eventTitle={eventTitle} outcome={outcome}
                     leavingEvent={leavingEvent} leaveEvent={leaveEvent} recover={recover}
                     editDeck={() => setDeckView('edit')} chooseEvent={chooseEvent} />}
-                {atExfil && !travelling && <Exfil run={run} viewing={deckView === 'view'} exfilTitle={exfilTitle}
+                {atExfil && !travelling && <Exfil run={run} owned={owned} viewing={deckView === 'view'} exfilTitle={exfilTitle}
                     openDeck={button => { exfilDeckOpener.current = button; setDeckView('view'); }}
                     extract={() => finish('extracted')} travel={() => setTravelling(true)}
                     revealedOnFloor={revealedOnFloor} cardButton={cardButton} />}
@@ -337,8 +342,8 @@ export default function Expedition({ expedition, deck, saved, onFinish, onSaveAn
                             onClick={() => setRun(state => ({ ...state, popup: '' }))}>Continue</button></div>
                     </>}
                 </dialog>
-                {duelIntro && run.duelDeck && opponentName && <DuelIntro overlay title={run.duelDeck.name}
-                    opponent={{ name: opponentName, ai: true }} onComplete={beginDuel} />}
+                {duelIntro && run.duelDeck && opponent && <DuelIntro overlay title={run.duelDeck.name}
+                    opponent={{ ...opponent, ai: true }} onComplete={beginDuel} />}
                 <div className="game-corner-controls expedition__controls" hidden={covered} inert={duelIntro}>
                     <p className="expedition__glint"><Glint amount={wallet} /></p>
                     <button data-sound="select-small" type="button" onClick={() => setAbandoning(true)} className="game-corner-button game-corner-button--primary">

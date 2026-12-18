@@ -51,12 +51,18 @@
 .expedition__journey-stop {
     --size: 30px;
     --tone: var(--ui-silver);
+    --marker-dot: color-mix(in srgb, var(--tone) 55%, var(--ui-panel));
+    --marker-face: radial-gradient(circle, var(--marker-dot) 0 28%, var(--ui-panel) 30%);
     position: absolute;
     width: 0;
     height: 0;
     animation: expedition-event-in .4s ease-out both;
 }
-.expedition__journey-stop[data-kind="S"] { --size: 44px; --tone: var(--ui-gold); }
+.expedition__journey-stop[data-kind="S"] {
+    --size: 36px;
+    --tone: var(--ui-gold);
+    --marker-face: var(--ui-panel);
+}
 .expedition__journey-stop[data-kind="Z"] { --size: 38px; --tone: var(--ui-text); }
 .expedition__journey-stop[data-state="here"] { --size: 38px; --tone: var(--ui-gold-highlight); }
 /* Diamond map marker, echoing the chess-cut diamonds used across the UI. */
@@ -67,17 +73,15 @@
     width: var(--size);
     height: var(--size);
     border: 2px solid var(--tone);
-    background: radial-gradient(circle, color-mix(in srgb, var(--tone) 55%, var(--ui-panel)) 0 28%, var(--ui-panel) 30%);
+    background: var(--marker-face);
     box-shadow: 0 0 14px color-mix(in srgb, var(--tone) 45%, transparent), 0 0 0 4px var(--ui-background);
     transform: rotate(45deg);
 }
-.expedition__journey-stop[data-kind="S"] .expedition__journey-marker {
-    background: var(--ui-gold);
-    box-shadow: 0 0 0 4px var(--ui-background), 0 0 0 6px var(--ui-gold-border), 0 0 26px color-mix(in srgb, var(--ui-gold) 60%, transparent);
-}
-.expedition__journey-stop[data-kind="Z"] .expedition__journey-marker {
+.expedition__journey-stop:is([data-kind="S"], [data-kind="Z"]) .expedition__journey-marker {
     border-style: double;
     border-width: 5px;
+}
+.expedition__journey-stop[data-kind="Z"] .expedition__journey-marker {
     background: color-mix(in srgb, var(--ui-silver) 40%, var(--ui-panel));
 }
 .expedition__journey-stop[data-state="here"] .expedition__journey-marker {

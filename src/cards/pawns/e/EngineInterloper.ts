@@ -19,7 +19,7 @@ export default [{
         atk: 220,
         def: 160,
         rarity: 'Epic',
-        effectText: "ON FIELD: tribute 1 Mechanical Pawn, increase this Pawn's attack by 20"
+        effectText: "ON FIELD: tribute 1 Mechanical Pawn, increase this Pawn's ATK by 20."
     },
     effect: {
         canActivate: (state, context) => state.players[context.playerIndex].pawnZones.some(zone => zone && zone.position !== Position.HIDDEN

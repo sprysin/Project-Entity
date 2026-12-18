@@ -26,3 +26,10 @@ export function Die({ value, turns, tone, micro }: { value: number; turns?: numb
         </span>
     </span>;
 }
+
+export function DicePreview({ tone, double, micro }: { tone?: string; double?: boolean; micro?: boolean }) {
+    return <span className="expedition__dice-display" data-pair={double || undefined}>
+        <Die value={micro ? 3 : 5} tone={tone} micro={micro} />
+        {double && <Die value={2} tone={tone} />}
+    </span>;
+}
