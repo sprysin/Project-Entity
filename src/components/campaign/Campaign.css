@@ -1,3 +1,19 @@
+.campaign-scene, .campaign-scene__content { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.campaign-scene { position: relative; }
+.campaign-scene__fade {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+  animation: campaign-reveal 280ms ease-out both;
+}
+.campaign-scene__fade--out { animation: campaign-reveal 220ms ease-in reverse both; }
+@keyframes campaign-reveal { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .campaign-scene__fade { opacity: 0; animation-duration: 1ms; }
+}
+
 .campaign--expeditions > .shop-body {
   padding: clamp(20px, 4vmin, 56px) clamp(16px, 5vw, 96px) 36px;
 }
@@ -152,66 +168,46 @@
   overflow: hidden;
   container-type: size;
   background:
-    radial-gradient(ellipse 46% 40% at 50% 60%, color-mix(in srgb, var(--ui-gold) 9%, transparent), transparent 72%),
-    radial-gradient(ellipse 90% 70% at 50% 45%, transparent 45%, #000 100%),
-    linear-gradient(#000, var(--ui-background) 50%, #000);
+    radial-gradient(ellipse 46% 52% at 50% 43%, color-mix(in srgb, var(--ui-gold) 16%, transparent), transparent),
+    linear-gradient(#030407, #24272b 43%, #060709 78%, #000);
 }
-/* Distant city (TownSkyline): three rows of towers, nearer rows lighter. */
+/* Backlight the distant skyline and let the nearest towers disappear into the foreground. */
 .campaign-town__skyline {
   position: absolute;
   z-index: -1;
-  inset: 0 0 40%;
+  inset: 12% 0 auto;
   width: 100%;
-  height: 60%;
-  mask-image: linear-gradient(transparent 0 4%, #000 28% 72%, transparent);
+  height: 65%;
+  mask-image: linear-gradient(transparent, #000 23% 73%, transparent);
 }
-.town-city__tower { fill: color-mix(in srgb, var(--ui-silver) var(--wall, 12%), var(--ui-background)); }
-.town-city--0 { --wall: 5%; opacity: .8; }
-.town-city--1 { --wall: 8%; }
-.town-city__shade { fill: #00000040; }
-.town-city__glass { fill: color-mix(in srgb, var(--ui-silver) 9%, transparent); }
-.town-city__pale { fill: color-mix(in srgb, var(--ui-text) 16%, transparent); }
-.town-city__gold { fill: color-mix(in srgb, var(--ui-gold) 45%, transparent); }
-/* HUD: two plates framed like the in-world signs. Back (actionable) is gold on the left; Glint is silver on the right. */
-/* Haze between the distant city and the plaza, so the plaza reads as the nearest, brightest thing. */
+.town-city--0 { --wall: #191c20; opacity: .68; }
+.town-city--1 { --wall: var(--ui-background); }
+.town-city--2 { --wall: #07080a; }
+.town-city__tower { fill: var(--wall); }
+.town-city__shade { fill: #0003; }
+.town-city__glass { fill: #ffffff05; }
+.town-city__pale { fill: #ffffff19; }
+.town-city__gold { fill: color-mix(in srgb, var(--ui-gold) 40%, transparent); }
 .campaign-town::after {
   content: '';
   position: absolute;
   z-index: -1;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(to top, transparent 25%, color-mix(in srgb, var(--ui-gold) 5%, #0d1014cc) 52%, transparent 70%);
+  background:
+    radial-gradient(ellipse 33% 38% at 50% 45%, #080a0df5, transparent),
+    radial-gradient(ellipse at center, transparent 38%, #000b 95%);
 }
+
 .campaign-town__hud { position: absolute; z-index: 3; inset: 22px 26px auto; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
 .campaign-town__hud > * { pointer-events: auto; }
-.campaign-town__hud :is(.page-back-button, .campaign-town__glint) {
-  --cut: 12px;
-  position: relative;
-  isolation: isolate;
-  box-sizing: border-box;
-  height: 46px;
-  min-height: 0;
+.campaign-town__hud .page-back-button:focus-visible { outline-offset: -5px; }
+.campaign-town__glint {
   margin: 0;
-  padding: 0 20px;
-  border: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  background: linear-gradient(135deg, #fafafa, #555 16%, #c4c4c4 34%, #333 70%, #ddd);
-  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  padding: 6px 18px;
+  border-inline-end: 3px solid var(--ui-gold);
+  background: linear-gradient(90deg, transparent, var(--ui-panel));
 }
-.campaign-town__hud :is(.page-back-button, .campaign-town__glint)::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 2px;
-  clip-path: inherit;
-  background: linear-gradient(150deg, #222, var(--ui-background) 55%, #171717);
-}
-.campaign-town__hud .page-back-button { background: linear-gradient(135deg, #fff3c4, var(--ui-gold) 30%, #6e5520 70%, var(--ui-gold)); }
-.campaign-town__hud .page-back-button:hover:not(:disabled) { filter: brightness(1.2); }
-.campaign-town__hud .page-back-button:focus-visible { outline: none; }
-.campaign-town__hud .page-back-button:focus-visible::before { box-shadow: inset 0 0 0 2px var(--ui-gold-highlight); }
 .campaign-town__glint strong { color: var(--ui-gold); font: 700 22px var(--current-header-font, Orbitron), sans-serif; }
 .campaign-town__error { position: absolute; z-index: 3; top: 80px; left: 26px; margin: 0; }
 .campaign-town__district { position: absolute; inset: 0; }

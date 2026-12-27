@@ -8,6 +8,7 @@ import { Attribute, CARD_RARITIES, type Card, type GameState } from '../../types
 import { CardDetail, cardFrameClass } from '../cards/CardDetail';
 import { CardPreview } from '../cards/CardPreview';
 import { attributeColors } from '../cards/attributeColors';
+import { CardFind } from '../campaign/expedition/CardFind';
 import { ExpeditionFailed } from '../campaign/expedition/ExpeditionFailed';
 import CatalogFilters, { useCatalogFilters } from '../catalog/CatalogFilters';
 import CatalogPagination from '../catalog/CatalogPagination';
@@ -34,7 +35,7 @@ import '../decks/DeckCreator.css';
 import '../game/GameView.css';
 import './StyleGuide.css';
 
-const sections = ['Style guide breakdown', 'Typography', 'Colors', 'Buttons', 'Controls', 'Modals', 'Legacy Cards', 'Current Cards', 'Game UI', 'Summon Animations', 'Duel Rewards', 'Duel Report'] as const;
+const sections = ['Style guide breakdown', 'Typography', 'Colors', 'Buttons', 'Controls', 'Modals', 'Legacy Cards', 'Current Cards', 'Game UI', 'Summon Animations', 'Card Pick-ups', 'Duel Report'] as const;
 const interfaceSwatches = [
   { label: 'Black', token: '--ui-background', use: 'Use for backgrounds. Separate panels with charcoal rather than a new accent color.' },
   { label: 'Gold', token: '--ui-gold', use: 'Use for primary actions and emphasis. Keep secondary controls less prominent.' },
@@ -83,7 +84,7 @@ const modalExamples = [
   { id: 'expedition-failed', title: 'Expedition Failed', detail: 'Floor progress · cards lost and secured', source: 'campaign/expedition/ExpeditionFailed.tsx' },
 ] as const;
 const failedExpeditionExample = {
-  depth: 4, duels: 5, turns: 23, lostGlint: 186,
+  expedition: 'black-market', depth: 4, duels: 5, turns: 23, lostGlint: 186,
   floors: [{ known: 18, total: 22 }, { known: 20, total: 26 }, { known: 24, total: 28 }, { known: 11, total: 31 }],
   lostCards: cards.slice(0, 4).map(card => card.id),
 };
@@ -93,7 +94,7 @@ const reportExamples = [
   { id: 'report-defeat', title: 'Defeat', detail: 'No victory bonus' },
   { id: 'report-combo', title: 'Combo', detail: 'Overkill · multi-level XP' },
 ] as const;
-type Preview = typeof modalExamples[number]['id'] | typeof reportExamples[number]['id'] | typeof CARD_RARITIES[number] | null;
+type Preview = typeof modalExamples[number]['id'] | typeof reportExamples[number]['id'] | typeof CARD_RARITIES[number] | `find-${typeof CARD_RARITIES[number]}` | null;
 
 function sampleResult(preview: Preview): GameState {
   return {
@@ -129,6 +130,8 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
   const legacyCards = activeSection === 'Legacy Cards';
   const [preview, setPreview] = useState<Preview>(null);
   const rewardRarity = CARD_RARITIES.find(rarity => rarity === preview);
+  const findRarity = CARD_RARITIES.find(rarity => `find-${rarity}` === preview);
+  const foundCard = findRarity && cardRegistry.getAllCards().find(card => card.rarity === findRarity);
   const [inspected, setInspected] = useState<Card | null>(null);
   const [artwork, setArtwork] = useState<Record<string, string>>({});
   const artworkUrls = useRef(new Map<string, string>());
@@ -381,10 +384,10 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
               <p className="style-guide__source">game/HealthHud.tsx · game/LevelDiamonds.tsx · game/ContextMenu.tsx · styles/DuelBoard.css · game/GameView.css · icons/ · Font Awesome Solid</p>
             </GuideSection>
             {activeSection === 'Summon Animations' && <SummonAnimationExamples />}
-            <GuideSection title="Duel Rewards" active={activeSection === 'Duel Rewards'} description="Choose a rarity, then click the card to reveal it. Press Escape to try again.">
-              <div className="style-guide__button-row">{CARD_RARITIES.map(rarity =>
+            <GuideSection title="Card Pick-ups" active={activeSection === 'Card Pick-ups'} description="Choose a rarity, then click the card to reveal it. Press Escape to try again.">
+              {([['Duel Rewards', ''], ['Card Pick-ups', 'find-']] as const).map(([title, prefix]) => <div key={title} className="style-guide__button-row"><code>{title}</code>{CARD_RARITIES.map(rarity =>
                 <button key={rarity} type="button" className="deck-secondary" style={{ borderColor: rarityColor(rarity) }}
-                  onClick={() => setPreview(rarity)}>{rarity}</button>)}</div>
+                  onClick={() => setPreview(`${prefix}${rarity}`)}>{rarity}</button>)}</div>)}
             </GuideSection>
             <GuideSection title="Duel Report" active={activeSection === 'Duel Report'}>
               <div className="style-guide__reports">
@@ -408,6 +411,10 @@ export default function StyleGuide({ onBack }: { onBack: () => void }) {
         securedCards={securedExpeditionCards} saved onContinue={close} />}
       {rewardRarity && <WinnerModal gameState={sampleResult(preview)} onQuit={close}
         initialRewards={{ glint: 83, cards: [{ ...cards[0], rarity: rewardRarity }], newIds: [cards[0].id] }} />}
+      {foundCard && <div className="expedition"><div className="expedition__playbox">
+        <div className="expedition__viewport" />
+        <CardFind reward={{ glint: 0, cards: [foundCard.id] }} isNew={() => true} onContinue={close} />
+      </div></div>}
       {preview === 'coin' && <OpeningCoin gameState={{ ...sampleGame, openingCoin: coinPreview }} opponentMode="self"
         profiles={[{ image: gameIcon, level: 0 }, { image: gameIcon, level: 0 }]}
         onChoose={order => finish(`Coin flip preview completed. Chose to go ${order}.`)} />}

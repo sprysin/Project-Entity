@@ -30,6 +30,8 @@ export async function initializeWindow() {
     }
     if (event.key === 'F5' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'r')) event.preventDefault();
   });
+  // The webview's own menu; the game's right-click actions still fire.
+  document.addEventListener('contextmenu', event => event.preventDefault());
   document.addEventListener('click', event => {
     if ((event.target as Element).closest?.('a[href]')) event.preventDefault();
   });

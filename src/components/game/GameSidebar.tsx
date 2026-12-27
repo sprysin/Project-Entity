@@ -53,10 +53,12 @@ export const GameSidebar: React.FC<GameSidebarProps> = ({ gameState, viewerIndex
     const hidden = showingField ? fieldHidden : !revealedCard && !logCard && !currentCard && !!retained?.hidden;
     const showOriginalStats = showingField ? fieldStats : !revealedCard && !logCard && !currentCard && !!retained?.showOriginalStats;
 
-    const renderViewerCard = (card: Card, hidden = false, showOriginalStats = false) => (
-        <button type="button" className="game-viewer-preview" disabled={hidden} aria-label={hidden ? 'Hidden card' : `Preview ${card.name}`} data-sound="select-small"
-            onClick={() => { if (!hidden) setPreview({ card, showOriginalStats }); }}>
-            <CardDetail card={card} isSet={hidden} showOriginalStats={showOriginalStats} />
+    const renderViewerCard = (card: Card, hidden: boolean, showOriginalStats: boolean) => hidden ? (
+        <div className="card-back w-full aspect-[2/3]" role="img" aria-label="Hidden card" />
+    ) : (
+        <button type="button" className="game-viewer-preview" aria-label={`Preview ${card.name}`} data-sound="select-small"
+            onClick={() => setPreview({ card, showOriginalStats })}>
+            <CardDetail card={card} showOriginalStats={showOriginalStats} />
         </button>
     );
 

@@ -150,12 +150,11 @@ export const Zone: React.FC<{
                 </div>
             )}
             {/* Base Zone Content (Empty State) */}
-            <div className={`field-zone-placeholder absolute inset-0 flex flex-col items-center justify-center space-y-2 transition-opacity duration-300 ${visibleCard ? 'opacity-0' : 'opacity-20'}`}>
+            <div className={`field-zone-placeholder absolute inset-0 flex items-center justify-center transition-opacity duration-300 ${visibleCard ? 'opacity-0' : 'opacity-20'}`}>
                 {type === 'pawn'
-                    ? <i className="fa-solid fa-chess-pawn text-4xl text-white"></i>
-                    : type === 'land' ? <LandCardIcon className="h-8 w-8 text-white" />
-                    : <ActionCardIcon className="h-10 w-10 text-white" />}
-                {type === 'land' && <span className="text-[10px] font-orbitron tracking-widest text-white font-black">LAND</span>}
+                    ? <i className="fa-solid fa-chess-pawn text-4xl"></i>
+                    : type === 'land' ? <LandCardIcon className="h-16 w-16" />
+                    : <ActionCardIcon className="h-10 w-10" />}
             </div>
 
             {/* Floating Card Content */}

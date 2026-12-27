@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import './CampaignTown.css';
 
 export type TownStopId = 'merchant' | 'deck' | 'expeditions' | 'collection' | 'entities';
-export type TownStop = { id: TownStopId; label: string; detail: React.ReactNode; open?: () => void };
+export type TownStop = { id: TownStopId; label: string; detail?: string; open?: () => void };
 
 type Vars = Record<string, number | string>;
 const vars = (values: Vars) => values as React.CSSProperties;
@@ -19,43 +19,39 @@ function Box({ x = 0, y = 0, z = 0, w, d, h, className = '', top, south, west }:
     <span className="town-box__west">{west}</span>
   </span>;
 }
-/** Framed window panes on a face; `lit` picks which panes glow. */
 /** A band of glass floors on a face, inset from the top and bottom (fractions of the face height).
  *  `lit` picks which offices are lit; `kind` changes the glazing. */
-const Windows = ({ top = .1, bottom = .08, lit = 'a', kind }: { top?: number; bottom?: number; lit?: 'a' | 'b' | 'none'; kind?: 'curtain' | 'shop' }) =>
+const Windows = ({ top = .1, bottom = .08, lit = 'a', kind }: { top?: number; bottom?: number; lit?: 'a' | 'b' | 'none'; kind?: 'curtain' }) =>
   <span className={`town-windows town-windows--${lit}${kind ? ` town-windows--${kind}` : ''}`} style={vars({ '--wt': top, '--wb': bottom })} />;
-/** Upright content at a point above the plaza, turned to face the camera. */
-const Billboard = ({ x, y, z, className = '', children }: { x: number; y: number; z: number; className?: string; children: React.ReactNode }) =>
-  <span className={`town-billboard ${className}`} style={vars({ '--x': x, '--y': y, '--z': z })}><span className="town-billboard__stack">{children}</span></span>;
 
-type Lot = { x: number; y: number; w: number; d: number; door: 'south' | 'west' | 'corner'; roof: number; stand: [number, number]; sign?: [number, number] };
+type Lot = { x: number; y: number; w: number; d: number; door: 'south' | 'west' | 'corner'; roof: number; stand: [number, number] };
 // Lots sit on whole tiles. The two edges mirror each other across the Expeditions corner, one tile apart.
-// `roof` is the height the sign hangs from; `stand` is the tile centre the player walks to; `sign` moves a sign off-centre.
+// `roof` is the height the sign hangs from; `stand` is the tile centre the player walks to.
 const LOTS: Record<TownStopId, Lot> = {
-  merchant: { x: 0, y: 0, w: 3, d: 2, door: 'south', roof: 1.4, stand: [1.5, 2.5] },
-  deck: { x: 4, y: 0, w: 2, d: 2, door: 'south', roof: 2, stand: [4.5, 2.5] },
-  expeditions: { x: 7, y: 0, w: 3, d: 3, door: 'corner', roof: 6.4, stand: [6.5, 3.5] },
-  collection: { x: 8, y: 4, w: 2, d: 2, door: 'west', roof: 2.95, stand: [7.5, 5.5], sign: [1.3, 1.3] },
-  entities: { x: 8, y: 7, w: 2, d: 3, door: 'west', roof: 1.72, stand: [7.5, 8.5] },
+  merchant: { x: 0, y: 0, w: 3, d: 2, door: 'south', roof: 2.85, stand: [1.5, 2.5] },
+  deck: { x: 4, y: 0, w: 2, d: 2, door: 'south', roof: 3.96, stand: [4.5, 2.5] },
+  expeditions: { x: 7, y: 0, w: 3, d: 3, door: 'corner', roof: 5.41, stand: [6.5, 3.5] },
+  collection: { x: 8, y: 4, w: 2, d: 2, door: 'west', roof: 3.96, stand: [7.5, 5.5] },
+  entities: { x: 8, y: 7, w: 2, d: 3, door: 'west', roof: 2.85, stand: [7.5, 8.5] },
 };
 const START = { x: 3.5, y: 6.5 };
-const WALK_MS = 720, ENTER_MS = 600;
+const WALK_MS = 720;
 
 function BuildingArt({ id }: { id: TownStopId }) {
   switch (id) {
     case 'merchant': return <>
       <Box w={3} d={2} h={1.3} className="town-box--cornice"
-        south={<><Windows top={.1} bottom={.58} lit="a" /><span className="town-door town-door--shopfront" /><span className="town-canopy" /></>}
+        south={<><Windows top={.1} bottom={.58} lit="a" /><span className="town-door town-door--shopfront" /></>}
         west={<Windows lit="b" />} />
-      <Box x={.3} y={.3} z={1.3} w={.6} d={.5} h={.28} className="town-box--plant" />
-      <Box x={2.3} y={1.1} z={1.3} w={.55} d={.6} h={.22} className="town-box--plant" />
+      <Box x={.15} y={1.9} z={.58} w={2.7} d={.49} h={.1} className="town-box--awning" />
     </>;
     case 'deck': return <>
-      <Box w={2} d={2} h={1.9} className="town-box--cornice"
-        south={<><Windows bottom={.4} lit="b" /><span className="town-door town-door--double" /></>}
+      <Box w={2} d={2} h={1.35} className="town-box--cornice"
+        south={<><Windows bottom={.6} lit="b" /><span className="town-door town-door--double" /></>}
         west={<Windows lit="a" />} />
-      <Box x={.25} y={.25} z={1.9} w={.07} d={.07} h={.85} className="town-box--mast" />
-      <Box x={.2} y={1.2} z={1.9} w={.55} d={.6} h={.2} className="town-box--plant" />
+      <Box z={1.35} w={2} d={2} h={.4} className="town-box--deck" />
+      <Box x={.09} y={.09} z={1.75} w={1.82} d={1.82} h={.4} className="town-box--deck" />
+      <Box x={.18} y={.18} z={2.15} w={1.64} d={1.64} h={.4} className="town-box--deck" />
     </>;
     case 'expeditions': return <>
       {/* A stepped skyscraper: a podium with the lift gates, two curtain-glass tiers edged in gold neon, a crown and a spire. */}
@@ -66,13 +62,13 @@ function BuildingArt({ id }: { id: TownStopId }) {
         south={<Windows top={.08} bottom={.06} lit="b" kind="curtain" />} west={<Windows top={.08} bottom={.06} lit="a" kind="curtain" />} />
       <Box x={.9} y={.9} z={4.5} w={1.2} d={1.2} h={.35} className="town-box--crown" />
       <Box x={1.46} y={1.46} z={4.85} w={.08} d={.08} h={.45} className="town-box--mast" />
-      <Billboard x={1.5} y={1.5} z={5.2} className="town-beacon"><span className="town-beacon__diamond" /></Billboard>
     </>;
     case 'collection': return <>
-      <Box w={2} d={2} h={1.2} south={<Windows lit="b" />}
-        west={<><Windows bottom={.6} lit="none" /><span className="town-door town-door--vault" /></>} />
-      <Box x={.2} y={.2} z={1.2} w={1.6} d={1.6} h={.9} south={<Windows top={.14} lit="a" />} west={<Windows top={.14} lit="b" />} />
-      <Box x={.4} y={.4} z={2.1} w={1.2} d={1.2} h={.75} south={<Windows top={.16} lit="b" />} west={<Windows top={.16} lit="a" />} />
+      <Box w={2} d={2} h={1.45} className="town-box--archive"
+        west={<span className="town-door town-door--vault" />} />
+      <Box x={.12} y={.12} z={1.45} w={1.76} d={1.76} h={.74}
+        south={<Windows lit="a" kind="curtain" />} west={<Windows lit="b" kind="curtain" />} />
+      <Box x={.04} y={.04} z={2.19} w={1.92} d={1.92} h={.28} className="town-box--cornice" />
     </>;
     case 'entities': return <>
       <Box w={2} d={3} h={1.5} className="town-box--cornice" south={<Windows lit="none" />}
@@ -83,52 +79,44 @@ function BuildingArt({ id }: { id: TownStopId }) {
 }
 
 /** The Campaign hub as an isometric plaza. The player crosses the square to a door before it opens. */
-export default function CampaignTown({ stops }: { stops: TownStop[] }) {
-  const [player, setPlayer] = useState({ ...START, walking: false });
-  // Set while entering a building: the camera zooms toward the player at the door, then the scene fades out.
-  const [entering, setEntering] = useState<string | null>(null);
+export default function CampaignTown({ stops, returningFrom }: { stops: TownStop[]; returningFrom: TownStopId | null }) {
+  const [player, setPlayer] = useState(() => {
+    const [x, y] = returningFrom ? LOTS[returningFrom].stand : [START.x, START.y];
+    return { x, y, walking: false };
+  });
   const timer = useRef(0);
-  const camera = useRef<HTMLDivElement>(null);
-  const piece = useRef<HTMLSpanElement>(null);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   function visit(stop: TownStop) {
-    if (!stop.open || player.walking) return;
+    if (!stop.open || timer.current) return;
     const open = stop.open;
     const [x, y] = LOTS[stop.id].stand;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setPlayer({ x, y, walking: false }); open(); return; }
     setPlayer({ x, y, walking: true });
-    timer.current = window.setTimeout(() => {
-      const frame = camera.current!.getBoundingClientRect();
-      const at = piece.current!.getBoundingClientRect();
-      setEntering(`${at.left - frame.left}px ${at.bottom - frame.top}px`);
-      timer.current = window.setTimeout(open, ENTER_MS);
-    }, WALK_MS);
+    timer.current = window.setTimeout(open, WALK_MS);
   }
 
-  return <><div ref={camera} className={`town-camera${entering ? ' town-camera--entering' : ''}`} style={entering ? { transformOrigin: entering } : undefined}>
-    <div className="town-world">
+  return <div className="town-world">
     <Box x={-.25} y={-.25} w={10.5} d={10.5} h={.45} z={-.45} className="town-box--plaza" />
     {stops.map(stop => {
       const lot = LOTS[stop.id];
       return <button key={stop.id} type="button" data-sound="select"
         className={`town-building town-building--${stop.id}`} style={vars({ '--x': lot.x, '--y': lot.y, '--w': lot.w, '--d': lot.d })}
-        disabled={!stop.open} aria-disabled={player.walking || !!entering || undefined} onClick={() => visit(stop)}>
+        disabled={!stop.open} aria-disabled={player.walking || undefined} onClick={() => visit(stop)}>
         <span className={`town-pool town-pool--${lot.door}`} aria-hidden="true" />
         <BuildingArt id={stop.id} />
-        <Billboard x={lot.sign?.[0] ?? lot.w / 2} y={lot.sign?.[1] ?? lot.d / 2} z={lot.roof} className="town-signpost">
-          <span className="town-sign">{stop.label}</span>
-          {stop.detail && <span className="town-sign__detail">{stop.detail}</span>}
-        </Billboard>
+        <span className="town-signpost" style={vars({ '--x': lot.w / 2, '--y': lot.d / 2, '--z': lot.roof })}>
+          <span className="town-sign">
+            {stop.label}
+            {stop.detail && <span className="town-sign__detail">{stop.detail}</span>}
+          </span>
+          {stop.id === 'expeditions' && <span className="town-beacon__diamond" />}
+        </span>
       </button>;
     })}
     <span className={`town-player${player.walking ? ' town-player--walking' : ''}`} aria-hidden="true"
-      style={vars({ '--px': player.x, '--py': player.y })}><span ref={piece} className="town-piece" /></span>
-    </div>
-  </div>
-  {/* Outside the camera so it also covers the HUD. */}
-  <span className={`town-fade${entering ? ' town-fade--on' : ''}`} aria-hidden="true" />
-  </>;
+      style={vars({ '--px': player.x, '--py': player.y })}><span className="town-piece" /></span>
+  </div>;
 }
 
 const CITY_W = 2400, CITY_H = 600, PANE_X = 10, PANE_Y = 14;

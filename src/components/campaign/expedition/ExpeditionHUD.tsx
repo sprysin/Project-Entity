@@ -10,15 +10,19 @@ const freshRoll = (move: Movement) => move.remaining > 0 && move.previous === -1
 type DiceSelection = 'd6' | (typeof DICE_ITEMS)[number];
 const diceLabel = (die: DiceSelection) => die === 'd6' ? 'Normal dice' : TRADER_ITEMS[die].label;
 
-export function ExpeditionHUD({ run, name, covered, duelIntro, rollButton, openJourney, setRun }: {
-    run: Run; name: string; covered: boolean; duelIntro: boolean;
+export function ExpeditionHUD({ run, name, covered, duelIntro, landing, rollButton, openJourney, setRun }: {
+    run: Run; name: string; covered: boolean; duelIntro: boolean; landing: boolean;
     rollButton: React.Ref<HTMLButtonElement>; openJourney: () => void; setRun: React.Dispatch<React.SetStateAction<Run>>;
 }) {
     const { move, popup, floor: { spaces } } = run;
-    const rollUnavailable = !!(popup || move.remaining || run.rolling);
+    // The move lasts until its last step has landed.
+    const moving = !!(run.rolling || move.remaining || landing);
+    const rollUnavailable = !!popup || moving;
     const [selection, select] = useState<DiceSelection>('d6');
     const [diceOpen, setDiceOpen] = useState(false);
     const [controlSteps, setControlSteps] = useState(1);
+    // Controlled rolls are stored as a D6 so a reroll throws one; this only keeps the right dice on show.
+    const [rolledControlled, setRolledControlled] = useState(false);
     const diceToggle = useRef<HTMLButtonElement>(null);
     const diceListId = useId();
     const ownedDice = DICE_ITEMS.filter(item => run.items[item] > 0);
@@ -27,14 +31,17 @@ export function ExpeditionHUD({ run, name, covered, duelIntro, rollButton, openJ
     const canUse = !popup && (afterRoll
         ? !run.rolling && freshRoll(move)
         : !rollUnavailable);
-    const visibleDice = run.rolling ? run.die : selected;
-    const showingRoll = visibleDice === run.die;
+    // The rolled dice stay on show until the move ends, unless a reroll or boost is ready to use on them.
+    const showingMove = moving && !(afterRoll && canUse);
+    const visibleDice = !showingMove ? selected : rolledControlled ? 'controlled' : run.die;
+    const showingRoll = showingMove || visibleDice === run.die;
     const displayedFaces = visibleDice === 'controlled' ? [controlSteps]
-        : showingRoll && run.faces.length ? run.faces : selected === 'double' ? [1, 1] : [1];
+        : showingRoll && run.faces.length ? run.faces : visibleDice === 'double' ? [1, 1] : [1];
     /** Double and Micro dice each spend one owned use; the D6 is free. */
     function roll(die: DieKind | 'controlled' | 'debug', customSteps?: number) {
         if (customSteps !== undefined && (!Number.isSafeInteger(customSteps) || customSteps < 1)) return;
         const faces = die === 'debug' || die === 'controlled' ? [] : rollFaces(die);
+        setRolledControlled(die === 'controlled');
         setRun(state => {
             if (state.popup || state.move.remaining || state.rolling) return state;
             if (die !== 'controlled' && die !== 'debug') {
@@ -48,11 +55,12 @@ export function ExpeditionHUD({ run, name, covered, duelIntro, rollButton, openJ
                 const steps = Math.min(6, customSteps);
                 return { ...state, turns: state.turns + 1, die: 'd6', faces: [steps], items: { ...state.items, controlled: state.items.controlled - 1 }, move: { ...state.move, roll: steps, remaining: steps } };
             }
-            return import.meta.env.DEV ? { ...state, move: { ...state.move, remaining: customSteps } } : state;
+            return import.meta.env.DEV ? { ...state, die: 'd6', faces: [], move: { ...state.move, remaining: customSteps } } : state;
         });
     }
     /** A reroll throws the same dice again. */
     function reroll() {
+        setRolledControlled(false);
         setRun(state => {
             if (!state.items.reroll || !freshRoll(state.move) || state.popup) return state;
             const faces = rollFaces(state.die);
@@ -79,19 +87,19 @@ export function ExpeditionHUD({ run, name, covered, duelIntro, rollButton, openJ
 
     return <>
         <header className="expedition__hud" hidden={covered} inert={duelIntro}>
-            <h1 className="expedition__heading">{name}</h1>
             <div className="expedition__floor">
+                <h1 className="expedition__heading">{name}</h1>
                 <strong>Floor {run.depth}</strong>
                 <span>{move.known.size} / {spaces.length} revealed</span>
                 <div className="expedition__floor-bar" aria-hidden="true">
                     <i style={{ width: `${move.known.size * 100 / spaces.length}%` }} />
                 </div>
+                <button type="button" className="expedition__floors-button" data-sound="select-small"
+                    disabled={!!popup} onClick={openJourney}>
+                    <span className="game-corner-button__icon expedition__floors-icon" aria-hidden="true" />
+                    Floors
+                </button>
             </div>
-            <button type="button" className="expedition__floors-button" data-sound="select-small"
-                disabled={!!popup} onClick={openJourney}>
-                <span className="game-corner-button__icon expedition__floors-icon" aria-hidden="true" />
-                Floors
-            </button>
         </header>
         <footer className="expedition__roll" hidden={covered} inert={duelIntro}>
             <div className="expedition__dock">
@@ -138,14 +146,15 @@ export function ExpeditionHUD({ run, name, covered, duelIntro, rollButton, openJ
                             </label>)}
                         </fieldset>}
                     <button type="submit" ref={rollButton} className="deck-primary expedition__roll-die"
-                        data-sound="select" disabled={!canUse}>
+                        data-sound="select" disabled={!canUse} data-rolling={showingMove || undefined}>
                         {displayedFaces.map((face, index) => <Fragment key={index}><Die value={face} turns={showingRoll ? run.turns : 0}
-                            tone={visibleDice === 'd6' ? undefined : TRADER_ITEMS[visibleDice].tone} micro={visibleDice === 'micro'} /></Fragment>)}
-                        <span>{diceLabel(selected)}</span>
+                            tone={visibleDice === 'd6' ? undefined : TRADER_ITEMS[visibleDice].tone} micro={visibleDice === 'micro'}
+                            spin={rollUnavailable ? 0 : index ? -1 : 1} /></Fragment>)}
+                        <span>{showingMove ? 'Rolling...' : diceLabel(visibleDice)}</span>
                     </button>
                 </form>
-                <div className="expedition__steps" role="status">
-                    {move.remaining > 0 && <><strong key={move.remaining}>{move.remaining}</strong><span>Steps left</span></>}
+                <div className="expedition__steps sr-only" role="status">
+                    {move.remaining > 0 && <><strong>{move.remaining}</strong><span>Steps left</span></>}
                 </div>
             </div>
             {import.meta.env.DEV && <div className="expedition__debug">

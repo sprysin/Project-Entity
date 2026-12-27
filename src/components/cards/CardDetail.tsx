@@ -93,7 +93,6 @@ const FittedEffect = ({ text }: { text: string }) => {
 interface CardDetailProps {
     card: Omit<Card, 'instanceId' | 'ownerId'>;
     counters?: Record<string, number>;
-    isSet?: boolean;
     className?: string;
     onClick?: () => void;
     highlightAtk?: boolean;
@@ -108,7 +107,7 @@ interface CardDetailProps {
  * CardDetail Sub-component: A high-fidelity representation of a card.
  * Used in the Hand, the Sidebar, and the Database Gallery.
  */
-export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, className = '', onClick, highlightAtk, highlightDef, showOriginalStats, legacyLayout, artworkUrl, domRef }) => {
+export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, className = '', onClick, highlightAtk, highlightDef, showOriginalStats, legacyLayout, artworkUrl, domRef }) => {
     const currentLayout = !legacyLayout;
     const isPawn = card.type === CardType.PAWN;
     const materials = card.mergeMaterials ?? (card.evolutionMaterial ? [card.evolutionMaterial] : []);
@@ -157,17 +156,6 @@ export const CardDetail: React.FC<CardDetailProps> = ({ card, counters, isSet, c
             </div>
         )}
     </div>;
-
-    // Handle hidden state for opponent's Set cards (Sidebar view)
-    if (isSet) return (
-        <ScaledCard className={className} onClick={onClick} domRef={domRef}>
-        <div className="hidden-card-face card-back" aria-label="Hidden card">
-            <div className="hidden-card-icon" aria-hidden="true">
-                <i className="fa-solid fa-eye-slash" />
-            </div>
-        </div>
-        </ScaledCard>
-    );
 
     return (
         <ScaledCard className={className} onClick={onClick} domRef={domRef}>

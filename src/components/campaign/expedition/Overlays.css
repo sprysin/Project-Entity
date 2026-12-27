@@ -22,16 +22,8 @@
 .expedition__controls {
     position: absolute;
     z-index: 7;
-    top: calc(var(--exp-hud-inset) + var(--hud-avatar) + 12px);
+    top: calc(var(--exp-hud-inset) + var(--hud-lp) + 13px);
     right: var(--exp-hud-inset);
 }
-.expedition__controls.game-corner-controls { align-items: flex-end; }
-/* rtl mirrors the grid so the icon diamond and label sit against the right edge. */
-.expedition__controls .game-corner-button { direction: rtl; }
-.expedition__controls .game-corner-button__icon .fa-power-off {
-    line-height: 1;
-    letter-spacing: 0;
-    text-shadow: none;
-}
-.expedition__controls .game-corner-button:disabled { opacity: .6; }
+.expedition__controls.game-corner-controls { width: 250px; align-items: flex-end; gap: 9px; }
 .expedition__playbox { user-select: none; }

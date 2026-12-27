@@ -38,7 +38,9 @@ export function directions(floor: Floor, move: Movement) {
 
 export function step(floor: Floor, move: Movement, next: number): Movement {
     if (!directions(floor, move).includes(next)) return move;
-    const remaining = neighbors(floor, next).length === 1 ? 0 : move.remaining - 1;
+    // Dead ends and undiscovered mystery spaces end the move, so what a mystery hides can never be passed by.
+    const stops = neighbors(floor, next).length === 1 || (floor.mystery.has(next) && !move.visited.has(next));
+    const remaining = stops ? 0 : move.remaining - 1;
     return {
         ...move,
         position: next,

@@ -37,11 +37,8 @@ describe('response windows and chains', () => {
                 const window = { ...game(), response: { priority, passes: 0, reason: timing, timing } };
                 expect(shouldPromptResponse('off', window)).toBe(false);
                 expect(shouldPromptResponse('on', window)).toBe(true);
-                expect(shouldPromptResponse('auto', window)).toBe(['summon', 'attack', 'activation', 'phase_exit', 'draw'].includes(timing) || timing === 'turn_end' && priority === 1);
+                expect(shouldPromptResponse('auto', window)).toBe(['summon', 'attack', 'activation', 'draw'].includes(timing) || timing === 'turn_end' && priority === 1);
                 expect(shouldPromptResponse('on', { ...window, response: { ...window.response, ready: true } })).toBe(false);
-                if (timing === 'phase_exit') for (const currentPhase of Object.values(Phase)) {
-                    expect(shouldPromptResponse('auto', { ...window, currentPhase })).toBe([Phase.MAIN1, Phase.BATTLE, Phase.MAIN2].includes(currentPhase));
-                }
             }
         }
         // Human and AI End requests visit only the origin and End, even in On mode.
@@ -57,7 +54,7 @@ describe('response windows and chains', () => {
             const requested = applyCommand(skipping, actor, { type: 'end' }).state;
             expect(requested.currentPhase).toBe(currentPhase);
             expect(requested.response).toMatchObject({ timing: 'phase_exit', priority: responder });
-            expect(shouldPromptResponse('auto', requested)).toBe(true);
+            expect(shouldPromptResponse('auto', requested)).toBe(false);
             const ended = applySystemCommand(passAll(requested), { type: 'completeDeferred' }).state;
             expect(ended.currentPhase).toBe(Phase.END);
             expect(ended.activePlayerIndex).toBe(actor);
@@ -68,6 +65,9 @@ describe('response windows and chains', () => {
             expect(entry.response?.timing).toBe('phase_entry');
             expect(shouldPromptResponse('auto', entry)).toBe(false);
             expect(shouldPromptResponse('on', entry)).toBe(true);
+            const turnEnd = applyCommand(passAll(entry), actor, { type: 'phase' }).state;
+            expect(turnEnd.response).toMatchObject({ timing: 'turn_end', priority: responder });
+            expect(shouldPromptResponse('auto', turnEnd)).toBe(true);
 
             // Either player's accepted activation cancels the request, not the effect.
             for (const playerIndex of [actor, responder]) {

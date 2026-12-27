@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "men-on-the-frontline",
+  "name": "Men on the Frontline",
+  "cards": [
+    { "cardId": "P_Blazing_Pyrotechnic", "quantity": 3 },
+    { "cardId": "P_Bombastic_Battle_Medic", "quantity": 1 },
+    { "cardId": "P_Force_Fire_Sparker", "quantity": 3 },
+    { "cardId": "P_Infantry_Soldier", "quantity": 3 },
+    { "cardId": "P_Soldier_Of_The_High_Ground", "quantity": 3 },
+    { "cardId": "P_Soldier_Training_Dummy", "quantity": 3 },
+    { "cardId": "P_Solstice_Sentinel", "quantity": 2 },
+    { "cardId": "A_Call_To_Arms", "quantity": 1 },
+    { "cardId": "A_For_The_Greater_Good", "quantity": 3 },
+    { "cardId": "A_Hunters_Mark", "quantity": 3 },
+    { "cardId": "A_On_Common_Ground", "quantity": 1 },
+    { "cardId": "C_Conflicted_Mind_Madness", "quantity": 1 },
+    { "cardId": "C_Reinforcement", "quantity": 2 },
+    { "cardId": "C_Troubled_Choice", "quantity": 1 }
+  ],
+  "reserve": [
+    { "cardId": "P_United_Army_Of_Soldiers", "quantity": 3 }
+  ]
+}

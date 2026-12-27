@@ -32,7 +32,7 @@ import { getActivationPopupMode, getSettings, saveActivationPopupMode } from '..
 import { showMessage } from '../desktop/files';
 import type { OnlineCommand, RemoteDuel } from '../multiplayer/protocol';
 
-export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] = [null, null], opponentMode: OpponentMode = 'self', debugSettings: PlaytestDebugSettings = {}, incomingRemote?: RemoteDuel, createInitialState?: () => GameState, startingLp: [number, number] = [800, 800], opponentName?: string) => {
+export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] = [null, null], opponentMode: OpponentMode = 'self', debugSettings: PlaytestDebugSettings = {}, incomingRemote?: RemoteDuel, createInitialState?: () => GameState, startingLp: [number, number] = [800, 800], opponentName?: string, aiDeckMinimumSize?: number) => {
     // Core Game State
     const [localGame, setGameState] = useState<GameState | null>(null);
     const incomingView = incomingRemote?.view;
@@ -289,7 +289,9 @@ export const useGameLogic = (initialDecks: [SavedDeck | null, SavedDeck | null] 
             return;
         }
         const p1Deck = initialDecks[0] ? createRuntimeDeck(initialDecks[0], 'player1') : createDeck('player1');
-        const p2Deck = initialDecks[1] ? createRuntimeDeck(initialDecks[1], 'player2') : createDeck('player2');
+        const p2Deck = initialDecks[1]
+            ? createRuntimeDeck(initialDecks[1], 'player2', opponentMode === 'ai' ? aiDeckMinimumSize : undefined)
+            : createDeck('player2');
         const username = getSettings().username;
         const npcName = opponentName === username ? `${opponentName} (${initialDecks[1]?.name ?? 'AI'})` : opponentName;
         animations.lastLp.current = startingLp;

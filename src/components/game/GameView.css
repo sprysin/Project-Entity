@@ -55,7 +55,6 @@
     24px 100%, 0 calc(100% - 24px), 0 24px
   );
   --well-surface: #101012;
-  --well-highlight: #1a1a1a;
   --well-marking: #b8b6b0;
   --well-placeholder: #434343;
   position: relative;
@@ -119,7 +118,6 @@
 .duel-screen .game-field-row:has([data-attack-moving]),
 .duel-screen .field-zone:has(> [data-attack-moving]) { z-index: 55; }
 [data-attack-moving] { pointer-events: none; }
-.duel-player-field--opponent { --well-angle: 35deg; }
 .duel-screen .field-zone {
   border-radius: 0;
   box-shadow: var(--field-piece-shadow);
@@ -146,7 +144,6 @@
   inset: calc((100cqh - 100cqw) / 2) auto auto calc((100cqw - 100cqh) / 2);
   width: 100cqh;
   height: 100cqw;
-  --card-back-inset: 5px 7px;
   --card-back-pattern-angle: 90deg;
   --card-back-tile-size: calc(100% / 11) calc(100% / 7);
 }
@@ -168,33 +165,25 @@
   50% { box-shadow: var(--field-piece-shadow), 0 0 12px #ffffff4d; }
 }
 .duel-screen .field-zone--empty {
-  background: linear-gradient(
-    var(--well-angle, 145deg), var(--well-highlight), var(--well-surface) 75%
-  );
-}
-.duel-screen .field-zone--land.field-zone--empty {
   background: var(--well-surface);
 }
 .duel-screen .field-zone--empty::before {
-  --well-inlay: color-mix(in srgb, var(--zone-accent) 68%, var(--well-surface));
   content: '';
   position: absolute;
   inset: 4px;
   border: 1px solid color-mix(in srgb, var(--zone-accent) 20%, transparent);
-  background:
-    linear-gradient(var(--well-inlay), var(--well-inlay)) top left / 18px 1px no-repeat,
-    linear-gradient(var(--well-inlay), var(--well-inlay)) top left / 1px 10px no-repeat,
-    linear-gradient(var(--well-inlay), var(--well-inlay)) bottom right / 18px 1px no-repeat,
-    linear-gradient(var(--well-inlay), var(--well-inlay)) bottom right / 1px 10px no-repeat;
   pointer-events: none;
 }
-.duel-screen .field-zone--empty > .field-zone-placeholder { opacity: 1; }
-.duel-screen .field-zone--empty > .field-zone-placeholder :is(i, span, svg) { color: var(--well-marking, var(--ui-text)); }
-.duel-screen :is(.field-zone--pawn, .field-zone--action).field-zone--empty > .field-zone-placeholder :is(i, span, svg) {
+.duel-screen .field-zone--empty > .field-zone-placeholder {
   color: var(--well-placeholder);
+  opacity: 1;
+}
+.field-zone--land > .field-zone-placeholder > .land-card-icon {
+  overflow: visible;
+  stroke-linejoin: miter;
+  stroke-width: 2.5;
 }
 .field-zone[data-opposing-side] > .field-zone-placeholder :is(i, svg) { rotate: 180deg; }
-.duel-screen .field-zone--land.field-zone--empty > .field-zone-placeholder svg { opacity: .72; }
 
 .duel-screen .phase-track {
   height: 44px;

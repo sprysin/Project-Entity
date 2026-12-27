@@ -501,4 +501,6 @@ export interface PlaytestDebugSettings {
   chooseStartingHand?: boolean;
   xray?: boolean;
   aiResponsesOnly?: boolean;
+  /** The finished duel awards no account XP or statistics. */
+  unsaved?: boolean;
 }

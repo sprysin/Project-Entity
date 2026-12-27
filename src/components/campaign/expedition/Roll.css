@@ -15,15 +15,15 @@
 .expedition__controlled-roll {
     position: absolute;
     inset-inline: 0;
-    bottom: calc(100% + 8px);
+    bottom: calc(100% + 14px);
     display: grid;
     grid-template-columns: repeat(6, 1fr);
     gap: 3px;
     padding: 5px;
     min-width: 0;
-    background: var(--hud-fill);
-    border: 1px solid var(--ui-silver);
-    box-shadow: 0 6px 12px #0008;
+    background: var(--hud-plate);
+    border: 2px solid var(--ui-silver);
+    box-shadow: 0 6px 0 var(--hud-side-tone), 0 12px 12px #0008;
 }
 .expedition__controlled-roll label { position: relative; }
 .expedition__controlled-roll input {
@@ -51,19 +51,12 @@
 .expedition__controlled-roll input:focus-visible + span { outline: 2px solid white; outline-offset: -2px; }
 .expedition__dice-picker {
     position: absolute;
-    right: calc(100% + 12px);
+    right: calc(100% + 20px);
     bottom: 0;
 }
 .expedition__dice-picker .deck-secondary.expedition__dice-toggle {
     padding-inline: clamp(14px, 1.6cqi, 24px);
     gap: 12px;
-    color: var(--ui-text);
-    border-color: var(--ui-silver);
-    background: linear-gradient(120deg, #393e44, #191c20);
-}
-.expedition__dice-picker .expedition__dice-toggle:is(:hover, :focus-visible, [aria-expanded="true"]) {
-    background: linear-gradient(120deg, #50565c, #292d31);
-    border-color: var(--ui-text);
 }
 .expedition__dice-toggle span {
     width: 1em;
@@ -75,13 +68,13 @@
 .expedition__dice-toggle[aria-expanded="true"] span { transform: rotate(180deg); }
 .expedition__dice-list {
     position: absolute;
-    bottom: calc(100% + 8px);
+    bottom: calc(100% + 18px);
     left: 0;
     display: grid;
     grid-template-rows: 0fr;
     width: min(310px, 90cqi);
     z-index: 2;
-    filter: drop-shadow(0 10px 16px #0009);
+    filter: drop-shadow(0 6px 0 var(--hud-side-tone)) drop-shadow(0 8px 10px #0009);
     opacity: 0;
     transition: grid-template-rows .22s ease-out, opacity .18s ease-out;
 }
@@ -95,8 +88,9 @@
     min-height: 0;
     overflow: hidden auto;
     max-height: 60vh;
-    background: var(--hud-fill);
-    box-shadow: inset 0 0 0 1px var(--ui-gold-border), inset 0 4px var(--ui-gold);
+    padding: 2px;
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+    background: var(--ui-silver);
 }
 .expedition__dice-options button {
     display: grid;
@@ -104,16 +98,15 @@
     align-items: center;
     gap: 12px;
     padding: 6px 18px 6px 8px;
-    margin-inline: 1px;
     border-bottom: 1px solid #ffffff24;
     color: var(--ui-text);
-    background: linear-gradient(105deg, #33353a90, #10101290);
+    background: var(--hud-plate);
     font: 700 15px var(--exp-font);
     text-align: left;
     cursor: pointer;
 }
-.expedition__dice-options button:first-child { margin-top: 4px; }
-.expedition__dice-options button:last-child { margin-bottom: 1px; }
+.expedition__dice-options button:first-child { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
+.expedition__dice-options button:last-child { border-bottom: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
 .expedition__dice-sample {
     display: grid;
     place-items: center;
@@ -123,42 +116,40 @@
 .expedition__dice-options strong { color: var(--ui-gold-highlight); font-variant-numeric: tabular-nums; }
 .expedition__dice-options button[aria-pressed="true"] {
     color: var(--ui-gold-highlight);
-    background: linear-gradient(105deg, #e4b94f40, #e4b94f12);
+    background: linear-gradient(105deg, #453a21, #1f1b13);
     box-shadow: inset 4px 0 var(--ui-gold);
 }
 .expedition__dice-options button:is(:hover, :focus-visible) {
-    background-color: #51432a;
+    background: #51432a;
     outline: 1px solid var(--ui-gold-highlight);
     outline-offset: -2px;
 }
 @media (prefers-reduced-motion: reduce) {
     .expedition__dice-toggle span, .expedition__dice-list { transition: none; }
 }
-/* Lit plinth under the roll button. */
+/* Lit, hard-edged plinth behind the roll button. */
 .expedition__dock::before {
     content: '';
     position: absolute;
     z-index: -1;
-    inset: auto -36px -14px;
-    height: 46px;
-    border-radius: 50%;
-    background: radial-gradient(closest-side, #f5c55b55, #c9922f1f 55%, transparent);
+    inset: -6px -6px -14px;
+    clip-path: polygon(0 0, calc(100% - 17px) 0, 100% 17px, 100% 100%, 17px 100%, 0 calc(100% - 17px));
+    background: color-mix(in srgb, var(--ui-gold) 45%, transparent);
+    opacity: .3;
     pointer-events: none;
 }
 .expedition__roll .expedition__roll-die, .expedition__roll .expedition__dice-toggle {
     gap: clamp(10px, 1.6cqi, 20px);
     min-height: 70px;
     padding: 10px clamp(18px, 3cqi, 38px) 10px clamp(12px, 2cqi, 22px);
-    clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
     font: 800 clamp(14px, 1.7cqi, 20px) var(--exp-font);
     letter-spacing: .06em;
     text-transform: uppercase;
-    box-shadow: inset 0 2px #fff6, inset 0 -4px #0004;
 }
-.expedition__roll .expedition__roll-die:enabled {
+.expedition__dock:has(.expedition__roll-die:enabled)::before {
     animation: expedition-roll-ready 1.6s ease-in-out infinite alternate;
 }
-@keyframes expedition-roll-ready { to { filter: brightness(1.12) drop-shadow(0 0 10px #f5c55b88); } }
+@keyframes expedition-roll-ready { to { opacity: 1; } }
 .expedition__debug {
     grid-column: 3;
     justify-self: end;
@@ -183,14 +174,7 @@
 }
 .expedition__debug .deck-secondary:enabled:hover { border-color: var(--ui-gold); color: var(--ui-gold-highlight); }
 .expedition__roll-die:enabled { cursor: pointer; }
-.expedition__roll-die:enabled:active { transform: translateY(1px); }
-.expedition__roll .expedition__roll-die:disabled {
-    border-color: #74633d;
-    color: #d1c9b9;
-    background: #26221a;
-    box-shadow: none;
-}
-.expedition__roll-die:focus-visible, .expedition__debug :focus-visible {
+.expedition__debug :focus-visible {
     outline: 2px solid var(--ui-gold-highlight);
     outline-offset: 2px;
 }
@@ -200,20 +184,19 @@
     top: var(--exp-hud-inset);
     right: var(--exp-hud-inset);
     display: grid;
-    grid-template: 16px minmax(0, 1fr) / minmax(0, 1fr) var(--hud-avatar);
-    gap: 4px 6px;
-    width: clamp(220px, 24cqi, 300px);
-    height: var(--hud-avatar);
+    grid-template: 6px var(--hud-bar) / minmax(0, 1fr) var(--hud-lp);
+    gap: 4px 9px;
+    width: var(--exp-lp-width);
     pointer-events: none;
-    filter: drop-shadow(0 6px 10px #000a);
 }
 .expedition__lp-delta {
     position: absolute;
     top: 100%;
-    right: calc(var(--hud-avatar) + 6px);
-    margin-top: 6px;
+    /* Left of the Abandon button, which sits right under the meter. */
+    right: 259px;
+    margin-top: 12px;
     color: #ef4444;
-    font: 800 clamp(14px, 1.8cqi, 20px) var(--exp-font);
+    font: 800 clamp(15px, 2cqi, 22px) var(--exp-font);
     font-variant-numeric: tabular-nums;
     text-shadow: 0 2px 0 #000;
     animation: expedition-lp-delta 1.4s ease-out both;
@@ -240,22 +223,3 @@
     margin: 0;
 }
 .expedition__custom-roll :disabled { opacity: .55; }
-.expedition__steps {
-    position: absolute;
-    left: calc(100% + 14px);
-    bottom: 8px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--ui-gold-highlight);
-    font: 700 12px var(--exp-font);
-    text-transform: uppercase;
-    white-space: nowrap;
-    text-shadow: 0 2px 0 #000;
-}.expedition__steps strong {
-    font-size: clamp(20px, 3cqi, 30px);
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-    animation: expedition-step .2s ease-out;
-}
-@keyframes expedition-step { from { transform: translateY(-4px); opacity: .55; } }

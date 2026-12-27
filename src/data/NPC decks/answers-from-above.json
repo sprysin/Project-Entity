@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "answers-from-above",
+  "name": "Answers from Above",
+  "cards": [
+    { "cardId": "P_Arc_Angel_Cosine", "quantity": 3 },
+    { "cardId": "P_Arc_Angel_Sine", "quantity": 3 },
+    { "cardId": "P_Bombastic_Battle_Medic", "quantity": 3 },
+    { "cardId": "P_Enchanted_Water_Lilly", "quantity": 2 },
+    { "cardId": "P_Glitter_Grub", "quantity": 3 },
+    { "cardId": "P_Melted_Heart_Prince", "quantity": 1 },
+    { "cardId": "P_Solstice_Sentinel", "quantity": 3 },
+    { "cardId": "A_Quick_Recovery", "quantity": 2 },
+    { "cardId": "A_Scripture_Of_Faith", "quantity": 3 },
+    { "cardId": "C_Escape_Plan", "quantity": 2 },
+    { "cardId": "C_Husk_Of_Remembrance", "quantity": 2 },
+    { "cardId": "C_Shared_Healing", "quantity": 3 }
+  ],
+  "reserve": [
+    { "cardId": "P_Arc_Angel_Tangent", "quantity": 3 },
+    { "cardId": "P_Patron_Of_Judgement", "quantity": 3 }
+  ]
+}

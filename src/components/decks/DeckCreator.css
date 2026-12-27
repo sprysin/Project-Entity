@@ -46,23 +46,7 @@
 .deck-center-header input:hover { border-color: #475569; }
 .deck-unsaved { color: var(--ui-gold); font-size: 8px; width: 7px; flex-shrink: 0; }
 .deck-counts { display: flex; align-items: center; gap: 22px; padding: 8px 24px; font: 11px/1 Orbitron, sans-serif; border-bottom: 1px solid transparent; }
-.deck-counts > span { display: inline-flex; align-items: center; gap: 7px; }
-.deck-count-symbol {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  background: var(--ui-background);
-  border: 1px solid color-mix(in srgb, currentColor 65%, var(--ui-background));
-}
-.deck-count-symbol > i {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  font-size: 14px;
-  line-height: 1;
-}
+.deck-counts > span:first-child { display: inline-flex; align-items: center; }
 .deck-content {
   --deck-card-gap: 8px;
   --deck-section-gap: 16px;
@@ -85,9 +69,6 @@
   --deck-empty-offset: var(--deck-empty-height);
 }
 .deck-card-section { margin-bottom: 18px; }
-.deck-type-PAWN { color: var(--ui-gold); }
-.deck-type-ACTION { color: #34d399; }
-.deck-type-CONDITION { color: #f472b6; }
 .deck-section-rule { display: flex; align-items: center; gap: 12px; padding: 14px 0; font-size: 11px; }
 .deck-section-rule span { height: 1px; background: linear-gradient(90deg, currentColor, var(--page-border) 65%); flex: 1; }
 .deck-owned-grid {

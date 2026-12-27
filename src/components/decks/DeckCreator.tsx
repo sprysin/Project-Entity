@@ -14,15 +14,9 @@ import { isReservePawn } from '../../game/cardHelpers';
 import { getSavedDecks, saveDeckLibrary } from '../../desktop/storage';
 import { exportDeck, importDeck } from '../../desktop/files';
 import { setCloseReason } from '../../desktop/lifecycle';
-import { CardType } from '../../types';
 import './DeckCreator.css';
-import { ActionCardIcon } from '../icons/ActionCardIcon';
+import { cardTypes, DeckTypeCounts, TypeIcon } from './DeckTypeCounts';
 
-const types = [CardType.PAWN, CardType.ACTION, CardType.CONDITION];
-const icons = ['fa-chess-pawn', '', 'fa-hourglass-half'];
-const TypeIcon = ({ type, icon, className = '' }: { type: CardType; icon: string; className?: string }) => type === CardType.ACTION
-    ? <ActionCardIcon className={`h-[1.5em] w-[1.5em] ${className}`} />
-    : <i className={`fa-solid ${icon} ${className}`} aria-hidden="true" />;
 const face = (card: CardDefinition) => <CardDetail card={{ ...card, instanceId: card.id, ownerId: '' }} />;
 
 function DeckCardButton({ card, selected, label, onSelect, onContextMenu }: {
@@ -256,7 +250,7 @@ export default function DeckCreator({ onBack, draft, campaignLibrary }: {
         {!deck ? <main className="deck-library">
             <header className="entity-topbar deck-library-topbar">
                 <PageBrand section="DECK EDITOR" />
-                <BackToHubButton onClick={onBack} />
+                <BackToHubButton onClick={onBack} label={campaignLibrary ? 'Back to campaign' : undefined} />
             </header>
             <div className="deck-library-main">
                 <div className="deck-library-header">
@@ -304,12 +298,8 @@ export default function DeckCreator({ onBack, draft, campaignLibrary }: {
                 </header>
                 <div className="deck-counts">
                     <span>{total(deck)} <span>cards</span></span>
-                    {types.map((type, i) => <span key={type} aria-label={`${type} count`}>
-                        <span className={`deck-count-symbol deck-type-${type}`}>
-                            <TypeIcon type={type} icon={icons[i]} />
-                        </span>
-                        {deck.cards.filter(e => allCards.find(c => c.id === e.cardId)?.type === type).reduce((sum, e) => sum + e.quantity, 0)}
-                    </span>)}
+                    <DeckTypeCounts count={type => deck.cards.filter(e => allCards.find(c => c.id === e.cardId)?.type === type)
+                        .reduce((sum, e) => sum + e.quantity, 0)} />
                 </div>
                 <div className="deck-content" style={{ '--deck-rows': Math.ceil(total(deck) / 10) + 1 } as React.CSSProperties}>
                     {(['cards', 'reserve'] as const).map(pile => <section key={pile} className={pile === 'reserve' ? 'deck-reserve' : 'deck-main'} aria-label={pile === 'reserve' ? 'Reserve contents' : 'Main deck cards'}>
@@ -336,10 +326,10 @@ export default function DeckCreator({ onBack, draft, campaignLibrary }: {
                 </div>
                 <div className="deck-catalog-scroll" key={`${relatedTo?.id ?? ''}:${newestFirst}`}>
                     {!filtered.length && <p className="deck-no-results">No cards found</p>}
-                    {acquired ? catalogGrid(pagination.entries) : types.map((type, i) => {
+                    {acquired ? catalogGrid(pagination.entries) : cardTypes.map(type => {
                         const entries = pagination.entries.filter(c => c.type === type);
                         return entries.length > 0 && <section key={type} aria-label={type} className={`deck-card-section deck-type-${type}`}>
-                            <div className="deck-section-rule"><TypeIcon type={type} icon={icons[i]} /><span /></div>
+                            <div className="deck-section-rule"><TypeIcon type={type} /><span /></div>
                             {catalogGrid(entries)}
                         </section>;
                     })}

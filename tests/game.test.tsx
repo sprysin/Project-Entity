@@ -68,7 +68,7 @@ it('retains inspected cards across phase resets without revealing hidden cards o
     act(() => sidebar!.update(render(null)));
     expect(sidebar!.root.findAllByProps({ 'aria-label': `Preview ${pawn.name}` })).toHaveLength(1);
     act(() => sidebar!.update(render(null, { playerIndex: 1, type: 'pawn', index: 0 })));
-    expect(sidebar!.root.findByProps({ 'aria-label': 'Hidden card' }).props.disabled).toBe(true);
+    expect(sidebar!.root.findByProps({ role: 'img', 'aria-label': 'Hidden card' }).props.onClick).toBeUndefined();
     act(() => sidebar!.update(render(pawn)));
     act(() => sidebar!.update(render(null, null, 1)));
     expect(sidebar!.root.findAllByProps({ 'aria-label': `Preview ${pawn.name}` })).toHaveLength(0);

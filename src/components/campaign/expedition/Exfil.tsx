@@ -6,7 +6,7 @@ import Glint from '../../common/Glint';
 import { labels } from './labels';
 import { JourneyMap, journeyStops } from './JourneyMap';
 
-export type ExpeditionProgress = Pick<Run, 'depth' | 'duels' | 'turns'>;
+export type ExpeditionProgress = Pick<Run, 'expedition' | 'depth' | 'duels' | 'turns'>;
 
 export function ExpeditionSummary({ title, titleRef, progress, failed = false, inert, stats, revealed, cards, actions }: {
     title: string; titleRef: React.Ref<HTMLHeadingElement>; progress: ExpeditionProgress; failed?: boolean; inert?: boolean;
@@ -30,7 +30,7 @@ export function ExpeditionSummary({ title, titleRef, progress, failed = false, i
                         <div><dt>Dice rolled</dt><dd>{progress.turns}</dd></div>
                     </dl>
                 </header>
-                <JourneyMap stops={journeyStops(progress.depth, !failed, !failed)}
+                <JourneyMap stops={journeyStops(progress.expedition, progress.depth, !failed, !failed)}
                     revealed={revealed} compactLabelledBy={floorsId} />
             </section>
             {cards}

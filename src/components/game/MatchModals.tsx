@@ -1,10 +1,10 @@
 import React from 'react';
-import { Card, GameState, CARD_RARITIES, CARD_RARITY_TIERS } from '../../types';
+import { Card, CardRarity, GameState, CARD_RARITIES } from '../../types';
 import { rarityColor } from '../../cards/rarity';
 import { getDuelMvp } from '../../game/mvp';
 import { CardDetail, ScaledCard } from '../cards/CardDetail';
 import { DuelPrompt } from './DuelPrompt';
-import { playSound } from '../../audio';
+import { playRarityNote, playRarityJingle, playSound } from '../../audio';
 import Glint from '../common/Glint';
 
 export const QuitDuelDialog: React.FC<{ onCancel: () => void; onConfirm: () => void; title?: string; message?: string; cancelLabel?: string; confirmLabel?: string }> = ({ onCancel, onConfirm, title = 'Quit this duel?', message = 'Your current duel progress will be lost. Neither player will earn XP.', cancelLabel = 'Keep Playing', confirmLabel = 'Quit Duel' }) => {
@@ -56,28 +56,32 @@ export const QuitDuelDialog: React.FC<{ onCancel: () => void; onConfirm: () => v
 
 export type DuelRewards = { glint: number; cards: Card[]; newIds?: string[] };
 
-function RewardCard({ card, index, revealed, isNew, onReveal }: {
-    card: Card; index: number; revealed: boolean; isNew: boolean; onReveal: () => void;
+/** A face-down card that climbs through the rarities before it flips. */
+export function RewardCard({ card, index, revealed, isNew, onReveal, onClimb }: {
+    card: Card; index: number; revealed: boolean; isNew: boolean; onReveal: () => void; onClimb?: (rarity: CardRarity) => void;
 }) {
     const [playing, setPlaying] = React.useState(false);
     async function reveal(button: HTMLButtonElement) {
         if (playing || revealed) return;
         setPlaying(true);
+        // Mythic and Relic are both one step past Legendary here, though all three share a tier in the rules.
+        const steps = [...CARD_RARITIES.slice(0, Math.min(CARD_RARITIES.indexOf(card.rarity), 5)), card.rarity];
         if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && button.animate) {
-            // Legendary, Mythic and Relic share a tier. Only show the winning color at that tier.
-            const steps = [...CARD_RARITIES.slice(0, CARD_RARITY_TIERS[card.rarity]), card.rarity];
             for (const [tier, rarity] of steps.entries()) {
+                onClimb?.(rarity);
+                playRarityNote(tier);
                 const color = rarityColor(rarity);
                 const shake = 3 + tier * 1.5;
                 const glow = `0 0 0 4px ${color}, 0 0 ${28 + tier * 10}px ${color}aa`;
                 const pulse = button.animate([0, -1, .85, -.6, .35, 0].map((factor, beat) => ({
                     transform: `translateX(${factor * shake}px) rotate(${factor * 1.6}deg) scale(${beat === 2 ? 1.045 : 1})`,
                     boxShadow: beat === 5 ? `0 0 0 3px ${color}` : glow,
-                })), { duration: 310, easing: 'ease-out' });
+                })), { duration: 310 + tier * 35, easing: 'ease-out' });
                 await pulse.finished.catch(() => {});
                 if (!button.isConnected) return;
             }
         }
+        playRarityJingle(steps.length - 1);
         onReveal();
     }
     return <button type="button" className="duel-mvp-stage duel-rewards__card"

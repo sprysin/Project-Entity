@@ -909,7 +909,6 @@
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
-  border-radius: 5px;
 }
 
 .duel-mvp-back {
@@ -1132,7 +1131,7 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--ui-gold) 60%, transparent);
-  background: #080a0e;
+  background: var(--ui-background);
   box-shadow: 0 26px 80px #000, 0 0 36px color-mix(in srgb, var(--ui-gold) 7.84%, transparent);
 }
 
@@ -1149,25 +1148,17 @@
   position: relative;
   z-index: 4;
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) auto 50px;
+  grid-template-columns: auto minmax(0, 1fr) auto 50px;
   min-height: 82px;
   align-items: stretch;
   border-bottom: 1px solid color-mix(in srgb, var(--ui-gold) 33.33%, transparent);
-  background: linear-gradient(90deg, #191607 0, #0c0e13 35%, #080a0e 100%);
+  background: #1a1a1b;
 }
 
 .deck-view-mark {
   display: grid;
   place-items: center;
-  margin: 15px 0 15px 16px;
-  border: 1px solid color-mix(in srgb, var(--ui-gold) 53.33%, transparent);
-  color: var(--ui-gold);
-  font-size: 17px;
-  transform: rotate(45deg);
-}
-
-.deck-view-mark i {
-  transform: rotate(-45deg);
+  padding-left: 24px;
 }
 
 .deck-view-heading {
@@ -1226,15 +1217,13 @@
   display: grid;
   place-items: center;
   border: 0;
-  border-left: 1px solid color-mix(in srgb, var(--ui-gold) 33.33%, transparent);
-  background: #100f0a;
-  color: #8f825a;
+  background: none;
+  color: var(--ui-silver);
   font-size: 16px;
-  transition: background .16s, color .16s;
+  transition: color .16s;
 }
 
 .deck-view-close:hover {
-  background: #2a230d;
   color: var(--ui-gold);
 }
 
@@ -1260,10 +1249,11 @@
   justify-content: center;
   padding: 28px;
   border-right: 1px solid #ffffff12;
-  background: radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--ui-gold) 6.67%, transparent), transparent 66%);
+  background: linear-gradient(180deg, #1a1a1b, #151516);
 }
 
 .deck-view-preview-card {
+  position: relative;
   width: min(100%, 260px);
   max-height: 100%;
   aspect-ratio: 2 / 3;
@@ -1286,9 +1276,6 @@
   min-height: 0;
   flex-direction: column;
   padding: 20px 22px;
-  background-image: linear-gradient(45deg, #111318 25%, transparent 25%, transparent 75%, #111318 75%), linear-gradient(45deg, #111318 25%, transparent 25%, transparent 75%, #111318 75%);
-  background-position: 0 0, 8px 8px;
-  background-size: 16px 16px;
 }
 
 .deck-view-grid {
@@ -1329,28 +1316,122 @@
   outline-offset: 2px;
 }
 
-/* Deck plus Stash: a taller panel that scrolls both sections together. */
-.deck-view-panel--stash {
-  width: min(1560px, 100%);
+/* Expedition: deck and Reserve in the middle, with the Stash scrolling on its own at the right. */
+.deck-view-panel--expedition {
+  width: min(1800px, 100%);
   height: 100%;
   max-height: none;
 }
 
-.deck-view-panel--stash .deck-view-collection {
+.deck-view-panel--expedition .deck-view-body {
+  grid-template-columns: minmax(210px, 300px) minmax(0, 1fr) minmax(190px, 340px);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.deck-view-panel--expedition .deck-view-collection {
+  display: block;
+  padding: 24px 28px;
   overflow-y: auto;
 }
 
-.deck-view-panel--stash .deck-view-grid {
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+.deck-view-panel--expedition .deck-view-grid {
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0;
   overflow: visible;
 }
 
+.deck-view-panel--expedition .deck-view-stash {
+  border-left: 1px solid color-mix(in srgb, var(--ui-gold) 33.33%, transparent);
+  padding-inline: 22px;
+  background: linear-gradient(180deg, #1a1a1b, #151516);
+}
+
+.deck-view-panel--expedition .deck-view-stash .deck-view-grid {
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+}
+
+/* Lit by refuse() in CollectionModals. */
+.deck-view-panel--expedition :is(.deck-view-card, .deck-view-preview-card)::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: #dc2626;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.deck-view-notice {
+  position: absolute;
+  z-index: 5;
+  bottom: 28px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 14px 22px;
+  border: 1px solid #dc2626;
+  background: #1b0d0e;
+  box-shadow: 0 10px 40px #000a;
+  color: var(--ui-text);
+  font: 700 14px/1.5 Orbitron, sans-serif;
+  text-align: center;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: deck-view-notice 3.2s ease both;
+}
+
+@keyframes deck-view-notice {
+  0%, 100% { opacity: 0; }
+  6%, 75% { opacity: 1; }
+}
+
+.deck-view-slot {
+  aspect-ratio: 2 / 3;
+  background: #ffffff04;
+  box-shadow: inset 0 0 0 1px #ffffff12;
+}
+
 .deck-view-section {
-  margin: 4px 0 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  min-height: 26px;
+  margin-bottom: 14px;
+  color: var(--ui-text);
+  font: 700 13px Orbitron, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.deck-view-section h3 {
   color: var(--ui-gold);
-  font: 700 12px Orbitron, sans-serif;
   letter-spacing: .12em;
   text-transform: uppercase;
+}
+
+.deck-view-grid + .deck-view-section {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid #ffffff1f;
+}
+
+@media (max-width: 1300px) {
+  .deck-view-panel--expedition .deck-view-body {
+    grid-template-columns: 210px minmax(0, 1fr) 190px;
+  }
+
+  .deck-view-panel--expedition .deck-view-collection {
+    padding: 18px;
+  }
+
+  .deck-view-panel--expedition .deck-view-grid {
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  }
+
+  .deck-view-panel--expedition .deck-view-stash .deck-view-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 900px) {
@@ -1373,7 +1454,7 @@
 
 @media (max-width: 620px) {
   .deck-view-header {
-    grid-template-columns: 48px minmax(0, 1fr) 44px;
+    grid-template-columns: auto minmax(0, 1fr) 44px;
   }
 
   .deck-view-count {

@@ -1,4 +1,4 @@
-import { ActivationPopupMode, GameState, Phase } from '../types';
+import { ActivationPopupMode, GameState } from '../types';
 
 export const activationPopupModes: ActivationPopupMode[] = ['off', 'auto', 'on'];
 
@@ -23,6 +23,5 @@ export function shouldPromptResponse(mode: ActivationPopupMode, state: GameState
     if (state.response.battleDamage?.playerIndex === state.response.priority) return true;
     // Older snapshots have no timing; preserve their existing response behavior.
     return !state.response.timing || ['summon', 'attack', 'activation', 'destruction', 'draw'].includes(state.response.timing)
-        || state.response.timing === 'phase_exit' && [Phase.MAIN1, Phase.BATTLE, Phase.MAIN2].includes(state.currentPhase)
         || state.response.timing === 'turn_end' && state.response.priority !== state.activePlayerIndex;
 }

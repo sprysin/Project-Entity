@@ -1,14 +1,14 @@
 import { labels } from './labels';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import pinFrames from '../../../assets/expedition-player-pin.png';
-import { EXFIL_EVERY } from '../../../game/expedition';
+import { isExfilFloor } from '../../../game/expedition';
 
 type JourneyStop = { kind: 'S' | 'floor' | 'Z' | '?'; floor: number; state: 'done' | 'here' | 'next' };
-export function journeyStops(current: number, atExfil: boolean, includeNext = true) {
+export function journeyStops(expedition: string, current: number, atExfil: boolean, includeNext = true) {
     const stops: JourneyStop[] = [{ kind: 'S', floor: 0, state: 'done' }];
     for (let floor = 1; floor <= current; floor++) {
         stops.push({ kind: 'floor', floor, state: floor === current && !atExfil ? 'here' : 'done' });
-        if ((floor < current || atExfil) && floor % EXFIL_EVERY === 0) {
+        if ((floor < current || atExfil) && isExfilFloor(expedition, floor)) {
             stops.push({ kind: 'Z', floor, state: floor < current ? 'done' : 'here' });
         }
     }

@@ -49,6 +49,7 @@ interface GameViewProps {
   quitMessage?: string;
   opponentMode?: OpponentMode;
   initialDecks?: [SavedDeck | null, SavedDeck | null];
+  aiDeckMinimumSize?: number;
   debugSettings?: PlaytestDebugSettings;
   remote?: RemoteDuel;
   createInitialState?: () => GameState;
@@ -91,10 +92,10 @@ const GameView: React.FC<DuelEntryProps> = ({ introTitle, onlineIntro, ...props 
  * The core battle interface. Manages game state, turn logic, animations, and user interactions.
  */
 const DuelGameplay: React.FC<GameViewProps> = ({
-  onQuit, onComplete, getRewards, quitMessage, initialDecks, opponentMode = 'self' as OpponentMode,
+  onQuit, onComplete, getRewards, quitMessage, initialDecks, aiDeckMinimumSize, opponentMode = 'self' as OpponentMode,
   debugSettings = {}, remote: incomingRemote, createInitialState, startingLp, opponentName, opponentLevel, devOpponentDamage,
 }) => {
-  const { gameState, state, actions, remote } = useGameLogic(initialDecks, opponentMode, debugSettings, incomingRemote, createInitialState, startingLp, opponentName);
+  const { gameState, state, actions, remote } = useGameLogic(initialDecks, opponentMode, debugSettings, incomingRemote, createInitialState, startingLp, opponentName, aiDeckMinimumSize);
   const [startingHandIndices, setStartingHandIndices] = React.useState<number[]>([]);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   React.useEffect(() => {
@@ -669,7 +670,11 @@ const DuelBoard: React.FC<DuelBoardProps> = ({
                   <CardDetail
                     card={card}
                     domRef={actions.setRef(`${viewIndex}-hand-${i}`)}
-                    onClick={() => { if (actionsDisabled) { actions.inspectPileCard(card); return; } actions.setSelectedHandIndex(i); actions.setSelectedFieldSlot(null); }}
+                    onClick={() => {
+                      if (actionsDisabled) { actions.inspectPileCard(card); return; }
+                      actions.setSelectedHandIndex(state.selectedHandIndex === i ? null : i);
+                      actions.setSelectedFieldSlot(null);
+                    }}
                     className={`w-full rounded cursor-pointer border-2 border-slate-300 shadow-2xl pointer-events-auto ${state.selectedHandIndex === i ? 'ring-4 ring-ui-gold' : ''} ${isActivatable ? 'glow-activatable' : ''}`}
                   />
                 </div>
@@ -727,7 +732,7 @@ const DuelBoard: React.FC<DuelBoardProps> = ({
             onQuit={() => onComplete?.(gameState)} />
         : createInitialState ? <WinnerModal gameState={gameState} isDefeat={!gameState.isDraw && gameState.winner !== gameState.players[0].name} onQuit={onQuit} />
           : <CompletedDuel gameState={gameState} isDefeat={!gameState.isDraw && gameState.winner !== gameState.players[0].name}
-              getRewards={getRewards} onQuit={rewards => onComplete ? onComplete(gameState, rewards) : onQuit()} />)}
+              unsaved={debugSettings?.unsaved} getRewards={getRewards} onQuit={rewards => onComplete ? onComplete(gameState, rewards) : onQuit()} />)}
     </div>
   );
 };

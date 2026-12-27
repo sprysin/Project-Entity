@@ -39,12 +39,12 @@ export interface SaveData {
   account: { totalXp: number; lastDuelId: string | null; statistics: AccountStatistics };
   /** Campaign cards are earned separately from the free card pool. */
   /** `run` is a saved Expedition (see `serializeRun`); Campaign resumes it while present. */
-  campaign: { glint: number; collection: Pick<SavedDeck, 'cards' | 'reserve'>; decks: SavedDeck[]; run: unknown; purchases?: SinglePurchases };
+  campaign: { glint: number; expeditionVictories: number; collection: Pick<SavedDeck, 'cards' | 'reserve'>; decks: SavedDeck[]; run: unknown; purchases?: SinglePurchases };
   settings: { activationPopupMode: ActivationPopupMode; username: string; profileImage: string | null; volume: number; fannedOutPiles: boolean; artGlow: boolean };
 }
 function newCampaign(): SaveData['campaign'] {
   const deck = parseDeck({ ...starterDeck, id: 'campaign-deck' });
-  return { glint: 0, collection: { cards: deck.cards, reserve: deck.reserve ?? [] }, decks: [deck], run: null };
+  return { glint: 0, expeditionVictories: 0, collection: { cards: deck.cards, reserve: deck.reserve ?? [] }, decks: [deck], run: null };
 }
 const empty = (): SaveData => ({ version: 1, decks: [], collection: { cards: [], reserve: [] }, account: { totalXp: 0, lastDuelId: null, statistics: emptyStatistics() }, campaign: newCampaign(), settings: { activationPopupMode: 'auto', username: 'Player 1', profileImage: null, volume: 80, fannedOutPiles: false, artGlow: true } });
 
@@ -107,10 +107,12 @@ export function migrateSave(raw: unknown, onCardPoolChange?: () => void): SaveDa
     const campaignDecks = savedDecks.map(parseOwned);
     if (new Set(campaignDecks.map(deck => deck.id)).size !== campaignDecks.length) throw new Error('Duplicate campaign deck IDs in save file.');
     const purchases = data.campaign.purchases;
+    const expeditionVictories = data.campaign.expeditionVictories ?? 0;
+    if (!Number.isSafeInteger(expeditionVictories) || expeditionVictories < 0) throw new Error('Invalid Expedition victories in save file.');
     campaign = {
       purchases: purchases && Number.isSafeInteger(purchases.expiresAt) && Array.isArray(purchases.ids)
         && purchases.ids.every(id => typeof id === 'string') ? purchases : undefined,
-      glint: data.campaign.glint, collection: parsePool(data.campaign.collection), decks: campaignDecks,
+      glint: data.campaign.glint, expeditionVictories, collection: parsePool(data.campaign.collection), decks: campaignDecks,
       // A damaged run save is dropped rather than blocking the rest of the save.
       run: parseSavedRun(data.campaign.run) ? data.campaign.run : null,
     };
@@ -268,9 +270,9 @@ export const sellCampaignCard = (id: string) => update(previous => {
 
 export const saveExpeditionRun = (run: unknown) => update(previous => ({ ...previous, campaign: { ...previous.campaign, run } }));
 /** Rewards and clearing the run save share one write, so a resumed run can never pay out twice. */
-export const finishExpedition = (glint: number, cardIds: readonly string[]) => update(previous => {
+export const finishExpedition = (glint: number, cardIds: readonly string[], victory: boolean) => update(previous => {
   const next = withRewards(previous, glint, cardIds);
-  return { ...next, campaign: { ...next.campaign, run: null } };
+  return { ...next, campaign: { ...next.campaign, run: null, expeditionVictories: next.campaign.expeditionVictories + Number(victory) } };
 });
 function withRewards(previous: SaveData, glint: number, cardIds: readonly string[]): SaveData {
   const balance = previous.campaign.glint + glint;

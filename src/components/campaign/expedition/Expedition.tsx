@@ -1,13 +1,13 @@
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cardRegistry, type CardDefinition } from '../../../cards/CardRegistry';
 import { rarityColor } from '../../../cards/rarity';
-import { createRuntimeDeck, type CardPool, type SavedDeck } from '../../../decks';
+import { createRuntimeDeck, createRuntimeReserve, type CardPool, type SavedDeck } from '../../../decks';
 import { saveExpeditionRun } from '../../../desktop/storage';
 import { createDraftStarter, draftPool } from '../../../game/draftDuel';
 import { getDuelReport } from '../../../game/duelReport';
 import {
-    buyCard, buyItem, cardFind, directions, duelGlint, duelReward, EXFIL_EVERY, floorStart, initialRun,
-    expeditionOpponent, isCheckpoint, MAX_LP, newFloor, rollDuelDeck, serializeRun, step, TRADER_ITEMS,
+    buyCard, buyItem, cardFind, createDuelPools, directions, duelGlint, duelReward, DEBUG_EXPEDITION, floorStart, initialRun, isExfilFloor,
+    EXPEDITION_OPPONENT_MIN_DECK_SIZE, expeditionOpponent, isCheckpoint, MAX_LP, newFloor, rollDuelDeck, serializeRun, step, TRADER_ITEMS,
     type Expedition as ExpeditionData, type Run, extract, extractionPreview, runPool,
 } from '../../../game/expedition';
 import type { GameState } from '../../../types';
@@ -17,6 +17,7 @@ import DeckCreator from '../../decks/DeckCreator';
 import { DeckViewModal } from '../../game/CollectionModals';
 import DuelIntro from '../../game/DuelIntro';
 import GameView from '../../game/GameView';
+import Settings from '../../settings/Settings';
 import { QuitDuelDialog, type DuelRewards } from '../../game/MatchModals';
 import { asCard } from './cards';
 import { labels } from './labels';
@@ -25,6 +26,7 @@ import { ExpeditionHUD, ExpeditionLP } from './ExpeditionHUD';
 import type { EventChoice } from '../../../game/expedition/events';
 import { Encounter } from './Encounters';
 import { Exfil } from './Exfil';
+import { CardFind } from './CardFind';
 import { ExpeditionCard } from './ExpeditionCard';
 import type { ExpeditionFailure } from './ExpeditionFailed';
 import { JourneyMap, journeyStops } from './JourneyMap';
@@ -50,14 +52,19 @@ function getDuelRewards(state: GameState, run: Run, owned: CardPool, opponentLev
     };
 }
 
-const dialogPopups = ['reward', 'extract'];
+// One board step: the piece lands at LAND_MS and settles until STEP_MS. Matches the hop in ExpeditionBoard.
+const LAND_MS = 340;
+const STEP_MS = 440;
+const DEBUG_DUEL = { aiResponsesOnly: true, unsaved: true };
 
 export default function Expedition({ expedition, deck, saved, owned, onFinish, onSaveAndQuit }: {
     expedition: ExpeditionData; deck: SavedDeck; saved?: Run | null; owned: CardPool;
     onFinish: (result: ExpeditionResult) => void; onSaveAndQuit: () => void;
 }) {
+    const debug = expedition.id === DEBUG_EXPEDITION.id;
+    const duelPools = useMemo(() => createDuelPools(expedition), [expedition]);
     const [run, setRun] = useState(() => saved?.popup === 'D' && !saved.duelDeck
-        ? { ...saved, duelDeck: rollDuelDeck(saved.depth, Math.random()) ?? createDraftStarter() }
+        ? { ...saved, duelDeck: rollDuelDeck(duelPools, saved.depth, Math.random()) ?? createDraftStarter() }
         : saved ?? initialRun(expedition.id, deck));
     const beginDuel = useCallback(() => setRun(state => state.popup === 'D'
         ? { ...state, popup: '', dueling: true } : state), []);
@@ -67,11 +74,18 @@ export default function Expedition({ expedition, deck, saved, owned, onFinish, o
     const [deckView, setDeckView] = useState<'' | 'view' | 'edit'>('');
     const [abandoning, setAbandoning] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [settingsOpen, setSettingsOpen] = useState(false);
+    const settingsButton = useRef<HTMLButtonElement>(null);
     const [journeyOpen, setJourneyOpen] = useState(false);
     const [travelling, setTravelling] = useState(false);
     const [floorArrival, setFloorArrival] = useState(false);
     const deckCards = useMemo(() => createRuntimeDeck(run.deck, 'expedition'), [run.deck]);
-    const { floor, move, popup, eventResult } = run;
+    const reserveCards = useMemo(() => createRuntimeReserve(run.deck, 'expedition'), [run.deck]);
+    const { floor, move, eventResult } = run;
+    // The run already holds what the space started; the screen shows it once the piece has landed.
+    const [landing, setLanding] = useState(false);
+    const [zoomedOut, setZoomedOut] = useState(false);
+    const popup = landing && run.popup ? 'landing' : run.popup;
     const { spaces } = floor;
     const dialog = useRef<HTMLDialogElement>(null);
     const rollButton = useRef<HTMLButtonElement>(null);
@@ -91,7 +105,8 @@ export default function Expedition({ expedition, deck, saved, owned, onFinish, o
     const atExfil = popup === 'Z';
     const covered = inEvent || atExfil || journeyOpen || travelling;
     const duelIntro = popup === 'D';
-    const opponent = run.duelDeck && expeditionOpponent(run.duelDeck);
+    const finding = popup === 'reward' && !!run.reward;
+    const opponent = run.duelDeck && expeditionOpponent(expedition, run.duelDeck);
     const atTrader = run.encounter === 'T';
     const choices = directions(floor, move);
     const automatic = choices.length === 1 && move.previous !== -1 ? choices[0] : undefined;
@@ -100,27 +115,27 @@ export default function Expedition({ expedition, deck, saved, owned, onFinish, o
     const revealedOnFloor = (depth: number) => run.floors[depth - 1]
         ?? (depth === run.depth ? { known: move.known.size, total: spaces.length } : undefined);
     const arriveOnRoute = useCallback(() => {
-        const nextIsExfil = popup === 'R' && run.depth % EXFIL_EVERY === 0;
+        const nextIsExfil = popup === 'R' && isExfilFloor(run.expedition, run.depth);
         setRun(state => {
             if (state.popup !== popup || state.depth !== run.depth) return state;
             const floors = state.floors.length >= state.depth ? state.floors
                 : [...state.floors, { known: state.move.known.size, total: state.floor.spaces.length }];
             return nextIsExfil ? { ...state, floors, popup: 'Z', encounter: 'Z' }
-                : { ...state, ...newFloor(state.depth + 1), floors, floorStart: floorStart(state) };
+                : { ...state, ...newFloor(state.expedition, state.depth + 1), floors, floorStart: floorStart(state) };
         });
         setFloorArrival(!nextIsExfil);
         setTravelling(false);
-    }, [popup, run.depth]);
+    }, [popup, run.expedition, run.depth]);
 
     // Extracted cards are kept whatever the outcome.
     const finish = (outcome: ExpeditionResult['outcome']) => {
         if (outcome === 'failed') {
-            const { depth, duels, turns, found, glint } = run;
+            const { expedition, depth, duels, turns, found, glint } = run;
             const floors = run.floors.slice(0, depth - 1);
             floors[depth - 1] = { known: move.known.size, total: spaces.length };
             onFinish({
                 outcome, cards: run.extractedCards, glint: 0,
-                failure: { depth, duels, turns, floors, lostCards: found, lostGlint: glint },
+                failure: { expedition, depth, duels, turns, floors, lostCards: found, lostGlint: glint },
             });
             return;
         }
@@ -131,7 +146,7 @@ export default function Expedition({ expedition, deck, saved, owned, onFinish, o
     };
 
     // Saving at each checkpoint means closing the app keeps the run.
-    const checkpoint = isCheckpoint(run);
+    const checkpoint = !debug && isCheckpoint(run);
     useEffect(() => {
         if (checkpoint) saveExpeditionRun(serializeRun(run)).catch(() => setError('Your Expedition could not be saved. Please try again.'));
     }, [run, checkpoint]);
@@ -150,6 +165,7 @@ export default function Expedition({ expedition, deck, saved, owned, onFinish, o
     function advance(next: number) {
         const duelRoll = Math.random();
         const found = cardFind();
+        setLanding(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
         setRun(state => {
             const moved = step(state.floor, state.move, next);
             if (state.popup || moved === state.move) return state;
@@ -162,16 +178,23 @@ export default function Expedition({ expedition, deck, saved, owned, onFinish, o
                 popup: 'reward', reward: { glint: 0, cards: found },
             };
             const popup = kind === 'E' || kind === 'T' || kind === 'H' ? 'event-arrival' : kind === 'D' ? kind : '';
-            const duelDeck = kind === 'D' ? rollDuelDeck(state.depth, duelRoll) ?? createDraftStarter() : undefined;
+            const duelDeck = kind === 'D' ? rollDuelDeck(duelPools, state.depth, duelRoll) ?? createDraftStarter() : undefined;
             return { ...state, move: moved, popup, duelDeck, encounter: kind === 'T' || kind === 'H' ? kind : 'E' };
         });
     }
 
     useEffect(() => {
-        if (automatic === undefined) return;
-        const timer = window.setTimeout(() => advance(automatic), 240);
+        if (!landing || settingsOpen) return;
+        const timer = window.setTimeout(() => setLanding(false), LAND_MS);
         return () => window.clearTimeout(timer);
-    }, [automatic, move]);
+    }, [landing, move, settingsOpen]);
+
+    useEffect(() => {
+        if (automatic === undefined || settingsOpen) return;
+        // Not landing means reduced motion, which has no hop to wait for.
+        const timer = window.setTimeout(() => advance(automatic), landing ? STEP_MS : 240);
+        return () => window.clearTimeout(timer);
+    }, [automatic, move, settingsOpen]);
 
     useLayoutEffect(() => {
         if (travelling || atExfil) {
@@ -180,9 +203,9 @@ export default function Expedition({ expedition, deck, saved, owned, onFinish, o
         } else if (inEvent) {
             if (!leavingEvent) (popup === 'T' ? traderTitle.current : eventResult ? outcome.current : eventTitle.current)?.focus();
             restoreRollFocus.current = true;
-        } else if (duelIntro || run.dueling) {
+        } else if (duelIntro || run.dueling || finding) {
             restoreRollFocus.current = true;
-        } else if (dialogPopups.includes(popup)) {
+        } else if (popup === 'extract') {
             if (!dialog.current?.open) dialog.current?.showModal();
         } else if (!popup) {
             const restoreFocus = restoreRollFocus.current || dialog.current?.open;
@@ -190,7 +213,7 @@ export default function Expedition({ expedition, deck, saved, owned, onFinish, o
             if (restoreFocus) rollButton.current?.focus({ preventScroll: true });
             restoreRollFocus.current = false;
         }
-    }, [popup, travelling, atExfil, inEvent, leavingEvent, eventResult, duelIntro, run.dueling]);
+    }, [popup, travelling, atExfil, inEvent, leavingEvent, eventResult, duelIntro, run.dueling, finding]);
 
     useLayoutEffect(() => {
         if (deckView || !exfilDeckOpener.current) return;
@@ -199,7 +222,7 @@ export default function Expedition({ expedition, deck, saved, owned, onFinish, o
     }, [deckView]);
 
     useLayoutEffect(() => {
-        if (!arrivingAtEvent && !leavingEvent && !returningToMap) return;
+        if (settingsOpen || (!arrivingAtEvent && !leavingEvent && !returningToMap)) return;
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         const nextPopup = leavingEvent && !reducedMotion ? 'event-return' : '';
         const finishTransition = () => setRun(state => state.popup === popup
@@ -211,7 +234,7 @@ export default function Expedition({ expedition, deck, saved, owned, onFinish, o
         }
         const timer = window.setTimeout(finishTransition, arrivingAtEvent ? 380 : leavingEvent ? 200 : 260);
         return () => window.clearTimeout(timer);
-    }, [popup, arrivingAtEvent, leavingEvent, returningToMap]);
+    }, [popup, arrivingAtEvent, leavingEvent, returningToMap, settingsOpen]);
 
     useEffect(() => {
         const amount = run.lp - lastLp.current;
@@ -267,8 +290,9 @@ export default function Expedition({ expedition, deck, saved, owned, onFinish, o
     }
 
     if (run.dueling && run.duelDeck && opponent) return <div className="draft-game">
-        <GameView key={`${run.depth}-${move.position}`} opponentMode="ai" opponentName={opponent.name} opponentLevel={opponent.level} devOpponentDamage
-            initialDecks={[run.deck, run.duelDeck]} startingLp={[run.lp, 400]} getRewards={state => getDuelRewards(state, run, owned, opponent.level)}
+        <GameView key={`${run.depth}-${move.position}`} opponentMode="ai" opponentName={opponent.name} opponentLevel={opponent.level} devOpponentDamage debugSettings={debug ? DEBUG_DUEL : undefined}
+            initialDecks={[run.deck, run.duelDeck]} aiDeckMinimumSize={EXPEDITION_OPPONENT_MIN_DECK_SIZE} startingLp={[run.lp, 400]}
+            getRewards={state => getDuelRewards(state, run, owned, opponent.level)}
             onComplete={finishDuel} onQuit={() => finish('failed')}
             quitMessage="Quitting fails this Expedition. Its unsecured cards and Glint will be lost." />
     </div>;
@@ -281,13 +305,15 @@ export default function Expedition({ expedition, deck, saved, owned, onFinish, o
         (_, copy) => asCard(cardRegistry.getCard(id)!, `stash-${id}-${copy}`)));
     const cardButton = (id: string, key: string, action?: ReactNode) =>
         createElement(ExpeditionCard, { key, id, copyKey: key, onInspect: setInspected, action });
-    return <main className="entity-page campaign-expedition">
+    return <>
+    <main className={`entity-page campaign-expedition${settingsOpen ? ' hidden' : ''}`}>
         <section className="expedition">
             <div className="expedition__playbox" data-event-transition={eventTransition}>
-                <ExpeditionHUD run={run} name={expedition.name} covered={covered} duelIntro={duelIntro}
+                <ExpeditionHUD run={run} name={expedition.name} covered={covered} duelIntro={duelIntro || finding} landing={landing}
                     rollButton={rollButton} openJourney={() => setJourneyOpen(true)} setRun={setRun} />
-                <div className="expedition__viewport" hidden={covered} inert={duelIntro}>
-                    <ExpeditionBoard run={run} choices={choices} automatic={automatic} advance={advance} />
+                <div className="expedition__viewport" hidden={covered} inert={duelIntro || finding}
+                    onWheel={event => { if (!popup && !event.ctrlKey && event.deltaY) setZoomedOut(event.deltaY > 0); }}>
+                    <ExpeditionBoard run={run} zoomedOut={zoomedOut} choices={choices} automatic={automatic} advance={advance} />
                 </div>
                 {inEvent && atTrader && <section className="expedition__trader" aria-labelledby="expedition-trader-title"
                     onKeyDown={event => {
@@ -317,11 +343,14 @@ export default function Expedition({ expedition, deck, saved, owned, onFinish, o
                         {!travelling && <button type="button" className="deck-primary expedition__journey-back" data-sound="select"
                             autoFocus onClick={() => setJourneyOpen(false)}>Back</button>}
                     </header>
-                    <JourneyMap stops={journeyStops(run.depth, atExfil)} onArrive={travelling ? arriveOnRoute : undefined}
+                    <JourneyMap stops={journeyStops(run.expedition, run.depth, atExfil)} onArrive={travelling ? arriveOnRoute : undefined}
                         revealed={revealedOnFloor} />
                 </section>}
                 {floorArrival && <span className="expedition__floor-arrival" aria-hidden="true" onAnimationEnd={() => setFloorArrival(false)} />}
-                <dialog className={`expedition__dialog${popup === 'reward' || popup === 'extract' ? ' expedition__dialog--cards' : ''}`} ref={dialog}
+                {finding && <CardFind reward={run.reward!}
+                    isNew={id => !owned[id] && runPool(run)[id] === 1 && !run.extractedCards.includes(id)}
+                    onContinue={() => setRun(state => ({ ...state, popup: '' }))} />}
+                <dialog className={`expedition__dialog${popup === 'extract' ? ' expedition__dialog--cards' : ''}`} ref={dialog}
                     aria-labelledby="expedition-title" onCancel={event => {
                         event.preventDefault();
                         if (popup === 'extract') setRun(state => ({ ...state, popup: 'T' }));
@@ -334,30 +363,30 @@ export default function Expedition({ expedition, deck, saved, owned, onFinish, o
                         <div className="expedition__actions"><button type="button" className="deck-secondary" onClick={() => setRun(state => ({ ...state, popup: 'T' }))}>Back</button></div>
                         {error && <p className="settings-error" role="alert">{error}</p>}
                     </>}
-                    {popup === 'reward' && run.reward && <>
-                        <h2 id="expedition-title">{run.reward.glint || !run.reward.cards.length
-                            ? <>+<Glint amount={run.reward.glint} /></> : cardRegistry.getCard(run.reward.cards[0])!.name}</h2>
-                        <div className="shop-results__grid expedition__cards">{run.reward.cards.map((id, index) => cardButton(id, `reward-${index}`))}</div>
-                        <div className="expedition__actions"><button type="button" className="deck-primary" data-sound="select"
-                            onClick={() => setRun(state => ({ ...state, popup: '' }))}>Continue</button></div>
-                    </>}
                 </dialog>
                 {duelIntro && run.duelDeck && opponent && <DuelIntro overlay title={run.duelDeck.name}
                     opponent={{ ...opponent, ai: true }} onComplete={beginDuel} />}
-                <div className="game-corner-controls expedition__controls" hidden={covered} inert={duelIntro}>
-                    <p className="expedition__glint"><Glint amount={wallet} /></p>
+                <p className="expedition__wallet" hidden={covered}><Glint amount={wallet} /></p>
+                <div className="game-corner-controls expedition__controls" hidden={covered} inert={duelIntro || finding}>
                     <button data-sound="select-small" type="button" onClick={() => setAbandoning(true)} className="game-corner-button game-corner-button--primary">
                         <span className="game-corner-button__icon" aria-hidden="true"><i className="fa-solid fa-power-off" /></span>
                         <span>ABANDON</span>
                     </button>
                     <button data-sound="select-small" type="button" onClick={() => setSaving(true)} className="game-corner-button game-corner-button--secondary"
-                        disabled={!!popup || !!move.remaining || !!run.rolling || savingRun}>
+                        disabled={debug || !!popup || !!move.remaining || !!run.rolling || savingRun}>
                         <span className="game-corner-button__icon" aria-hidden="true"><i className="fa-solid fa-power-off" /></span>
-                        <span dir="ltr">SAVE &amp; QUIT</span>
+                        <span>SAVE &amp; QUIT</span>
+                        <i className="fa-solid fa-chevron-right game-corner-button__detail" aria-hidden="true" />
                     </button>
                     <button data-sound="select-small" type="button" onClick={() => setDeckView('view')} className="game-corner-button game-corner-button--secondary">
                         <span className="game-corner-button__icon" aria-hidden="true"><i className="fa-solid fa-layer-group" /></span>
                         <span>DECK LIST</span>
+                        <i className="fa-solid fa-chevron-right game-corner-button__detail" aria-hidden="true" />
+                    </button>
+                    <button ref={settingsButton} data-sound="select-small" type="button" onClick={() => setSettingsOpen(true)} className="game-corner-button game-corner-button--secondary">
+                        <span className="game-corner-button__icon" aria-hidden="true"><i className="fa-solid fa-gear" /></span>
+                        <span>SETTINGS</span>
+                        <i className="fa-solid fa-chevron-right game-corner-button__detail" aria-hidden="true" />
                     </button>
                 </div>
                 {abandoning && <QuitDuelDialog title="Abandon expedition?" message="Your current expedition progress will be lost."
@@ -369,7 +398,7 @@ export default function Expedition({ expedition, deck, saved, owned, onFinish, o
                 {popup === 'H' && run.recovered !== null && <span className="expedition__recover-glow" aria-hidden="true" />}
                 <ExpeditionLP lp={run.lp} hidden={popup === 'H' || atExfil || journeyOpen || travelling} lpChange={lpChange} />
                 <DeckViewModal isOpen={deckView === 'view'} focusCloseOnOpen={atExfil} onClose={() => setDeckView('')}
-                    deck={deckCards} playerName="Expedition" deckName={run.deck.name} stash={stash} />
+                    deck={deckCards} playerName="Expedition" deckName={run.deck.name} expedition={{ reserve: reserveCards, stash }} />
                 {deckView === 'edit' && <div className="expedition__deck-editor">
                     <DeckCreator onBack={() => setDeckView('')} draft={{
                         deck: run.deck, pool: runPool(run), campaign: true, starterDeck: run.startDeck, acquiredCardIds: run.found,
@@ -379,5 +408,11 @@ export default function Expedition({ expedition, deck, saved, owned, onFinish, o
                 {inspected && <CardPreview card={inspected} packColor={rarityColor(inspected.rarity)} onClose={() => setInspected(null)} />}
             </div>
         </section>
-    </main>;
+    </main>
+    {/* The hidden run stays mounted, and holds its next step until Settings closes. */}
+    {settingsOpen && <Settings backLabel="Back" onBack={() => {
+        setSettingsOpen(false);
+        requestAnimationFrame(() => settingsButton.current?.focus());
+    }} />}
+    </>;
 }

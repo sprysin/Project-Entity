@@ -149,6 +149,22 @@
     transform: translate(-50%, -100%);
     pointer-events: none;
 }
+.expedition__pin-hover {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    animation: expedition-pin-hover 1.8s ease-in-out infinite alternate;
+}
+.expedition__pin-frames {
+    display: block;
+    width: 2400%;
+    max-width: none;
+    height: 100%;
+    animation: expedition-pin-spin 3.2s steps(24) infinite;
+}
+@keyframes expedition-pin-hover { to { transform: translateY(-7px); } }
+@keyframes expedition-pin-spin { to { transform: translateX(-100%); } }
 .expedition__floor-arrival {
     position: absolute;
     z-index: 8;
@@ -160,6 +176,7 @@
 @keyframes expedition-floor-arrival { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
     .expedition__journey, .expedition__journey-stop, .expedition__journey-travelled,
+    .expedition__pin-hover, .expedition__pin-frames,
     .expedition__journey-stop[data-state="here"] .expedition__journey-marker::after { animation: none; }
     .expedition__floor-arrival { animation-duration: 0s; }
 }

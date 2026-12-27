@@ -3,212 +3,452 @@
     position: relative;
     overflow: clip;
     background:
-        radial-gradient(ellipse at center, transparent 30%, #080a0ee6 100%),
-        linear-gradient(#a8a08512 1px, transparent 1px) center / 28px 28px,
-        linear-gradient(90deg, #a8a08512 1px, transparent 1px) center / 28px 28px,
-        radial-gradient(ellipse at center, #30302a, #14171b 66%);
-    box-shadow: inset 0 0 70px 10px #050608d9;
+        radial-gradient(ellipse at center, transparent 60%, #0006 100%),
+        linear-gradient(112deg, transparent 24%, color-mix(in srgb, var(--ui-silver) 6%, transparent) 24% 38%, transparent 38% 41%, color-mix(in srgb, var(--ui-gold) 7%, transparent) 41% 42.5%, transparent 42.5%),
+        var(--ui-background);
 }
+/* The far checker drifts by exactly one tile, so the loop has no seam. */
+.expedition__viewport::before {
+    content: '';
+    position: absolute;
+    inset: -220px 0 0 -220px;
+    pointer-events: none;
+    background: repeating-conic-gradient(from 45deg, color-mix(in srgb, var(--ui-silver) 3%, transparent) 0 25%, transparent 0 50%) 0 0 / 220px 220px;
+    animation: expedition-backdrop-drift 40s linear infinite;
+}
+@keyframes expedition-backdrop-drift { to { transform: translate(220px, 220px); } }
 
 .expedition__map {
-    --exp-column: clamp(104px, 9cqi, 126px);
-    --exp-row: clamp(86px, 8cqi, 104px);
-    --exp-fog-path: #41413d;
+    /* Square cells keep the checker square; both sizes are read separately below. */
+    --exp-column: clamp(104px, 9cqi, 120px);
+    --exp-row: var(--exp-column);
     position: absolute;
-    top: 50%;
+    /* The camera sits above centre so the dice button covers fewer spaces. */
+    top: calc(50% - 48px);
     left: 50%;
+    zoom: 1.15;
     display: grid;
     width: max-content;
     height: max-content;
-    transition: transform .2s ease-out;
+    /* The camera trails the piece's hop, and arrives before the next step. */
+    transition: transform .34s ease-in-out .1s;
 }
+.expedition__map[data-zoomed-out] { zoom: .71; }
+.expedition__map[data-switching], .expedition__map[data-switching] :not(.expedition__marker) { transition: none !important; }
 
-.expedition__marker {
-    position: absolute;
-    z-index: 4;
-    width: 38px;
-    height: var(--exp-pin-height);
-    transform: translate(-50%, calc(-100% - var(--exp-pin-gap)));
-
-    pointer-events: none;
-    transition: left .2s ease-out, top .2s ease-out;
-}
-.expedition__marker::after {
-    content: '';
-    position: absolute;
-    inset: auto 7px -10px;
-    height: 5px;
-    border-radius: 50%;
-    background: #180e04a1;
-    filter: blur(2px);
-    animation: expedition-pin-shadow 1.8s ease-in-out infinite alternate;
-}
-.expedition__pin-hover {
-    display: block;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    animation: expedition-pin-hover 1.8s ease-in-out infinite alternate;
-}
-.expedition__pin-frames {
-    display: block;
-    width: 2400%;
-    max-width: none;
-    height: 100%;
-    animation: expedition-pin-spin 3.2s steps(24) infinite;
-}
-@keyframes expedition-pin-hover { to { transform: translateY(-7px); } }
-@keyframes expedition-pin-spin { to { transform: translateX(-100%); } }
-@keyframes expedition-pin-shadow { to { transform: scale(.72); opacity: .55; } }
-
+/* Layers inside the map: slab edge -1, slab 0, paths 1, spaces 2, arrows 3, player 4.
+   Cells must never become stacking contexts, so the reveal fades their parts instead. */
 .expedition__cell {
     position: relative;
     display: grid;
     place-items: center;
-    animation: expedition-reveal .26s ease-out;
 }
-
+.expedition__ground { position: absolute; inset: 0; }
+.expedition__ground::before, .expedition__ground::after { content: ''; position: absolute; }
+/* Neighbouring slabs cover this edge, so it only shows on the outside of the board. */
+.expedition__ground::before {
+    z-index: -1;
+    inset: -3px -4px -17px -3px;
+    --slab: linear-gradient(var(--ui-gold-border) calc(100% - 13px), color-mix(in srgb, var(--ui-silver) 60%, var(--ui-panel)) calc(100% - 13px) calc(100% - 12px), color-mix(in srgb, var(--ui-silver) 48%, #000) calc(100% - 12px), #070809);
+    background: var(--slab);
+}
+/* The 1px overlap hides seams between slabs at fractional interface scales. */
+.expedition__ground::after {
+    z-index: 0;
+    inset: 0 -1px -1px 0;
+    background: repeating-conic-gradient(color-mix(in srgb, var(--ui-silver) 15%, var(--ui-panel)) 0 25%, color-mix(in srgb, var(--ui-silver) 5%, var(--ui-panel)) 0 50%) 0 0 / var(--exp-column) var(--exp-row);
+}
+/* An unknown space dissolves away from its known sides. The layers are masked one by one:
+   a mask on their parent would make it a stacking context and trap them. */
+.expedition__ground[data-fog]::before, .expedition__ground[data-fog]::after { -webkit-mask: var(--fade); mask: var(--fade); }
+/* Backdrop colour under the fading checker, so only the outer edge line stays gold. */
+.expedition__ground[data-fog]::before { background: linear-gradient(var(--ui-background) 0 0) 3px 3px / calc(100% - 6px) calc(100% - 19px) no-repeat, var(--slab); }
+.expedition__ground::before, .expedition__ground::after, .expedition__space,
+.expedition__cell.east::before, .expedition__cell.south::after { animation: expedition-reveal .26s ease-out; }
 @keyframes expedition-reveal { from { opacity: 0; } }
 
 .expedition__cell.east::before, .expedition__cell.south::after {
+    --rail: color-mix(in srgb, var(--ui-silver) 60%, var(--ui-panel));
+    --core: color-mix(in srgb, var(--ui-silver) 30%, var(--ui-panel));
     content: '';
     position: absolute;
-    background: #686050;
-    box-shadow: 0 2px 3px #0009;
+    z-index: 1;
+    border: 0 solid var(--rail);
+    background: #08090a;
+    box-shadow: 0 2px 4px #000a;
 }
-
-.expedition__cell.east::before { top: calc(50% - 2px); left: 50%; width: 100%; height: 4px; }
-.expedition__cell.south::after { top: 50%; left: calc(50% - 2px); height: 100%; width: 4px; }
-.expedition__cell[data-east-fog]::before, .expedition__cell[data-south-fog]::after { background: var(--exp-fog-path); }
-.expedition__cell:is([data-east-active], [data-east-crossed])::before,
-.expedition__cell:is([data-south-active], [data-south-crossed])::after { background: var(--ui-gold); }
-.expedition__cell[data-east-active]::before, .expedition__cell[data-south-active]::after {
-    box-shadow: 0 2px 7px #ac721b85;
-}
-
-.expedition__unexplored-path {
-    position: absolute;
-    top: calc(50% - 2px);
+.expedition__cell.east::before {
+    top: calc(50% - 8px);
     left: 50%;
-    width: calc(var(--exp-column) / 2 + 12px);
-    height: 4px;
-    background: linear-gradient(90deg, var(--exp-fog-path) 65%, transparent);
-    transform-origin: left center;
-    pointer-events: none;
+    width: 100%;
+    height: 16px;
+    border-block-width: 2px;
+    background: linear-gradient(var(--core) 0 0) center / 100% 4px no-repeat #08090a;
 }
-.expedition__unexplored-path:is([data-direction="north"], [data-direction="south"]) { width: calc(var(--exp-row) / 2 + 12px); }
-.expedition__unexplored-path[data-direction="north"] { transform: rotate(-90deg); }
-.expedition__unexplored-path[data-direction="south"] { transform: rotate(90deg); }
-.expedition__unexplored-path[data-direction="west"] { transform: rotate(180deg); }
+.expedition__cell.south::after {
+    top: 50%;
+    left: calc(50% - 8px);
+    width: 16px;
+    height: 100%;
+    border-inline-width: 2px;
+    background: linear-gradient(var(--core) 0 0) center / 4px 100% no-repeat #08090a;
+}
+/* A path into the unknown fades toward it, whichever of the two spaces owns the path. */
+.expedition__cell[data-east-fog]::before { -webkit-mask: linear-gradient(var(--away), #000 45%, transparent 90%); mask: linear-gradient(var(--away), #000 45%, transparent 90%); }
+.expedition__cell[data-south-fog]::after { -webkit-mask: linear-gradient(var(--away), #000 45%, transparent 90%); mask: linear-gradient(var(--away), #000 45%, transparent 90%); }
+.expedition__cell[data-east-fog="next"]::before { --away: 90deg; }
+.expedition__cell[data-east-fog="here"]::before { --away: 270deg; }
+.expedition__cell[data-south-fog="next"]::after { --away: 180deg; }
+.expedition__cell[data-south-fog="here"]::after { --away: 0deg; }
+.expedition__cell[data-east-crossed]::before, .expedition__cell[data-south-crossed]::after { --rail: color-mix(in srgb, var(--ui-gold-border) 80%, #08090a); --core: color-mix(in srgb, var(--ui-gold) 80%, #08090a); }
+.expedition__cell[data-east-active]::before, .expedition__cell[data-south-active]::after {
+    --rail: var(--ui-gold-highlight);
+    --core: var(--ui-gold-highlight);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--ui-gold) 65%, transparent);
+}
 
 .expedition__space, .expedition__arrow {
     --exp-cut: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
-    color: var(--tone);
-    filter: drop-shadow(0 4px 0 #090909);
 }
+/* Plain spaces are the default: small silver stepping stones. */
 .expedition__space {
     --tone: #b8c2cd;
-    --face: #121519;
+    --rim: color-mix(in srgb, var(--tone) 65%, #292820);
+    --plate: linear-gradient(150deg, color-mix(in srgb, var(--tone) 28%, #121519), #121519 75%);
+    --base: linear-gradient(155deg, #565959, #2c2d2b 68%, #101010);
+    --ink: color-mix(in srgb, var(--tone) 22%, #fff);
+    --inlay: color-mix(in srgb, var(--tone) 45%, #121519);
+    --inlay-rim: var(--inlay);
+    --inlay-size: 12px;
+    --inlay-y: 50%;
+    --icon: 36px;
     --cut: 9px;
     --base-inset: 6px;
     --face-inset: 8px;
     position: relative;
-    z-index: 1;
-    width: 64px;
+    z-index: 2;
+    width: 56px;
     aspect-ratio: 1;
-    font: 700 12px/1.2 var(--exp-font);
+    color: var(--ink);
+    font: 700 14px/1.1 var(--exp-font);
+    transition: opacity .26s ease-out;
+    filter: drop-shadow(0 4px 0 #050505);
 }
 .expedition__space::before, .expedition__arrow::before {
     content: '';
     position: absolute;
     inset: var(--base-inset) 0 0;
     clip-path: var(--exp-cut);
-    background: var(--base, linear-gradient(155deg, #454747, #252522 68%, #101010));
+    background: var(--base);
 }
+/* The rim is the clipped background itself, so it follows the cut corners. */
 .expedition__tile-face {
     position: absolute;
     inset: 0 0 var(--face-inset);
     display: grid;
     place-content: center;
+    justify-items: center;
+    row-gap: 3px;
     text-align: center;
-    line-height: 1.1;
+    white-space: nowrap;
     clip-path: var(--exp-cut);
-    background: linear-gradient(150deg, color-mix(in srgb, var(--tone) 24%, var(--face)), var(--face) 70%);
-    border: 1px solid color-mix(in srgb, var(--tone) 65%, #292820);
-    box-shadow: inset 0 2px var(--bevel, #ffffff30), inset 0 -3px #0006;
+    background: var(--rim);
     transition: transform .16s ease-out;
 }
-.expedition__space .expedition__tile-face > i {
-    font-size: 28px;
-    line-height: 1;
+.expedition__tile-face::before, .expedition__tile-frame::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 2px;
+    clip-path: var(--exp-cut);
+    background: var(--plate);
 }
+.expedition__tile-face::before { box-shadow: inset 0 2px #ffffff30, inset 0 -3px #0006; }
+.expedition__space .expedition__tile-face::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: var(--inlay-y);
+    left: 50%;
+    width: var(--inlay-size);
+    height: var(--inlay-size);
+    border: 2px solid var(--inlay-rim);
+    background: var(--inlay);
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+/* Second line of the double frame on Start and Exit. */
+.expedition__tile-frame {
+    position: absolute;
+    z-index: -1;
+    inset: 4px;
+    clip-path: var(--exp-cut);
+    background: var(--rim);
+}
+.expedition__tile-frame::before { inset: 1px; }
+.expedition__space svg { width: var(--icon); height: var(--icon); }
 .expedition__aid-icon {
-    width: 1em;
-    height: 1em;
+    width: 30px;
+    height: 30px;
     background: currentColor;
     clip-path: polygon(34% 0, 66% 0, 66% 34%, 100% 34%, 100% 66%, 66% 66%, 66% 100%, 34% 100%, 34% 66%, 0 66%, 0 34%, 34% 34%);
 }
-.expedition__space[data-kind="T"] .expedition__tile-face {
-    row-gap: 3px;
+
+/* Special spaces: every kind except plain and an already passed hidden find. :where keeps the kinds and states below in charge. */
+.expedition__space:where([data-kind]:not([data-kind="."], [data-kind="C"])) {
+    --rim: var(--tone);
+    --plate: linear-gradient(165deg, color-mix(in srgb, var(--tone) var(--lit, 62%), #0b0c10), color-mix(in srgb, var(--tone) 32%, #0b0c10));
+    --base: linear-gradient(155deg, color-mix(in srgb, var(--tone) 55%, #000), color-mix(in srgb, var(--tone) 25%, #000));
+    --inlay: color-mix(in srgb, var(--tone) 14%, #08090c);
+    --inlay-rim: color-mix(in srgb, var(--tone) 75%, #08090c);
+    --inlay-size: 42px;
+    --cut: 11px;
+    width: 76px;
+    filter: drop-shadow(0 4px 0 #050505) drop-shadow(0 0 7px color-mix(in srgb, var(--tone) 45%, transparent));
 }
-.expedition__space[data-fog] {
-    --tone: #42454b;
-    --face: #070809;
-    --base: #101113;
-    --bevel: #ffffff0a;
+.expedition__space:is([data-kind="S"], [data-kind="X"]) {
+    --lit: 50%;
+    --inlay-size: 32px;
+    --inlay-y: 38%;
+    --icon: 30px;
+    font-size: 12px;
+}
+.expedition__space[data-kind="?"] { --tone: #ff4fd8; }
+.expedition__space[data-kind="D"] { --tone: #ff3b4f; }
+.expedition__space[data-kind="H"] { --tone: #2fe68f; --lit: 50%; }
+.expedition__space[data-kind="E"] { --tone: var(--exp-event-tone); }
+.expedition__space[data-kind="T"] { --tone: #2fd0ff; --lit: 50%; }
+.expedition__space:is([data-kind="S"], [data-kind="X"]) { --tone: var(--ui-gold); }
+/* Unlit, so Exit is the brighter goal. */
+.expedition__space[data-kind="S"] { filter: drop-shadow(0 4px 0 #050505); }
+
+/* A finished space is still a raised block, with its lamp switched off. */
+.expedition__space[data-cleared] {
+    --rim: #4c5055;
+    --plate: linear-gradient(150deg, #1b1d20, #101113);
+    --base: linear-gradient(155deg, #3a3c3e, #111);
+    --inlay: #0b0c0d;
+    --inlay-rim: #2e3135;
+    --inlay-size: 32px;
+    --cut: 11px;
+    width: 76px;
 }
 
-.expedition__space[data-kind="?"] { --tone: #c6a5e9; letter-spacing: .14em; }
-.expedition__space[data-kind="D"] { --tone: #ff9b93; }
-.expedition__space[data-kind="H"] { --tone: #84e2bb; }
-.expedition__space[data-kind="E"] { --tone: var(--exp-event-tone); }
-.expedition__space[data-kind="T"] { --tone: #91d8ff; }
-.expedition__space[data-kind="X"], .expedition__space[data-kind="S"] { --tone: var(--ui-gold-highlight); }
+.expedition__space[data-fog] {
+    --rim: #3a3d42;
+    --plate: #1a1c1f;
+    opacity: .4;
+    filter: none;
+}
+.expedition__space[data-fog]::before, .expedition__space[data-fog] .expedition__tile-face::after { display: none; }
+
 .expedition__space[aria-current="location"] {
-    color: #101016;
-    --tone: var(--ui-gold-highlight);
-    --face: var(--ui-gold);
+    --ink: var(--ui-text);
+    --rim: linear-gradient(150deg, var(--ui-gold-highlight), var(--ui-gold) 70%);
+    --plate: #15120a;
+    --inlay: #0b0c0d;
+    --inlay-rim: #2e3135;
+    --base: linear-gradient(155deg, var(--ui-gold), var(--ui-gold-fill));
+    filter: drop-shadow(0 4px 0 #050505) drop-shadow(0 0 10px color-mix(in srgb, var(--ui-gold) 75%, transparent));
 }
 .expedition__space[aria-current="location"] .expedition__tile-face {
     transform: translateY(6px);
-    transition: transform .12s ease-in .1s;
+    /* Gives way as the piece lands. */
+    transition: transform .12s cubic-bezier(.3, 1.6, .6, 1) .33s;
 }
+/* A visible word (Start, Exit) also drops toward the front edge, clear of the piece's base. */
+.expedition__space[aria-current="location"] .expedition__tile-face > span:not(.sr-only, .expedition__tile-frame) {
+    translate: 0 4px;
+    transition: translate .12s ease-out .33s;
+}
+.expedition__space[aria-current="location"] .expedition__tile-face::before { inset: 5px; }
+.expedition__space[aria-current="location"] .expedition__tile-frame { display: none; }
+/* The glyph greys out with its space and sinks with it, then makes way for the piece. */
+.expedition__space[aria-current="location"] :is(svg, .expedition__aid-icon) { color: #4c5055; }
+.expedition__space[aria-current="location"] :is(svg, .expedition__aid-icon),
+.expedition__space[aria-current="location"] .expedition__tile-face::after { opacity: 0; transition: opacity .1s .45s; }
 
 .expedition__arrow {
-    --tone: var(--ui-gold-highlight);
-    --face: #251c0c;
-    --cut: 5px;
-    --base-inset: 4px;
-    --face-inset: 5px;
+    --rim: #fff1b5;
+    --plate: linear-gradient(165deg, var(--ui-gold-highlight), var(--ui-gold) 70%);
+    --base: var(--ui-gold-fill);
+    --cut: 8px;
+    --base-inset: 5px;
+    --face-inset: 4px;
     position: absolute;
     z-index: 3;
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
     transform: translate(-50%, -50%);
     padding: 0;
     border: 0;
     background: transparent;
-    font-size: 16px;
-    filter: drop-shadow(0 4px 4px #050608c7);
-}
-.expedition__arrow .expedition__tile-face {
-    inset: calc(var(--face-inset) / 2) 0;
-    background: linear-gradient(165deg, color-mix(in srgb, var(--tone) 22%, var(--face)), var(--face) 78%);
-    border-color: color-mix(in srgb, var(--tone) 59%, #292820);
-    box-shadow: inset 0 2px var(--bevel, #ffffff24), inset 0 -3px #0006;
-}
-button.expedition__arrow { cursor: pointer; }
-button.expedition__arrow:is(:hover, :focus-visible) .expedition__tile-face {
-    background: var(--tone);
     color: #1a1206;
+    filter: drop-shadow(0 3px 2px #000c) drop-shadow(0 0 8px color-mix(in srgb, var(--ui-gold) 70%, transparent));
 }
-button.expedition__arrow:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
+/* The rotate property applies before this transform, so the nudge follows the travel direction. */
+.expedition__arrow svg {
+    width: 20px;
+    height: 20px;
+    animation: expedition-arrow-nudge .7s ease-in-out infinite alternate;
+}
+@keyframes expedition-arrow-nudge { from { transform: translateX(-2px); } to { transform: translateX(3px); } }
+button.expedition__arrow { cursor: pointer; }
+/* No input until the piece has landed. */
+button.expedition__arrow[data-landing] { animation: expedition-arrow-in .1s .34s backwards; }
+@keyframes expedition-arrow-in { from { opacity: 0; visibility: hidden; } }
+button.expedition__arrow:is(:hover, :focus-visible) { --rim: #fff; --plate: #fff1b5; }
+button.expedition__arrow:focus-visible { outline: 2px solid var(--ui-gold-highlight); outline-offset: 2px; }
 button.expedition__arrow:active .expedition__tile-face { transform: translateY(3px); }
 
+/* A zero-size anchor on the current space; the piece stands on it. */
+.expedition__marker {
+    position: absolute;
+    z-index: 4;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+    transition: .28s cubic-bezier(.35, 0, .65, 1) .06s;
+    transition-property: left, top;
+}
+/* The piece's shadow stays on the ground through the hop. */
+.expedition__marker::before {
+    content: '';
+    position: absolute;
+    top: -5.5px;
+    left: -15px;
+    width: 30px;
+    height: 15px;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    background: #0009;
+}
+.expedition__lift { position: absolute; inset: 0; }
+.expedition__pawn {
+    position: absolute;
+    top: -86px;
+    left: -31px;
+    width: 62px;
+    height: 94px;
+    /* Grows from the beam's tip, which stays on the space's centre. */
+    transform-origin: 31px 88px;
+    scale: 1.07;
+    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--ui-gold) 65%, transparent));
+    animation: expedition-hologram-flicker 5.3s linear infinite;
+}
+/* Uneven, and never more than two dips in any second. */
+@keyframes expedition-hologram-flicker {
+    0%, 11%, 14%, 37%, 41%, 58%, 63%, 82%, 85%, 100% { opacity: 1; }
+    12% { opacity: .88; }
+    39% { opacity: .92; }
+    59% { opacity: .62; }
+    60% { opacity: .95; }
+    61.5% { opacity: .82; }
+    83% { opacity: .86; }
+}
+/* The beam runs on behind the opaque portrait, so no gap opens when it folds. Its origin is the tip. */
+.expedition__beam {
+    position: absolute;
+    top: 36px;
+    left: 12px;
+    width: 38px;
+    height: 52px;
+    transform-origin: 50% 100%;
+}
+.expedition__beam::before, .expedition__beam::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(0 0, 100% 0, 100% 30%, 50% 100%, 0 30%);
+    background: linear-gradient(color-mix(in srgb, var(--ui-gold) 35%, transparent) 30%, var(--ui-gold));
+    animation: expedition-beam 2.3s ease-in-out infinite alternate;
+}
+.expedition__beam::after {
+    inset-inline: 10px;
+    background: linear-gradient(#fff1b566 30%, #fff);
+    animation-duration: 1.7s;
+}
+@keyframes expedition-beam { to { opacity: .75; transform: scaleX(.84); } }
+.expedition__spark {
+    position: absolute;
+    top: 85px;
+    left: 28px;
+    width: 6px;
+    height: 6px;
+    rotate: 45deg;
+    background: #fff;
+}
+.expedition__portrait, .expedition__portrait svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Floats down from its top position, so it never lifts clear of the beam. */
+.expedition__portrait { animation: expedition-portrait-float 1.8s ease-in-out infinite alternate; }
+@keyframes expedition-portrait-float { to { transform: translateY(3px); } }
+.expedition__portrait-image {
+    position: absolute;
+    top: 7px;
+    left: 8px;
+    width: 46px;
+    height: 42px;
+    overflow: hidden;
+    clip-path: polygon(0 0, 41px 0, 46px 5px, 46px 42px, 5px 42px, 0 37px);
+    color: var(--ui-gold-highlight);
+    font-size: 26px;
+}
+.expedition__portrait-picture, .expedition__portrait-slice { position: absolute; inset: 0; display: grid; place-items: center; }
+.expedition__portrait-image img { width: 46px; height: 42px; object-fit: cover; }
+/* Now and then the picture, or one strip of it, slips sideways for a frame or two. */
+.expedition__portrait-picture { animation: expedition-hologram-slip 7.9s step-end infinite; }
+@keyframes expedition-hologram-slip {
+    0%, 34.5%, 81%, 100% { transform: none; }
+    34% { transform: translateX(-1px); }
+    80.2% { transform: translateX(2px); }
+    80.6% { transform: translateX(-1px); }
+}
+.expedition__portrait-slice { opacity: 0; animation: expedition-hologram-slice 6.7s step-end infinite; }
+@keyframes expedition-hologram-slice {
+    0%, 22.6%, 72%, 100% { opacity: 0; }
+    22% { opacity: 1; clip-path: inset(24% 0 56%); transform: translateX(2px); }
+    71% { opacity: 1; clip-path: inset(58% 0 20%); transform: translateX(-2px); }
+    71.5% { opacity: 1; clip-path: inset(40% 0 48%); transform: translateX(2px); }
+}
+.expedition__portrait-image::before, .expedition__portrait-image::after { content: ''; position: absolute; z-index: 1; inset: 0; }
+/* A soft bright band passes through every few seconds. */
+.expedition__portrait-image::before {
+    bottom: auto;
+    height: 16px;
+    background: linear-gradient(transparent, #fff1b580, transparent);
+    transform: translateY(-16px);
+    animation: expedition-hologram-band 4.3s linear infinite;
+}
+@keyframes expedition-hologram-band { 65% { transform: translateY(-16px); } to { transform: translateY(42px); } }
+.expedition__portrait-image::after {
+    background: repeating-linear-gradient(transparent 0 5px, #0000004d 5px 6px) 0 0 / 100% 6px;
+    animation: expedition-hologram-lines 1.4s linear infinite;
+}
+@keyframes expedition-hologram-lines { to { background-position: 0 6px; } }
+
+/* Steps left, in a comic speech bubble whose tail points at the portrait. */
+.expedition__bubble {
+    position: absolute;
+    top: -144px;
+    left: 24px;
+    width: 64px;
+    height: 62px;
+    overflow: visible;
+    transform-origin: 6px 57px;
+    animation: expedition-bubble-pop .2s ease-out;
+}
+@keyframes expedition-bubble-pop { from { transform: scale(1.15); } }
+.expedition__bubble path { fill: #fff; stroke: #0a0a0a; stroke-width: 3; stroke-miterlimit: 8; }
+.expedition__bubble .expedition__bubble-shadow { fill: #0a0a0a; }
+.expedition__bubble text { fill: #0a0a0a; font-family: var(--exp-font); font-weight: 800; text-anchor: middle; }
+
 @media (prefers-reduced-motion: reduce) {
-    .expedition__cell, .expedition__steps strong, .expedition__pin-hover,
-    .expedition__marker::after, .expedition__pin-frames { animation: none; }
+    .expedition__viewport::before, .expedition__ground::before, .expedition__ground::after, .expedition__space,
+    .expedition__cell.east::before, .expedition__cell.south::after, .expedition__bubble,
+    .expedition__arrow svg, button.expedition__arrow[data-landing],
+    .expedition__marker .expedition__pawn, .expedition__marker .expedition__pawn *,
+    .expedition__marker .expedition__pawn *::before, .expedition__marker .expedition__pawn *::after { animation: none; }
     .expedition__map, .expedition__marker, .expedition__die-cube,
-    .expedition__space[aria-current="location"] .expedition__tile-face,
-    .expedition__tile-face { transition: none; }
+    .expedition__space[aria-current="location"] :is(svg, .expedition__aid-icon, .expedition__tile-face),
+    .expedition__space[aria-current="location"] .expedition__tile-face::after,
+    .expedition__space[aria-current="location"] .expedition__tile-face > span:not(.sr-only, .expedition__tile-frame),
+    .expedition__space, .expedition__tile-face { transition: none; }
 }

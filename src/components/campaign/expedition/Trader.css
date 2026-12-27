@@ -19,6 +19,8 @@
     display: grid;
     align-items: end;
 }
+/* The LP group ends level with this wallet. */
+.expedition__trader ~ .expedition__lp { top: calc(var(--exp-hud-inset) + var(--hud-avatar) - var(--hud-lp)); }
 .expedition__trader-wallet .expedition__glint {
     display: flex;
     justify-content: center;
@@ -142,7 +144,7 @@
 }
 .expedition__ware:nth-child(even) .expedition__die-cube { animation-delay: -5s; }
 .expedition__dice-display .expedition__die + .expedition__die .expedition__die-cube { animation-direction: reverse; }
-.expedition__dice-display .expedition__die-face { padding: 9%; border-radius: 6%; border-width: max(1px, .8cqmin); }
+.expedition__dice-display .expedition__die-face { padding: 9%; border-radius: 1.5%; border-width: max(1px, .8cqmin); }
 .expedition__dice-display i { width: 58%; height: 58%; box-shadow: inset 0 1cqmin 1cqmin #0009, 0 .5cqmin #fff6; }
 @keyframes expedition-die-spin {
     from { transform: rotateX(-23deg) rotateY(32deg); }
@@ -272,6 +274,6 @@
 
 @media (prefers-reduced-motion: reduce) {
     .expedition__trader, .expedition__dice-display .expedition__die-cube, .expedition__lp-delta,
-    .expedition__roll .expedition__roll-die:enabled { animation: none; }
+    .expedition__dock:has(.expedition__roll-die:enabled)::before { animation: none; }
     .expedition__ware-item { transition: none; }
 }

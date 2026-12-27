@@ -1,104 +1,266 @@
-/* Expedition HUD kit: every HUD plate shares one shape language.
-   Checkerboard fill, 1px rim, a single chamfered corner facing the board,
-   and a solid accent bar on the side that meets the screen edge. */
 .expedition__playbox {
     --hud-rim: var(--ui-gold-border);
     --hud-accent: var(--ui-gold);
     --hud-fill:
         linear-gradient(45deg, #151615 25%, transparent 25% 75%, #151615 75%) 0 0 / 12px 12px,
         linear-gradient(45deg, #151615 25%, transparent 25% 75%, #151615 75%) 6px 6px / 12px 12px, #080909;
-    --hud-height: clamp(56px, 5.4cqi, 70px);
-    --hud-shadow: drop-shadow(0 6px 10px #000a);
-    --hud-glow: drop-shadow(0 6px 10px #000a) drop-shadow(0 0 8px color-mix(in srgb, var(--ui-gold) 50%, transparent));
+    --hud-avatar: clamp(64px, 6cqi, 76px);
+    /* The money and LP boxes, and the LP group: a 6px meter and a 4px gap on top of its box. */
+    --hud-bar: 58px;
+    --hud-lp: calc(var(--hud-bar) + 10px);
+    /* The rim, face and bottom line of the mirrored .game-corner-button (DuelBoard.css), for the money and LP boxes. */
+    --button-rim: linear-gradient(225deg, var(--ui-gold) 0 18%, #fff 48%, #767b82 78%, var(--ui-gold));
+    --button-face:
+        linear-gradient(270deg, #6d510018, transparent 60%) padding-box,
+        linear-gradient(45deg, #171817 25%, transparent 25% 75%, #171817 75%) 0 0 / 13.2px 13.2px padding-box,
+        linear-gradient(45deg, #171817 25%, transparent 25% 75%, #171817 75%) 6.6px 6.6px / 13.2px 13.2px padding-box,
+        linear-gradient(#080909 0 0) padding-box;
+    --button-line: linear-gradient(270deg, #f4ce42, #9b7410 72%, transparent);
+    --button-line-glow: linear-gradient(transparent, color-mix(in srgb, var(--ui-gold) 22%, transparent), transparent);
+    --button-text-shadow: 1px 0 #8b6b08, 0 2px 4px #000;
 }
-.expedition__heading, .expedition__floor, .expedition__glint, .expedition__floors-button,
-.expedition__lp .health-hud__frame, .expedition__lp .expedition__avatar, .expedition__controls .game-corner-button {
-    /* Left HUD: chamfer bottom-right, accent bar on the left. */
-    --cut: 16px;
-    --shape: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
-    --accent: inset 3px 0 var(--hud-accent);
+.expedition__roll {
+    --hud-plate: linear-gradient(112deg, color-mix(in srgb, var(--ui-silver) 16%, var(--ui-panel)) 0 38%, color-mix(in srgb, var(--ui-silver) 8%, var(--ui-panel)) 38%);
+    --hud-side-tone: color-mix(in srgb, var(--ui-silver) 48%, #000);
+}
+
+/* The wallet on the Trader and Merchant screens keeps its own look. */
+.expedition__glint {
+    --cut: 10px;
+    --shape: polygon(0 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
     position: relative;
     isolation: isolate;
+    margin: 0;
+    padding: 9px 20px 9px 26px;
     clip-path: var(--shape);
+    color: var(--ui-gold-highlight);
     background: var(--hud-rim);
-    box-shadow: none;
-    filter: var(--hud-shadow);
+    font: 700 16px/1.3 var(--exp-font);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .04em;
 }
-.expedition__glint, .expedition__lp .health-hud__frame, .expedition__lp .expedition__avatar, .expedition__controls .game-corner-button {
-    /* Right HUD mirrors it: chamfer bottom-left, accent bar on the right. */
-    --shape: polygon(0 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
-    --accent: inset -3px 0 var(--hud-accent);
-}
-.expedition__heading, .expedition__glint, .expedition__floors-button,
-.expedition__controls .game-corner-button--secondary { --cut: 10px; }
-.expedition__controls .game-corner-button--primary { --cut: 12px; --hud-rim: color-mix(in srgb, #d66b55 70%, var(--ui-background)); --hud-accent: #d66b55; }
-.expedition__heading::before, .expedition__floor::before, .expedition__glint::before, .expedition__floors-button::before,
-.expedition__lp .health-hud__frame::before, .expedition__controls .game-corner-button::before {
+.expedition__glint::before {
     content: '';
     position: absolute;
     z-index: -1;
     inset: 1px;
     clip-path: var(--shape);
     background: var(--hud-fill);
-    box-shadow: var(--accent);
+    box-shadow: inset -3px 0 var(--hud-accent);
 }
-.expedition__controls .game-corner-button--primary::before {
-    --hud-fill:
-        linear-gradient(45deg, #1b1514 25%, transparent 25% 75%, #1b1514 75%) 0 0 / 12px 12px,
-        linear-gradient(45deg, #1b1514 25%, transparent 25% 75%, #1b1514 75%) 6px 6px / 12px 12px, #0b0909;
-}
-.expedition__controls .game-corner-button::after { display: none; }
 
+/* The dice buttons are loose pieces of the board: a 2px rim standing on a solid side.
+   Neither these nor the plates below are clipped themselves: their layers are, so the shadow, glow and focus outline can sit outside. */
+.expedition__playbox .expedition__roll :is(.expedition__roll-die, .expedition__dice-toggle) {
+    --cut: 14px;
+    --side: 8px;
+    position: relative;
+    isolation: isolate;
+    overflow: visible;
+    border: 0;
+    clip-path: none;
+    background: none;
+    box-shadow: none;
+    text-shadow: 0 2px 0 #000;
+    filter:
+        drop-shadow(0 calc(var(--side) / 2) 0 var(--hud-side-tone))
+        drop-shadow(0 calc(var(--side) / 2) 0 color-mix(in srgb, var(--hud-side-tone) 35%, #000))
+        drop-shadow(0 4px 4px #000a)
+        var(--hud-glow, drop-shadow(0 0 0 transparent));
+}
+.expedition__playbox .expedition__roll :is(.expedition__roll-die, .expedition__dice-toggle)::before,
+.expedition__playbox .expedition__roll :is(.expedition__roll-die, .expedition__dice-toggle)::after {
+    content: '';
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+    background: var(--hud-rim);
+}
+.expedition__playbox .expedition__roll :is(.expedition__roll-die, .expedition__dice-toggle)::before {
+    z-index: -1;
+    inset: 2px;
+    background: var(--hud-face, var(--hud-plate));
+    box-shadow: inset 0 2px #ffffff24, inset 0 -3px #0006;
+}
+
+/* The corner plates are small copies of the Abandon Expedition dialog: flat, in a one-pixel frame.
+   Plates set --hud-cut and --hud-face below. */
+.expedition__playbox :is(.expedition__floor, .expedition__lp .expedition__avatar) {
+    --cut: var(--hud-cut, 9px);
+    /* The slightly smaller inner cut keeps the frame one pixel wide along the diagonals. */
+    --layer-cut: calc(var(--cut) - .6px);
+    position: relative;
+    isolation: isolate;
+    overflow: visible;
+    border: 0;
+    clip-path: none;
+    color: var(--ui-text);
+    background: none;
+    box-shadow: none;
+    text-shadow: none;
+    filter: drop-shadow(0 4px 6px #0009);
+}
+.expedition__playbox :is(.expedition__floor, .expedition__lp .expedition__avatar)::after {
+    --layer-cut: var(--cut);
+    content: '';
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    background: var(--ui-gold-border);
+}
+.expedition__playbox :is(.expedition__floor, .expedition__lp .expedition__avatar)::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 1px;
+    background: var(--hud-face, var(--ui-panel));
+}
+.expedition__playbox :is(.expedition__floor, .expedition__lp .expedition__avatar)::before,
+.expedition__playbox :is(.expedition__floor, .expedition__lp .expedition__avatar)::after,
+.expedition__lp .expedition__avatar > * {
+    clip-path: polygon(0 0, calc(100% - var(--layer-cut)) 0, 100% var(--layer-cut), 100% 100%, var(--layer-cut) 100%, 0 calc(100% - var(--layer-cut)));
+}
+
+/* Location over floor, like the dialog's header with its checker fading out, and Floors as its action row. */
 .expedition__floor {
+    --hud-cut: 15px;
+    --hud-face:
+        linear-gradient(90deg, transparent, var(--ui-panel) 85%),
+        repeating-conic-gradient(#ffffff08 0 25%, transparent 0 50%) 0 0 / 32px 32px,
+        linear-gradient(110deg, color-mix(in srgb, var(--ui-gold-fill) 28%, var(--ui-panel)), var(--ui-panel));
+    --divider: 1px solid color-mix(in srgb, var(--ui-gold-border) 55%, var(--ui-background));
     display: grid;
     grid-template-columns: auto auto;
     align-items: baseline;
-    align-content: center;
-    column-gap: 16px;
-    row-gap: 8px;
-    min-width: min(300px, 44cqi);
-    min-height: var(--hud-height);
-    padding: 10px 34px 12px 20px;
+    justify-content: space-between;
+    gap: 10px 18px;
+    min-width: min(297px, 48cqi);
+    padding: 1px 20px;
 }
-.expedition__heading, .expedition__glint {
-    padding: 9px 26px 9px 20px;
+.expedition__heading {
+    grid-column: 1 / -1;
+    margin-inline: -19px;
+    padding: 9px 22px 8px 19px;
+    border-bottom: var(--divider);
     color: var(--ui-gold-highlight);
-    font: 700 16px/1.3 var(--exp-font);
+    font: 700 13px/1.3 var(--exp-font);
     letter-spacing: .04em;
 }
-.expedition__glint {
-    margin: 0;
-    padding-inline: 26px 20px;
-    font-variant-numeric: tabular-nums;
-}
+.expedition__floor .expedition__floor-bar { height: 6px; }
 .expedition__floors-button {
-    display: inline-flex;
+    grid-column: 1 / -1;
+    position: relative;
+    isolation: isolate;
+    display: flex;
     align-items: center;
-    gap: 10px;
-    min-height: 36px;
-    padding: 0 26px 0 18px;
+    gap: 14px;
+    min-height: 40px;
+    margin: 4px -19px 0;
+    padding: 0 19px 0 24px;
     border: 0;
+    border-top: var(--divider);
+    background: none;
     color: var(--ui-text);
-    font: 700 10px Orbitron, sans-serif;
+    font: 700 12px Orbitron, sans-serif;
     letter-spacing: .16em;
     text-transform: uppercase;
-    transition: filter .16s;
 }
-.expedition__floors-icon {
-    width: 14px;
-    height: 14px;
-}
-.expedition__floors-icon::after {
+/* The row's light follows the panel's own corner cut. */
+.expedition__floors-button::before {
     content: '';
-    width: 6px;
-    height: 6px;
-    border: 1px solid var(--ui-gold-highlight);
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, var(--layer-cut) 100%, 0 calc(100% - var(--layer-cut)));
+    background: var(--ui-panel);
 }
 .expedition__floors-button:enabled { cursor: pointer; }
-.expedition__floors-button:disabled { cursor: default; opacity: .6; }
-.expedition__floors-button:focus-visible { outline: 2px solid var(--ui-gold-highlight); outline-offset: 2px; }
+.expedition__floors-button:enabled:is(:hover, :focus-visible) { color: var(--ui-gold-highlight); }
+.expedition__floors-button:enabled:is(:hover, :focus-visible)::before { background: linear-gradient(110deg, color-mix(in srgb, var(--ui-gold-fill) 75%, var(--ui-panel)), var(--ui-panel)); }
+.expedition__floors-button:enabled:active::before { background: var(--ui-gold-fill); }
+.expedition__floors-button .game-corner-button__icon { width: 22px; height: 22px; box-shadow: none; }
+.expedition__floors-icon::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    background: var(--ui-gold-highlight);
+}
 
-.expedition__playbox { --hud-avatar: clamp(64px, 6cqi, 76px); }
+/* The duel's own corner buttons, a tenth larger. Flipping the whole button mirrors its cuts, light, order and
+   press for the right edge, and keeps following the duel's styles; only the words are flipped back. */
+.expedition__controls .game-corner-button { zoom: 1.1; scale: -1 1; }
+.expedition__controls .game-corner-button > span:not(.game-corner-button__icon) { scale: -1 1; text-align: right; }
+/* The button's own clip would hide an outline outside it. */
+.expedition__controls .game-corner-button:focus-visible { outline-offset: -3px; }
+.expedition__controls .game-corner-button:disabled { color: var(--ui-text); filter: grayscale(.8) brightness(.55); transform: none; cursor: default; }
+
+/* Money: a box with a slanted end, tucked --tuck pixels under the LP box and hanging a little lower. */
+.expedition__playbox > .expedition__wallet {
+    --tuck: 16px;
+    position: absolute;
+    /* Under the LP group. */
+    z-index: 6;
+    isolation: isolate;
+    top: calc(var(--exp-hud-inset) + var(--hud-lp) - var(--hud-bar) + 7px);
+    right: calc(var(--exp-hud-inset) + var(--exp-lp-width) - var(--tuck));
+    display: flex;
+    align-items: center;
+    height: var(--hud-bar);
+    margin: 0;
+    padding: 0 calc(var(--tuck) + 16px) 0 40px;
+    color: var(--ui-text);
+    text-shadow: var(--button-text-shadow);
+    filter: drop-shadow(0 4px 6px #0009);
+}
+.expedition__playbox > .expedition__wallet[hidden] { display: none; }
+.expedition__wallet::before, .expedition__wallet::after {
+    content: '';
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 32px 100%);
+    background: var(--button-rim);
+}
+/* The offsets keep the rim one pixel wide along the slant. */
+.expedition__wallet::before {
+    z-index: -1;
+    inset: 1px;
+    clip-path: polygon(.7px 0, 100% 0, 100% 100%, 31.6px 100%);
+    background:
+        var(--button-line) 35px calc(100% - 3px) / calc(100% - 35px) 1px no-repeat,
+        var(--button-line-glow) 35px 100% / calc(100% - 35px) 7px no-repeat,
+        var(--button-face);
+}
+/* The strip above follows the same slant and ends just under the LP box. */
+.expedition__wallet .glint::before {
+    content: '';
+    position: absolute;
+    top: -12px;
+    right: max(0px, var(--tuck) - 4px);
+    left: -6.6px;
+    height: 6px;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 3.3px 100%);
+    background: #8a6a22;
+}
+.expedition__wallet .glint { font: 700 26px/1 var(--exp-font); letter-spacing: .035em; }
+.expedition__wallet .glint-mark { color: var(--ui-gold); }
+@container (max-width: 860px) {
+    .expedition__hud { --exp-wallet-space: 0px; }
+    .expedition__playbox > .expedition__wallet { --tuck: 0px; top: calc(var(--exp-hud-inset) + var(--hud-lp) + 22px); right: var(--exp-hud-inset); }
+    .expedition__playbox .expedition__controls { top: calc(var(--exp-hud-inset) + var(--hud-lp) + var(--hud-bar) + 35px); }
+}
+
+.expedition__roll .expedition__dice-toggle { --hud-rim: var(--ui-silver); color: var(--ui-text); }
+.expedition__playbox .expedition__roll .expedition__roll-die:enabled {
+    --hud-rim: #fff1b5;
+    --hud-face: linear-gradient(165deg, var(--ui-gold-highlight), var(--ui-gold) 60%);
+    --hud-side-tone: var(--ui-gold-fill);
+    color: #101016;
+    text-shadow: none;
+}
+
+/* LP: a plain box in front of the money, under its own meter. */
 .expedition__lp :is(.health-hud__rule, .health-hud__outline) { display: none; }
 .expedition__lp .health-hud {
     grid-area: 2 / 1;
@@ -107,70 +269,79 @@
     filter: none;
 }
 .expedition__lp .health-hud .health-hud__frame {
-    --accent: none;
-    height: 100%;
+    height: var(--hud-bar);
     margin: 0;
+    border: 1px solid transparent;
+    background:
+        var(--button-line) 5px calc(100% - 3px) / calc(100% - 10px) 1px no-repeat,
+        var(--button-line-glow) 5px 100% / calc(100% - 10px) 7px no-repeat,
+        var(--button-face),
+        var(--button-rim) border-box;
+    box-shadow: 0 4px 10px #000a;
 }
 .expedition__lp .health-hud .health-hud__plate {
     padding: 0 16px;
     overflow: visible;
-    background: none;
     clip-path: none;
+    background: none;
     box-shadow: none;
 }
-.expedition__lp .health-hud__lp { gap: 8px; }
-.expedition__lp .health-hud__lp-label { font-size: calc(var(--hud-avatar) * .22); }
-.expedition__lp .health-hud__lp-value {
-    font-size: calc(var(--hud-avatar) * .5);
-    transform-origin: right center;
-}
+.expedition__lp :is(.health-hud__lp-label, .health-hud__lp-value) { font-family: var(--exp-font); text-shadow: var(--button-text-shadow); }
+.expedition__lp .health-hud__lp-label { color: var(--ui-gold); font-size: 17px; }
+.expedition__lp .health-hud__lp-value { font-size: 36px; font-variant-numeric: tabular-nums; transform-origin: right center; }
 .expedition__lp-meter {
     grid-area: 1 / 1;
-    align-self: center;
-    height: 10px;
     overflow: hidden;
-    border: 1px solid var(--hud-rim);
-    background: var(--hud-fill);
+    background: #2a2416;
 }
 .expedition__lp-meter > span {
     display: block;
     height: 100%;
-    background: var(--hud-accent);
-    box-shadow: inset -2px 0 var(--ui-text);
+    background: var(--ui-gold);
 }
 @media (prefers-reduced-motion: no-preference) {
     .expedition__lp-meter > span { transition: transform .2s ease-out; }
 }
 /* Doubled class outranks the shared emblem sizes in DuelBoard.css. */
 .expedition__lp .expedition__avatar.expedition__avatar {
+    --hud-cut: 13px;
     grid-area: 1 / 2 / 3;
     display: grid;
-    place-items: center;
-    width: var(--hud-avatar);
-    height: var(--hud-avatar);
-    flex-basis: auto;
+    width: var(--hud-lp);
+    height: var(--hud-lp);
     padding: 1px;
     transform: none;
-    border: 0;
     color: var(--ui-gold);
-    pointer-events: auto;
-    transition: filter .16s;
 }
-.expedition__lp .expedition__avatar > * { width: 100%; height: 100%; clip-path: var(--shape); }
-.expedition__lp .expedition__avatar::after {
-    content: '';
-    position: absolute;
-    inset: 1px;
-    clip-path: var(--shape);
-    box-shadow: var(--accent);
-    pointer-events: none;
+.expedition__lp .expedition__avatar > * {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    font-size: 28px;
 }
 
-/* One hover treatment for every interactive plate. */
-.expedition__floors-button:enabled:is(:hover, :focus-visible),
-.expedition__lp .expedition__avatar:hover,
-.expedition__controls .game-corner-button:enabled:is(:hover, :focus-visible) {
+.expedition__playbox .expedition__roll :is(.expedition__roll-die, .expedition__dice-toggle):enabled:is(:hover, :focus-visible, [aria-expanded="true"]) {
     --hud-rim: var(--ui-gold-highlight);
-    filter: var(--hud-glow);
+    --hud-glow: drop-shadow(0 0 6px color-mix(in srgb, var(--ui-gold) 70%, transparent));
 }
-.expedition__controls .game-corner-button--primary:is(:hover, :focus-visible) { --hud-rim: #e8907d; }
+.expedition__playbox .expedition__roll .expedition__roll-die:enabled:is(:hover, :focus-visible) {
+    --hud-rim: #fff;
+    --hud-face: linear-gradient(165deg, #fff1b5, var(--ui-gold) 75%);
+}
+.expedition__playbox :is(.expedition__floors-button, .expedition__roll-die, .expedition__dice-toggle):focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+.expedition__playbox .expedition__roll :is(.expedition__roll-die, .expedition__dice-toggle):enabled:active {
+    --side: 4px;
+    transform: translateY(4px);
+}
+.expedition__playbox :is(.expedition__floors-button, .expedition__roll-die):disabled {
+    --hud-rim: color-mix(in srgb, var(--ui-silver) 45%, var(--ui-panel));
+    --hud-side-tone: color-mix(in srgb, var(--ui-silver) 25%, #000);
+    color: color-mix(in srgb, var(--ui-text) 60%, var(--ui-panel));
+    cursor: default;
+}
+.expedition__floors-button:disabled .game-corner-button__icon { opacity: .45; }
+.expedition__roll .expedition__roll-die[data-rolling] .expedition__die { filter: grayscale(.5) brightness(.75) drop-shadow(0 4px 5px #0009); }

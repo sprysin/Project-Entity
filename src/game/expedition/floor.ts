@@ -86,3 +86,9 @@ export function generateFloor(depth: number, random = Math.random) {
     };
 }
 export type Floor = ReturnType<typeof generateFloor>;
+
+/** One straight corridor holding every kind of space. */
+export function debugFloor(): Floor {
+    const cells = 'S.D.H.E.T.C.X';
+    return { width: cells.length, height: 1, cells, start: 0, mystery: new Set([cells.indexOf('C')]), spaces: floorSpaces([...cells]) };
+}

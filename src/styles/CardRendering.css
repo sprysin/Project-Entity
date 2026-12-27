@@ -168,7 +168,7 @@
 .card-back::after {
   content: '';
   position: absolute;
-  inset: var(--card-back-inset, 7px 5px);
+  inset: 5px;
   z-index: -1;
   border: 1px solid var(--card-back-gold);
   background-color: var(--card-back-dark);
@@ -201,32 +201,6 @@
 
 .card-back--light::before {
   background: #fff;
-}
-
-.hidden-card-face {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-}
-
-.hidden-card-face::before {
-  width: 72px;
-  height: 72px;
-}
-
-.hidden-card-icon {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 2;
-  display: grid;
-  width: 88px;
-  height: 88px;
-  place-items: center;
-  color: var(--ui-gold);
-  font-size: 42px;
-  transform: translate(-50%, -50%);
-  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--ui-gold) 40%, transparent));
 }
 
 /* All card reveals use the same in-place flip, including temporary drawn cards. */

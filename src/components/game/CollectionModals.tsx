@@ -1,6 +1,9 @@
 import React from 'react';
 import { Card, CardType, GameState } from '../../types';
+import { MAX_RESERVE_SIZE } from '../../decks';
 import { CardDetail } from '../cards/CardDetail';
+import { BrandMark } from '../common/PageBrand';
+import { DeckTypeCounts } from '../decks/DeckTypeCounts';
 
 export const PileViewModal: React.FC<{
     viewingDiscardIdx: number | null; viewingVoidIdx: number | null; gameState: GameState | null;
@@ -56,6 +59,16 @@ export const PileViewModal: React.FC<{
 };
 
 const typeOrder: Record<CardType, number> = { [CardType.PAWN]: 1, [CardType.ACTION]: 2, [CardType.CONDITION]: 3 };
+const sortCards = (cards: Card[] = []) => [...cards].sort((a, b) => typeOrder[a.type] - typeOrder[b.type] || a.name.localeCompare(b.name));
+
+/** Shakes a card and flashes it red (the ::after layer) when it cannot be edited here. */
+function refuse(card: HTMLElement) {
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        card.animate([0, -6, 6, -5, 5, -3, 0].map(x => ({ transform: `translateX(${x}px)` })), 420);
+    }
+    card.animate([{ opacity: 0 }, { opacity: .6, offset: .15 }, { opacity: .6, offset: .5 }, { opacity: 0 }],
+        { duration: 800, pseudoElement: '::after' });
+}
 
 export const DeckViewModal: React.FC<{
     isOpen: boolean;
@@ -64,18 +77,22 @@ export const DeckViewModal: React.FC<{
     deck: Card[];
     playerName: string;
     deckName?: string;
-    /** Cards held beside the deck (an Expedition's Stash), shown as a second section in a larger panel. */
-    stash?: Card[];
-}> = ({ isOpen, focusCloseOnOpen, onClose, deck, playerName, deckName, stash }) => {
-    const sortedDeck = React.useMemo(() => {
-        return [...deck].sort((a, b) => typeOrder[a.type] - typeOrder[b.type] || a.name.localeCompare(b.name));
-    }, [deck]);
-    const sortedStash = React.useMemo(() => [...stash ?? []]
-        .sort((a, b) => typeOrder[a.type] - typeOrder[b.type] || a.name.localeCompare(b.name)), [stash]);
+    /** An Expedition's Reserve and its Stash of cards held beside the deck, shown in a larger panel. */
+    expedition?: { reserve: Card[]; stash: Card[] };
+}> = ({ isOpen, focusCloseOnOpen, onClose, deck, playerName, deckName, expedition }) => {
+    const sortedDeck = React.useMemo(() => sortCards(deck), [deck]);
 
     const [selectedCard, setSelectedCard] = React.useState<Card | null>(null);
+    // Counts refusals so each one restarts the notice; 0 hides it.
+    const [refusals, setRefusals] = React.useState(0);
+    const refuseEdit = expedition && ((event: React.MouseEvent<HTMLElement>) => {
+        event.preventDefault();
+        refuse(event.currentTarget);
+        setRefusals(count => count + 1);
+    });
 
     React.useEffect(() => {
+        if (!isOpen) setRefusals(0);
         if (isOpen && sortedDeck.length > 0) {
             setSelectedCard(prev => {
                 if (prev && sortedDeck.some(c => c.instanceId === prev.instanceId || c.id === prev.id)) {
@@ -96,9 +113,10 @@ export const DeckViewModal: React.FC<{
     }, [isOpen, onClose]);
 
     if (!isOpen) return null;
-    const grid = (cards: Card[]) => <div className="deck-view-grid">
+    const grid = (cards: Card[], slots = 0) => <div className="deck-view-grid">
         {cards.map(card => {
-            const isSelected = selectedCard?.instanceId === card.instanceId;
+            // Every copy lights up, as in the deck editor.
+            const isSelected = selectedCard?.id === card.id;
             return (
                 <button
                     data-sound="select-small"
@@ -107,19 +125,21 @@ export const DeckViewModal: React.FC<{
                     aria-label={`View ${card.name}`}
                     aria-pressed={isSelected}
                     onClick={() => setSelectedCard(card)}
+                    onContextMenu={refuseEdit}
                     className={`deck-view-card ${isSelected ? 'is-selected' : ''}`}
                 >
                     <CardDetail card={card} className="pointer-events-none h-full w-full" />
                 </button>
             );
         })}
+        {Array.from({ length: slots - cards.length }, (_, index) => <div key={index} className="deck-view-slot" aria-hidden="true" />)}
     </div>;
 
     return (
         <div className="deck-view-overlay animate-in fade-in duration-200" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-            <section className={`deck-view-panel${stash ? ' deck-view-panel--stash' : ''}`} role="dialog" aria-modal="true" aria-labelledby="deck-view-title">
+            <section className={`deck-view-panel${expedition ? ' deck-view-panel--expedition' : ''}`} role="dialog" aria-modal="true" aria-labelledby="deck-view-title">
                 <header className="deck-view-header">
-                    <div className="deck-view-mark" aria-hidden="true"><i className="fa-solid fa-layer-group" /></div>
+                    <div className="deck-view-mark"><BrandMark /></div>
                     <div className="deck-view-heading">
                         <h2 id="deck-view-title">{deckName || 'Current Deck'}</h2>
                         <p>{playerName} <b aria-hidden="true"></b> </p>
@@ -134,7 +154,7 @@ export const DeckViewModal: React.FC<{
                 <div className="deck-view-body">
                     <div className="deck-view-preview">
                         {selectedCard ? (
-                            <div className="deck-view-preview-card">
+                            <div className="deck-view-preview-card" onContextMenu={refuseEdit}>
                                 <CardDetail card={selectedCard} className="h-full w-full" />
                             </div>
                         ) : (
@@ -143,11 +163,23 @@ export const DeckViewModal: React.FC<{
                     </div>
 
                     <div className="deck-view-collection">
-                        {stash && <h3 className="deck-view-section">Deck</h3>}
+                        {expedition && <div className="deck-view-section">
+                            <h3>Main Deck</h3>
+                            <DeckTypeCounts count={type => deck.filter(card => card.type === type).length} />
+                        </div>}
                         {grid(sortedDeck)}
-                        {stash && <><h3 className="deck-view-section">Stash</h3>{grid(sortedStash)}</>}
+                        {expedition && <>
+                            <div className="deck-view-section"><h3>Reserve · {expedition.reserve.length}/{MAX_RESERVE_SIZE}</h3></div>
+                            {grid(sortCards(expedition.reserve), MAX_RESERVE_SIZE)}
+                        </>}
                     </div>
+                    {expedition && <aside className="deck-view-collection deck-view-stash" aria-labelledby="deck-view-stash-title">
+                        <div className="deck-view-section"><h3 id="deck-view-stash-title">Stash · {expedition.stash.length}</h3></div>
+                        {grid(sortCards(expedition.stash))}
+                    </aside>}
                 </div>
+                {refusals > 0 && <p key={refusals} className="deck-view-notice" role="status"
+                    onAnimationEnd={() => setRefusals(0)}>You can only edit decks on Recovery spaces.</p>}
             </section>
         </div>
     );

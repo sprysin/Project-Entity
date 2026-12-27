@@ -1,5 +1,5 @@
 /* Expand the board to the window edges at the game's existing UI scale. */
-.game-surface:has(> .campaign-expedition) {
+.game-surface:has(.campaign-scene__content > .campaign-expedition) {
     width: calc(100vw / var(--game-viewport-scale));
     height: calc(100vh / var(--game-viewport-scale));
 }
@@ -9,13 +9,13 @@
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     height: 100%;
     --exp-font: var(--current-header-font, Orbitron), sans-serif;
-    --exp-event-tone: #d6afff;
-    --exp-pin-height: 56px;
-    --exp-pin-gap: 17px;
+    --exp-event-tone: #a85cff;
 }
 .expedition__playbox {
     --exp-hud-inset: clamp(12px, 2cqi, 26px);
-    --exp-lp-width: clamp(230px, 22cqi, 300px);
+    --exp-lp-width: clamp(240px, 22cqi, 300px);
+    /* Room for a six-digit wallet. */
+    --exp-wallet-space: 270px;
     position: relative;
     isolation: isolate;
     container-type: inline-size;
@@ -91,19 +91,15 @@
 .expedition__hud {
     top: var(--exp-hud-inset);
     right: auto;
-    display: grid;
-    justify-items: start;
-    gap: 8px;
-    max-width: calc(100% - var(--exp-lp-width) - 3 * var(--exp-hud-inset));
+    max-width: calc(100% - var(--exp-lp-width) - var(--exp-wallet-space) - 3 * var(--exp-hud-inset));
 }
 .expedition__floor strong {
-    color: var(--ui-gold-highlight);
-    font: 800 clamp(20px, 2.8cqi, 32px)/1 var(--exp-font);
+    color: var(--ui-text);
+    font: 800 clamp(20px, 2.4cqi, 29px)/1 var(--exp-font);
     letter-spacing: .03em;
     text-transform: uppercase;
-    text-shadow: 0 2px 0 #000, 0 0 14px #c9922f66;
 }
-.expedition__floor span { color: #d1c9b9; font: 700 11px var(--exp-font); font-variant-numeric: tabular-nums; text-transform: uppercase; letter-spacing: .08em; }
+.expedition__floor > span { color: #d1c9b9; font: 700 12px var(--exp-font); font-variant-numeric: tabular-nums; text-transform: uppercase; letter-spacing: .08em; }
 .expedition__floor-bar {
     grid-column: 1 / -1;
     height: 8px;

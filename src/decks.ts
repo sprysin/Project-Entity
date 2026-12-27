@@ -30,9 +30,10 @@ export const canAddCard = (deck: SavedDeck, cardId: string, pool?: CardPool) => 
 };
 export const isDeckInPool = (deck: SavedDeck, pool: CardPool) =>
     [...deck.cards, ...deck.reserve ?? []].every(entry => entry.quantity <= (pool[entry.cardId] ?? 0));
-export const isDeckPlayable = (deck: SavedDeck) => {
-    try { return deckSize(parseDeck(deck)) >= MIN_DECK_SIZE; } catch { return false; }
+const isPlayableAtSize = (deck: SavedDeck, minimumSize: number) => {
+    try { return deckSize(parseDeck(deck)) >= minimumSize; } catch { return false; }
 };
+export const isDeckPlayable = (deck: SavedDeck) => isPlayableAtSize(deck, MIN_DECK_SIZE);
 const order = { [CardType.PAWN]: 0, [CardType.ACTION]: 1, [CardType.CONDITION]: 2 };
 let catalogSize = -1;
 let catalog: readonly CardDefinition[] = [];
@@ -49,8 +50,8 @@ export function sortedCards(): readonly CardDefinition[] {
 export const newDeck = (): SavedDeck => ({ version: 1, id: crypto.randomUUID(), name: 'Untitled deck', cards: [] });
 
 /** Expands stable saved-deck entries into shuffled runtime card instances. */
-export function createRuntimeDeck(deck: SavedDeck, playerId: string): Card[] {
-    if (!isDeckPlayable(deck)) throw new Error('A deck must contain 40–60 cards with no more than 3 copies of each card.');
+export function createRuntimeDeck(deck: SavedDeck, playerId: string, minimumSize = MIN_DECK_SIZE): Card[] {
+    if (!isPlayableAtSize(deck, minimumSize)) throw new Error(`A deck must contain ${minimumSize}–60 cards with no more than 3 copies of each card.`);
     const cards = expandEntries(parseDeck(deck).cards, playerId);
     shuffleDeck(cards);
     return cards;

@@ -168,7 +168,6 @@
     .expedition__event-scene { grid-area: auto; min-height: 0; aspect-ratio: 16 / 9; }
     .expedition__event-console { grid-area: auto; }
     .expedition__event-console::before { inset: 2px 0 0; }
-    .expedition__floor { min-width: 0; padding-right: 36px; }
     .expedition__roll { grid-template-columns: minmax(0, 1fr) auto; }
     .expedition__dock {
         grid-column: 1 / -1;
@@ -178,10 +177,5 @@
         gap: 8px;
     }
     .expedition__dice-picker { position: relative; right: auto; }
-    .expedition__steps { left: 0; bottom: calc(100% + 8px); }
-    .expedition__dock:has(.expedition__dice-list[data-open="true"]) .expedition__steps { left: auto; right: 0; }
     .expedition__debug { position: absolute; right: 0; bottom: calc(100% + 40px); }
-}
-@container (max-width: 430px) {
-    .expedition__steps { flex-direction: column; gap: 3px; font-size: 10px; text-align: center; }
 }
