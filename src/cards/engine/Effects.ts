@@ -470,7 +470,7 @@ export const Effect = {
     }),
 
     /** Placement is chosen before activation; both humans and AI use the same request. */
-    SummonToken: (id: string, count = 1, properties: Partial<Pick<Card, 'name' | 'atk' | 'def' | 'level' | 'attribute'>> = {}): EffectStep => (state, context) => {
+    SummonToken: (id: string, count = 1, properties: Partial<Pick<Card, 'name' | 'atk' | 'def' | 'level' | 'attribute' | 'pawnType'>> = {}): EffectStep => (state, context) => {
         const player = state.players[context.playerIndex];
         const definition = cardRegistry.getCard(id);
         if (!definition || definition.pawnSubtype !== PawnSubtype.TOKEN || !Number.isInteger(count) || count < 1) return { halt: true };
@@ -501,7 +501,7 @@ export const Effect = {
         const pawn = context.effectId === undefined ? pawns[0] : pawns.find(card => card.instanceId === context.effectId);
         if (!pawn) return { halt: true };
         const summon = Effect.SummonToken(tokenId, 1, {
-            name: pawn.name, level: pawn.level, atk: originalPawnStat(pawn, 'atk'), def: originalPawnStat(pawn, 'def')
+            name: pawn.name, level: pawn.level, pawnType: pawn.fieldOriginalPawnType ?? pawn.pawnType, atk: originalPawnStat(pawn, 'atk'), def: originalPawnStat(pawn, 'def')
         })(state, context);
         if (summon) return summon;
         return Effect.AttachToTarget(0, true)(state, {

@@ -7,7 +7,6 @@ import { Effect } from '../../engine/Effects';
 const effect: IEffect = {
     onActivate: buildEffect([
         Require.Target('pawn'),
-        Effect.AttachToTarget(),
         Effect.RestrictForTurn('tributeBlockedThisTurn', 0)
     ])
 };
