@@ -85,6 +85,8 @@ body {
   --ui-text: #e4e1da;
   --ui-panel: #111111;
   --duel-profile-surface: #0d0e10;
+  --card-pawn-color: #eebb4f;
+  --card-action-color: #20965b;
   --card-condition-color: #d94571;
   --ui-gold-highlight: color-mix(in srgb, var(--ui-gold) 60%, var(--ui-text));
   --ui-gold-border: color-mix(in srgb, var(--ui-gold) 70%, var(--ui-background));

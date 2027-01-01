@@ -9,8 +9,12 @@ established components and styles.
 - Before changing the UI, consult **Settings → Debug → Open style guide**. The examples in
   [`src/components/settings/StyleGuide.tsx`](src/components/settings/StyleGuide.tsx)
   show the existing components in use. Check [`src/styles/global.css`](src/styles/global.css)
-  and [`src/styles/game.css`](src/styles/game.css) for shared styles, plus the relevant
+  and [`src/styles/DuelBoard.css`](src/styles/DuelBoard.css) for shared styles, plus the relevant
   component stylesheet for local patterns.
+- The main color palette is the `--ui-*` variables in `global.css`. Use them for general UI.
+  Card accent, attribute, and rarity colors are only for the things they name.
+- Save chipped (clipped) corners for main action buttons, pop-up panels, and key spots.
+  Use plain square corners for ordinary tiles and small badges.
 - Start with the closest existing screen or flow. Reuse its components, styles,
   and visual states when the interaction serves the same purpose. Share behavior
   through narrow APIs, and keep unrelated UI separate.

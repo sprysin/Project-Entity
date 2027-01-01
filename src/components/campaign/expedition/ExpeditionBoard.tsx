@@ -7,7 +7,7 @@ import { labels } from './labels';
 const bubble = 'M9 3L57 7L54 42L28 41L6 57L14 40Z';
 
 export function ExpeditionBoard({ run, zoomedOut, choices, automatic, advance }: {
-    run: Run; zoomedOut: boolean; choices: number[]; automatic?: number; advance: (id: number) => void;
+    run: Pick<Run, 'floor' | 'move' | 'cleared'>; zoomedOut: boolean; choices: number[]; automatic?: number; advance: (id: number) => void;
 }) {
     const { floor, move, cleared } = run;
     const { width, height, spaces } = floor;

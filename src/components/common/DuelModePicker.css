@@ -1,25 +1,47 @@
 .duel-modes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; margin-top: 36px; }
-.duel-mode { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 650px; overflow: hidden; align-items: center; padding: 36px 0; gap: 12px; border: 0; text-align: left; cursor: pointer; background: linear-gradient(135deg, #fafafa, #555 16%, #c4c4c4 34%, #333 70%, #ddd); clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 30px 100%, 0 calc(100% - 30px)); transition: transform 240ms cubic-bezier(.16, 1, .3, 1); }
-.duel-mode:focus-visible { outline: none; background: var(--page-gold); }
-.duel-mode:focus-visible .duel-mode__title { color: var(--page-gold); }
-@media (hover: hover) { .duel-mode:hover { transform: scale(.97); } }
-.duel-mode:active { transform: scale(.95); }
-.duel-mode::before { content: ''; position: absolute; z-index: -1; inset: 2px; background: linear-gradient(150deg, #222, var(--ui-background) 55%, #171717); clip-path: inherit; }
-.duel-mode::after { content: ''; position: absolute; z-index: -1; inset: auto 2px 2px; height: 160px; background: repeating-conic-gradient(#ffffff08 0% 25%, transparent 0% 50%) 0 0 / 64px 64px; mask-image: linear-gradient(transparent, #000); }
-.duel-mode__title { align-self: stretch; margin: 0 36px; padding-bottom: 22px; border-bottom: 1px solid var(--ui-silver); color: var(--ui-text); font: 500 48px 'Nippo Medium', Orbitron, sans-serif; letter-spacing: .025em; }
-.mode-pack-stage { width: 100%; height: 460px; margin-block: auto; overflow: hidden; display: flex; align-items: center; pointer-events: none; mask-image: linear-gradient(90deg, transparent, #000 8% 92%, transparent); }
-.mode-pack-orbit { display: flex; width: max-content; animation: mode-pack-slide 36s linear infinite; }
-.mode-pack-line { display: flex; flex-shrink: 0; align-items: center; gap: 32px; padding-right: 32px; }
-.mode-pack-line__item { flex: 0 0 230px; width: 230px; perspective: 900px; }
-.mode-pack-line__item:nth-child(even) { transform: translateY(-18px); }
-.mode-pack-line__item .pack-art { width: 230px; height: 410px; overflow: visible; }
-.mode-pack-line__item .pack-art__halo { display: none; }
-.mode-pack-line__item .pack-art__floor { bottom: 12px; height: 10px; width: 180px; filter: blur(18px); opacity: .22; }
-.mode-pack-line__item .pack-art__wrapper { transform: rotate(-6deg) rotateY(-18deg); }
-.mode-pack-line__item:nth-child(even) .pack-art__wrapper { transform: rotate(5deg) rotateY(-18deg); }
-.duel-mode:hover .mode-pack-orbit, .duel-mode:focus-visible .mode-pack-orbit { animation-play-state: paused; }
-.mode-tower-art { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 12px; height: 320px; width: 100%; color: var(--ui-silver); margin-block: auto; pointer-events: none; }
-.mode-tower-art i { font-size: 145px; filter: drop-shadow(0 10px 12px #0009); }
-.mode-tower-art i:nth-child(2) { font-size: 230px; color: var(--ui-text); align-self: center; }
-@keyframes mode-pack-slide { to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .mode-pack-orbit { animation: none; } .duel-mode { transition: none; } }
+.duel-mode { position: relative; isolation: isolate; display: flex; flex-direction: column; height: 600px; overflow: hidden; padding: 36px 2px 2px; border: 0; text-align: left; cursor: pointer; background: linear-gradient(135deg, #fafafa, #555 16%, #c4c4c4 34%, #333 70%, #ddd); clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 30px 100%, 0 calc(100% - 30px)); transition: transform 240ms cubic-bezier(.16, 1, .3, 1); }
+.duel-mode:is(:hover, :focus-visible) { outline: none; background: linear-gradient(135deg, #fff1b5, var(--ui-gold) 30% 70%, #fff1b5); }
+.duel-mode:is(:hover, :focus-visible) .duel-mode__title { color: var(--ui-gold-highlight); }
+.duel-mode:hover { transform: translateY(-5px); }
+.duel-mode:active { transform: translateY(0) scale(.99); }
+.duel-mode::before { content: ''; position: absolute; z-index: -2; inset: 2px; background: linear-gradient(112deg, transparent 24%, color-mix(in srgb, var(--ui-silver) 6%, transparent) 24% 38%, transparent 38% 41%, color-mix(in srgb, var(--ui-gold) 7%, transparent) 41% 42.5%, transparent 42.5%), var(--ui-background); clip-path: inherit; }
+/* The Expedition board's drifting backdrop. */
+.duel-mode::after { content: ''; position: absolute; z-index: -1; inset: -220px 2px 2px -220px; pointer-events: none; background: repeating-conic-gradient(from 45deg, color-mix(in srgb, var(--ui-silver) 4%, transparent) 0 25%, transparent 0 50%) 0 0 / 220px 220px; animation: expedition-backdrop-drift 40s linear infinite; }
+.duel-mode__title { position: relative; z-index: 1; margin: 0 34px; padding-bottom: 22px; border-bottom: 2px solid; border-image: linear-gradient(90deg, var(--ui-gold), var(--ui-gold-fill) 60%, transparent) 1; color: var(--ui-text); font: 500 48px 'Nippo Medium', Orbitron, sans-serif; letter-spacing: .025em; }
+.duel-mode > .mode-art { flex: 1; min-height: 0; height: auto; pointer-events: none; }
+
+/* Campaign: the real Expedition board, on the panel's own backdrop. */
+.mode-board { clip-path: polygon(0 0, 100% 0, 100% 100%, 30px 100%, 0 calc(100% - 30px)); -webkit-mask: linear-gradient(transparent, #000 60px); mask: linear-gradient(transparent, #000 60px); }
+.mode-board .expedition__viewport { background: none; }
+.mode-board .expedition__viewport::before { display: none; }
+.mode-board .expedition__map { --exp-column: 104px; }
+
+/* Draft Duel: packs drift from right to left at a steady pace, 250px apart. Size and turn ease separately, so neither changes abruptly. */
+.mode-packs { position: relative; }
+.mode-packs__shelf { position: absolute; inset: auto 0 0; height: 40px; clip-path: polygon(0 -100px, 100% -100px, 100% 100%, 30px 100%, 0 calc(100% - 30px)); border-top: 3px solid var(--ui-gold-border); background: linear-gradient(color-mix(in srgb, var(--ui-silver) 48%, #000), #070809); }
+.mode-packs__shelf::before { content: ''; position: absolute; right: -15%; bottom: 100%; left: -15%; height: 130px; margin-bottom: 3px; transform: perspective(500px) rotateX(55deg); transform-origin: 50% 100%; background: repeating-conic-gradient(#25272a 0 25%, #131416 0 50%) 50% 100% / 104px 104px; }
+.mode-packs__item { position: absolute; bottom: 66px; left: calc(50% - 110px); width: 220px; height: 330px; transform-origin: 50% 100%; animation: mode-packs-drift 26s linear infinite, mode-packs-turn 26s ease-in-out infinite; animation-delay: calc(var(--place) * -26s); }
+.mode-packs .pack-art { height: 100%; overflow: visible; perspective: none; }
+.mode-packs .pack-art__wrapper { z-index: 1; width: 100%; transform: none; box-shadow: none; }
+.mode-packs .pack-art__halo { display: none; }
+.mode-packs .pack-art__floor { bottom: -14px; width: 116%; height: 30px; filter: blur(12px); opacity: .6; }
+@keyframes mode-packs-drift { from { translate: 750px; } to { translate: -750px; } }
+@keyframes mode-packs-turn {
+  0%, 20% { transform: perspective(900px) rotateY(-22deg) scale(.8); }
+  50% { transform: perspective(900px) rotateY(0deg) scale(1.1); }
+  80%, 100% { transform: perspective(900px) rotateY(22deg) scale(.8); }
+}
+
+/* Standard Duel: two Entities face each other, gold against red. */
+.mode-duel { position: relative; perspective: 1530px; }
+.mode-duel__center { position: absolute; top: 50%; left: 50%; width: 0; height: 0; transform-style: preserve-3d; transform: scale3d(.85, .85, .85); }
+.mode-duel__side { --glow: var(--ui-gold); position: absolute; transform-style: preserve-3d; transform: translateX(calc(var(--way) * -205px)) rotateY(calc(var(--way) * 26deg)); }
+.mode-duel__side + .mode-duel__side { --glow: #d66b55; }
+.mode-duel__card { position: absolute; top: -225px; left: -150px; width: 300px; height: 450px; transform-origin: 50% 100%; transform: translate3d(calc(var(--way) * var(--depth) * -36px), 0, calc(var(--depth) * -55px)) rotate(calc(var(--way) * var(--depth) * -4deg)); }
+/* Drawn at twice its size on screen, then shrunk: tilted text blurs when drawn at its final size. */
+.mode-duel__card--front { top: -540px; left: -255px; width: 510px; height: 765px; transform: scale(calc(300 / 510)); box-shadow: 0 0 78px color-mix(in srgb, var(--glow) 60%, transparent); }
+/* Paused, not removed, so the packs keep their places. */
+@media (prefers-reduced-motion: reduce) {
+  .duel-mode { transition: none; }
+  .duel-mode::after, .mode-packs__item { animation-play-state: paused; }
+}

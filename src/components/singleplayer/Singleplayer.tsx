@@ -90,7 +90,7 @@ export default function Singleplayer({ onBack }: { onBack: () => void }) {
         <h1 className="entity-title" ref={heading} tabIndex={-1}>{!run ? 'SINGLEPLAYER' : run.stage === 'opening' ? batch!.pack.name : run.stage === 'standby' ? <>DUEL STANDBY <span className="draft-standby-game-heading">– Prepare for Game {run.games + 1}</span></> : 'DRAFT DUEL'}</h1>
       </div>
       {error && <p role="alert">{error}</p>}
-      {!run ? <DuelModePicker onDraft={start} otherLabel="CAMPAIGN" onOther={() => setCampaign(true)} />
+      {!run ? <DuelModePicker onDraft={start} other="campaign" onOther={() => setCampaign(true)} />
         : run.stage === 'packs' ? <DraftPackReveal packs={run.packs} onOpen={() => { playSound('to-the-void'); setRun({ ...run, stage: 'opening' }); }} /> : run.stage === 'opening' && batch ? <>
           <p className="shop-session-progress">PACK {run.packIndex + 1} / 10 · {batch.pack.name} {run.packIndex % 5 + 1} / 5</p>
           <React.Fragment key={run.packIndex}><PackOpening pack={batch.pack} cards={batch.cards} onInspect={setInspected} onContinue={openNext}

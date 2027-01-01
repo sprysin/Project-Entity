@@ -161,7 +161,7 @@ export default function Multiplayer({ onBack }: { onBack: () => void }) {
                 <BackToHubButton onClick={onBack} /></header>
             <div className="shop-body">
                 <div className="entity-section-heading"><h1 className="entity-title" ref={heading} tabIndex={-1}>MULTIPLAYER</h1></div>
-                <DuelModePicker onDraft={() => setMode('draft')} otherLabel="STANDARD DUEL" onOther={() => setMode('standard')} />
+                <DuelModePicker onDraft={() => setMode('draft')} other="standard" onOther={() => setMode('standard')} />
             </div>
         </main>;
     } else {
